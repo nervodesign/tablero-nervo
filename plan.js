@@ -908,8 +908,8 @@
     return [];
   }
   function portada(fo, pr, c){
-    var h = '<div class="nfc-cv">';
-    for (var i = 0; i < 3; i++){ var u = fo[i] || fo[0]; h += '<div style="background:' + c[0] + (u ? " url('" + esc(u) + "') center/cover" : "") + '"><span>' + esc(pr[i] || "") + '</span></div>'; }
+    var n = fo.length ? Math.min(3, fo.length) : 3, h = '<div class="nfc-cv" style="grid-template-columns:repeat(' + n + ',1fr)">';
+    for (var i = 0; i < n; i++){ var u = fo[i] || fo[0]; h += '<div style="background:' + c[0] + (u ? " url('" + esc(u) + "') center/cover" : "") + '"><span>' + esc(pr[i] || "") + '</span></div>'; }
     return h + '</div>';
   }
   function grassCard(){
@@ -918,7 +918,7 @@
     fs.forEach(function(f){ var t = +f.monto || 0, x = Math.min(t, m); m -= x; var s = t - x; if (s > 0.5){ saldo += s; abiertas++; var v = f.fecha ? String(new Date(+f.fecha.slice(0, 4), +f.fecha.slice(5, 7), +f.fecha.slice(8, 10)).toISOString()).slice(0, 10) : ""; if (v && v < hoy) venc++; } });
     var it = ((S0.pcat || {}).items || []), fo = it.filter(function(x){ return x.i && x.s === "verde"; }).slice(0, 3).map(function(x){ return x.i; }), pr = it.filter(function(x){ return x.i && x.s === "verde"; }).slice(0, 3).map(function(x){ return String(x.n).replace(/^(Pantalla|Aplique) de (Pared de )?/, ""); });
     var c = ["#E2EBDB", "#3F5E31"];
-    if (!fo.length){ fo = FOTOS0.grass.map(function(x){ return TNI + x + "-480-0.webp"; }); pr = ["Puglia", "Cinque Terre", "Liguria"]; }
+    fo = [FOTOS0.grass[1], FOTOS0.grass[0]].map(function(x){ return TNI + x + "-480-0.webp"; }); pr = ["Cinque Terre", "Puglia"];
     return '<div class="nfc" data-a="grass">' + portada(fo, pr, c) + '<div class="nfc-bd"><div class="nfc-av" style="background:' + c[0] + ';color:' + c[1] + '">G</div>' +
       '<div class="nfc-t"><b>Grass 🌿</b></div><small class="nfc-s">Compra por web · paga a mes vencido · Grass y Kronos</small>' +
       '<div class="nfc-st"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></div><div class="nfc-stl">' + abiertas + (abiertas === 1 ? " factura abierta" : " facturas abiertas") + (venc ? " · " + venc + (venc === 1 ? " vencida" : " vencidas") : "") + '</div>' +
@@ -2579,8 +2579,8 @@
     return '<div class="gpc" data-pp="' + k + '"><div class="gpc-t"><div class="gh-av" style="background:' + bg + ';color:' + fg + '">' + ini + '</div><div><b>' + esc(nom) + '</b><small>' + esc(sub) + '</small></div><span class="gpc-ar">›</span></div><div class="gpc-p">' + pills + '</div></div>';
   }
   function gPPGrid(list){
-    var s = ST(), cards = [].slice.call(list.querySelectorAll(".tc.tc2")), tj = gTejs(), h = '<div class="gpp-top"><span class="gpp-l">Tocá una persona para ver todo lo suyo</span><span class="ggr-sp"></span><button type="button" class="gbtn l" data-pp="app:pre">Precios</button><button type="button" class="gbtn l" data-pp="app:pag">Resumen de pagos</button></div>';
-    h += '<div class="gpp-k">🧶 Tejedoras</div><div class="gpp-g">';
+    var s = ST(), cards = [].slice.call(list.querySelectorAll(".tc.tc2")), tj = gTejs(), h = '<div class="gpp-top"><span class="gpp-l">Tocá una persona para ver todo lo suyo</span></div>';
+    h += '<div class="gpp-k gpp-kb">🧶 Tejedoras<button type="button" class="gbtn l" data-pp="app:pre">Precios de tejido</button></div><div class="gpp-g">';
     tj.forEach(function(t, i){
       var kp = cards[i] ? [].slice.call(cards[i].querySelectorAll(".tc-kp > *")).map(function(x){ return x.textContent.replace(/\s+/g, " ").trim(); }) : [];
       var tej = (kp[0] || "").match(/^[\d.,]+\s*u\./), fal = (kp[2] || "").match(/^\$\s*[\d.]+/), ult = ((t.cargos || []).map(function(c){ return c.fecha || ""; }).sort().pop()) || "";
@@ -2691,7 +2691,7 @@
     "body.nvg-on .tej-sw{display:none!important}",
     "body.nvg-on .btn-pay{background:#924767!important;border-color:#924767!important;color:#fff!important}",
     ".gpp-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}.gpp-l{color:#8C7F79;font-size:13px}",
-    ".gpp-k{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#8C7F79;font-weight:600;margin:20px 0 10px}",
+    ".gpp-k{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#8C7F79;font-weight:600;margin:20px 0 10px}.gpp-kb{display:flex;align-items:center;justify-content:space-between;gap:10px}.gpp-kb .gbtn{text-transform:none;letter-spacing:0;font-size:12.5px;padding:6px 12px}",
     ".gpp-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}",
     ".gpc{background:#fff;border:1px solid #EFE8E3;border-radius:16px;padding:14px 16px;cursor:pointer;transition:box-shadow .15s,transform .15s}.gpc:hover{box-shadow:0 8px 24px rgba(60,40,30,.07);transform:translateY(-1px)}",
     ".gpc-t{display:flex;align-items:center;gap:12px}.gpc-t b{font-size:16px;display:block}.gpc-t small{color:#8C7F79;font-size:12.5px}.gpc-ar{margin-left:auto;font-size:22px;color:#C9BDB6}",
