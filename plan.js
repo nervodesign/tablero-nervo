@@ -2668,25 +2668,9 @@
   function gCerrarMas(){ var c = [].slice.call(document.querySelectorAll("button")).find(function(x){ return x.textContent.trim() === "Cerrar" && x.offsetParent; }); if (c) c.click(); }
   function gMas(){
     [].forEach.call(document.querySelectorAll(".nvmas-i"), function(b){
-      var t = b.querySelector(".nvmas-t"); if (!t || b.dataset.g || t.textContent.trim() !== "Proveedores") return;
-      b.dataset.g = "1"; t.textContent = "Proveedores y pagos";
-      b.addEventListener("click", function(e){ e.preventDefault(); e.stopImmediatePropagation(); gCerrarMas(); setTimeout(function(){ gIr("pagar"); }, 50); }, true);
-      var l = b.cloneNode(true); l.dataset.g = "1"; l.querySelector(".nvmas-t").textContent = "Luci";
-      var ic = l.querySelector(".nvmas-ic"); if (ic) ic.innerHTML = '<img src="' + LUCI_IMG + '" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover">';
-      l.addEventListener("click", function(e){ e.preventDefault(); e.stopImmediatePropagation(); gCerrarMas(); setTimeout(function(){ window.__nvLuciAbrir(); }, 50); }, true);
-      b.parentNode.insertBefore(l, b);
-    });
-  }
-  /* A pagar en la compu: fecha con "hace", proveedor con inicial y color, todo legible */
-  var GPAL = [["#F3E4EA","#8A4F65"],["#E2EBDB","#3F5E31"],["#E4ECF5","#46618A"],["#ECE4DB","#5A4334"],["#ECE7F3","#6A4E86"],["#E0EEEB","#3C6E66"]];
-  function gPedDesk(list){
-    [].forEach.call(list.querySelectorAll(".pc-tbl tbody tr"), function(tr){
-      if (tr.children.length < 10 || tr.dataset.g) return; tr.dataset.g = "1";
-      var f = tr.children[1], a = tr.children[2], p = tr.children[3];
-      f.innerHTML = '<div class="gfe"><b>' + esc(f.textContent) + '</b>' + a.innerHTML + '</div>';
-      var n = p.textContent.trim(), nn = n === n.toUpperCase() ? n.toLowerCase().replace(/(^|\s)\S/g, function(m){ return m.toUpperCase(); }) : n, h = 0;
-      n.toLowerCase().split("").forEach(function(c){ h = (h * 31 + c.charCodeAt(0)) >>> 0; }); var c = GPAL[h % GPAL.length];
-      p.innerHTML = '<span class="gpv"><i style="background:' + c[0] + ';color:' + c[1] + '">' + esc(nn.charAt(0)) + '</i><span>' + esc(nn) + '</span></span>';
+      var t = b.querySelector(".nvmas-t"); if (!t) return; var tx = t.textContent.trim();
+      if (tx === "Proveedores"){ b.style.display = "none"; return; }
+      if (tx === "Luci"){ var ic = b.querySelector(".nvmas-ic"); if (ic && !ic.querySelector("img")) ic.innerHTML = '<img src="' + LUCI_IMG + '" alt="" style="width:100%;height:100%;border-radius:inherit;object-fit:cover">'; }
     });
   }
   function gestion(){
