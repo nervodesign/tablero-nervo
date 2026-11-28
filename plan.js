@@ -1095,7 +1095,7 @@
     return A.sort(function(a, b){ return a.p - b.p; });
   }
   var LA = [];
-  function vLuci(){
+  function vLuciViejo(){
     if (!provs().length) return '<div class="nlu-hero"><div class="nlu-av"><img src="' + LUCI_IMG + '" alt="Luci"></div><div><div class="nlu-h">Hola, soy Luci</div><p>Estoy cargando los pedidos…</p></div></div>';
     LA = alertas();
     var T = todos(), h = '<div class="nlu-hero"><div class="nlu-av"><img src="' + LUCI_IMG + '" alt="Luci"></div><div><div class="nlu-h">Hola, soy Luci</div><p>Te ayudo con el día a día, las compras y la recepción. ' +
@@ -1355,7 +1355,7 @@
     LC.msgs.push(data); lcPintar();
     return sb().from("registros").upsert({ tabla: "chat", id: id, data: data, borrado: false, actualizado: new Date().toISOString(), por: por }, { onConflict: "tabla,id" }).then(function(r){ if (r.error) toast("No se pudo enviar"); return data; });
   }
-  function lcMarcar(m, est){ m.est = est; m.cambiado = Date.now(); lcPintar(); return sb().from("registros").upsert({ tabla: "chat", id: m.id, data: m, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(){}); }
+  function lcMarcar(m, est){ m.est = est; m.porResp = soy() || ""; m.resAt = Date.now(); m.cambiado = Date.now(); try { luRepintar(); } catch(e){} lcPintar(); return sb().from("registros").upsert({ tabla: "chat", id: m.id, data: m, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(){}); }
   function luci(t, acc){ return lcEnviar(t, "luci", acc); }
   function lcLeer(){
     if (!sb() || LC.busy) return; LC.busy = true;
@@ -1748,14 +1748,12 @@
   ].join("\n");
   (function(){ var s = document.createElement("style"); s.textContent = LCSS; document.head.appendChild(s); })();
   function hora(t){ var d = new Date(t || Date.now()); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
-  function lcPintar(){
-    var P = LC.pane; if (!P) return; var box = P.querySelector(".ms"), abajo = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-    var me = soy();
-    box.innerHTML = (LC.msgs.length ? "" : '<div class="m"><div class="a"><img src="' + LUCI_IMG + '"></div><div class="b">¡Hola! Soy Luci 🌷 Escribime /ayuda y te muestro lo que sé hacer.</div></div>') + LC.msgs.map(function(m){
-      var lu = m.por === "luci", yo = !lu && m.por === me, a = m.acc, bt = "";
+  function lcBt(m){
+    var a = m.acc, bt = "";
       if (a && !m.est){
         if (a.tipo === "elegir") bt = '<div class="bt">' + a.ops.map(function(o, i){ return '<button data-lc="' + m.id + '" data-x="ok" data-i="' + i + '">' + esc(o[1]) + '</button>'; }).join("") + '<button data-lc="' + m.id + '" data-x="no">Ninguno</button></div>';
         else if (a.tipo === "tejstk"){ var oo = []; for (var k = a.n; k >= 0; k--) oo.push('<button' + (k === a.n ? ' class="dk"' : "") + ' data-lc="' + m.id + '" data-x="ok" data-i="' + k + '">' + (k === a.n ? "Todas a stock (" + k + ")" : k === 0 ? "Ninguna (todas a pedidos)" : k + " a stock · " + (a.n - k) + " a pedidos") + '</button>'); bt = '<div class="bt">' + oo.join("") + '</div>'; }
+        else if (a.tipo === "grass") bt = grBt(m);
         else if (a.tipo === "conteo") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="c0">📦 Abrir conteo</button></div>';
         else if (a.tipo === "seg") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="seg">📋 Ver seguimientos</button></div>';
         else if (a.tipo === "reparto") bt = skRepHtml(m);
@@ -1763,7 +1761,15 @@
         else if (a.tipo === "visto") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Visto ✓ no avisar más</button><button data-lc="' + m.id + '" data-x="no">Avisame en 3 días</button></div>';
         else if (a.tipo === "pedok") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Ya está pedido ✓</button><button data-lc="' + m.id + '" data-x="no">Todavía no</button></div>';
         else bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Sí, cargalo</button><button data-lc="' + m.id + '" data-x="no">No</button></div>';
-      } else if (a && m.est) bt = '<div class="est">' + (a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.est === "ok" ? "✓ Visto — no aviso más" : "⏰ Te aviso en 3 días") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? "✓ Aprobado" : "✕ Cancelado") + '</div>';
+      } else if (a && m.est) bt = luQuien(m) + '<div class="est">' + (a.tipo === "grass" ? (m.est === "ok" ? "✓ Listo" : "✓ No vino nada para stock") : a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.est === "ok" ? "✓ Visto — no aviso más" : "⏰ Te aviso en 3 días") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? "✓ Aprobado" : "✕ Cancelado") + '</div>';
+    return bt;
+  }
+  function lcPintar(){
+    var P = LC.pane; if (!P) return; var box = P.querySelector(".ms"), abajo = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    var me = soy();
+    box.innerHTML = (LC.msgs.length ? "" : '<div class="m"><div class="a"><img src="' + LUCI_IMG + '"></div><div class="b">¡Hola! Soy Luci 🌷 Escribime /ayuda y te muestro lo que sé hacer.</div></div>') + LC.msgs.map(function(m){
+      var lu = m.por === "luci", yo = !lu && m.por === me, a = m.acc, bt = "";
+      bt = lcBt(m);
       return '<div class="m' + (yo ? " yo" : lu ? "" : " otra") + '">' + (yo ? "" : '<div class="a">' + (lu ? '<img src="' + LUCI_IMG + '">' : esc(String(m.por || "?").charAt(0).toUpperCase())) + '</div>') +
         '<div class="b">' + esc(m.texto).replace(/@(Pau|Euge)/g, "<b>@$1</b>") + bt + '<small>' + (lu || yo ? "" : esc(m.por === "pau" ? "Pau" : m.por === "euge" ? "Euge" : m.por) + " · ") + hora(m.creado) + (lu || yo ? (LC.del === m.id ? ' · <span class="del si" data-lc="' + m.id + '" data-x="del">¿Borrar? Sí</span>' : ' · <span class="del" data-lc="' + m.id + '" data-x="del">borrar</span>') : "") + '</small></div></div>';
     }).join("") + (LC.tip ? '<div class="tip">Luci está escribiendo…</div>' : "");
@@ -2365,10 +2371,11 @@
     provs().forEach(function(pv){
       var arm = /herrer/i.test(pv.proveedor);
       pedidosDe(pv).forEach(function(d){
+        if (!arm && /^\s*\[[xX]\]/m.test(String(d.detalle || ""))){ skParcial(pv, d); return; }
         if (etapaDe(pv, d) !== "deposito") return;
         var t = d.etapaAt || Date.parse((d.fecha || "2000-01-01") + "T12:00:00"); if (t < ST0.ts) return;
         var items = [], sin = [];
-        String(d.detalle || "").split(/\n|,/).map(function(l){ return l.trim(); }).filter(Boolean).forEach(function(l){
+        String(d.detalle || "").split(/\n|,/).map(function(l){ return l.trim(); }).filter(function(l){ return l && !/^#\s/.test(l); }).map(skLimpia).forEach(function(l){
           var m = l.match(/^(\d+)\s*(?:x|u|un|unid\w*)?\.?\s+(.+)$/i) || l.match(/^(.+?)\s*x\s*(\d+)$/i); if (!m) { sin.push(l); return; }
           var q = /^\d+$/.test(m[1]) ? +m[1] : +m[2], txt = /^\d+$/.test(m[1]) ? m[2] : m[1], s = skBuscar(txt, arm ? "armazon" : "terminado");
           if (s) items.push({ sid: s.id, n: q }); else sin.push(l);
@@ -2383,7 +2390,7 @@
   var SKT = 0;
   function luciStock(){
     if (!sb() || !(LOADED || ST().loaded) || Date.now() - SKT < 3 * 60e3) return; SKT = Date.now();
-    stkDia0().then(function(f){ if (!f) return; try { skVentas(); } catch(e){} try { skTejedoras(); } catch(e){} try { skIngresos(); } catch(e){} });
+    stkDia0().then(function(f){ if (!f) return; try { skVentas(); } catch(e){} try { skTejedoras(); } catch(e){} try { skIngresos(); } catch(e){} try { skGrass(); } catch(e){} });
   }
   setInterval(function(){ try { luciStock(); } catch(e){} }, 60000);
   window.__nvStk = { buscar: skBuscar, dia0: function(){ return ST0.f; } };
@@ -2925,6 +2932,182 @@
     ".rtb .gck-b{width:auto!important;padding:0 10px!important;white-space:nowrap;font-size:13px}",
     ".gck-hint{font-size:13px;font-weight:600;color:#55702F;margin:0 0 6px}.gck-hint:empty{display:none}"
   ].join(""); document.head.appendChild(s); })();
+  /* ===================== Panel de Luci ===================== */
+  function luNom(x){ return x === "pau" ? "Pau" : x === "euge" ? "Euge" : (x || ""); }
+  function luQuien(m){ return m.porResp ? '<div class="lu-qr">Lo respondió ' + esc(luNom(m.porResp)) + (m.resAt ? " · " + hora(m.resAt) + (new Date(m.resAt).toDateString() !== new Date().toDateString() ? " del " + new Date(m.resAt).getDate() + "/" + (new Date(m.resAt).getMonth() + 1) : "") : "") + '</div>' : ""; }
+  function luVisible(){ return V.vista === "luci" && ROOT && ROOT.isConnected; }
+  function luRepintar(){ if (!luVisible()) return; var ae = document.activeElement; if (ae && ROOT.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return; pintar(); }
+  /* renglones de pedidos: sacar marcas de tildado y formato */
+  function skLimpia(l){ return String(l).replace(/^\s*\[[ xX]\]\s*/, "").replace(/\*\*|~~|__|==/g, "").replace(/^[-•*]\s*/, "").trim(); }
+  function skParse(l, arm){
+    l = skLimpia(l); var m = l.match(/^(\d+)\s*(?:x|u|un|unid\w*)?\.?\s+(.+)$/i) || l.match(/^(.+?)\s*x\s*(\d+)$/i); if (!m) return { sin: l };
+    var q = /^\d+$/.test(m[1]) ? +m[1] : +m[2], txt = /^\d+$/.test(m[1]) ? m[2] : m[1], s = skBuscar(txt, arm ? "armazon" : "terminado");
+    return s ? { sid: s.id, n: q } : { sin: l };
+  }
+  function luHash(s){ var h = 0; String(s).split("").forEach(function(c){ h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return h.toString(36); }
+  /* entrega parcial: cuando se tildan renglones de un pedido, Luci pregunta qué va a stock y qué a ventas (una vez por renglón) */
+  var SKP = {};
+  function skParcial(pv, d){
+    if (finde()) return; var key = "stl-" + pv.id + "-" + d.id; if (SKP[key]) return; SKP[key] = 1;
+    var ls = String(d.detalle || "").split("\n").filter(function(l){ return /^\s*\[[xX]\]/.test(l); }).map(skLimpia).filter(Boolean);
+    sb().from("registros").select("data").eq("tabla", "luci_stl").eq("id", key).then(function(r){
+      var rec = r && r.data && r.data[0] && r.data[0].data, asked = rec ? rec.asked || [] : null;
+      var ref = d.etapaAt || Date.parse((d.fecha || "2000-01-01") + "T12:00:00");
+      function marca(lista){ return sb().from("registros").upsert({ tabla: "luci_stl", id: key, data: { id: key, asked: lista }, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id" }); }
+      if (!asked && ref < ST0.ts) return marca(ls);
+      asked = asked || [];
+      var nuevos = ls.filter(function(l){ return asked.indexOf(l) < 0; }); if (!nuevos.length) return;
+      var items = [], sin = []; nuevos.forEach(function(l){ var p = skParse(l); if (p.sid) items.push({ sid: p.sid, n: p.n }); else sin.push(p.sin); });
+      var id = "luci-stl-" + pv.id + "-" + d.id + "-" + luHash(nuevos.join("|")), tit = "📦 Llegó una parte del pedido de " + pv.proveedor + " (" + fcorta(d.fecha) + ").";
+      return marca(asked.concat(nuevos)).then(function(){
+        if (items.length) return skReparto(id, tit + (sin.length ? "\nNo encontré en stock: " + sin.join(" · ") + " (si va a stock, cargalo con /entra)." : ""), items, pv.proveedor + ": llegó una parte, ¿qué va a stock?", pv.proveedor);
+        return skCard(id, tit + "\nLlegó: " + sin.join(" · ") + "\nNo lo encontré en el stock. Si va a stock, cargalo con /entra.", null, pv.proveedor + ": llegó una parte");
+      });
+    }).then(function(){ SKP[key] = 0; }, function(){ SKP[key] = 0; });
+  }
+  /* Grass: cada remito nuevo → Luci pregunta qué vino y lo reparte entre stock y ventas */
+  function skGrass(){
+    if (finde()) return;
+    var r = (ST().config || []).find(function(x){ return x.id === "cc_grass"; }), fs = ((r && r.datos) || {}).facturas || [];
+    var d0 = ST0.ts ? new Date(ST0.ts) : null; if (!d0) return;
+    var desde = d0.getFullYear() + "-" + String(d0.getMonth() + 1).padStart(2, "0") + "-" + String(d0.getDate()).padStart(2, "0");
+    fs.filter(function(f){ return f.tipo === "remito" && String(f.fecha || "") >= desde; }).forEach(function(f){
+      var lin = f.linea === "kronos" ? "Kronos" : "Grass";
+      skCard("luci-grr-" + f.id, "📦 Cargaron el remito " + (f.num ? "N° " + f.num + " " : "") + "de " + lin + " (" + fcorta(f.fecha) + ").\n¿Qué vino? Pegámelo acá abajo, un producto por renglón con la cantidad adelante, y les digo qué va a stock y qué a ventas.", { tipo: "grass", linea: lin, num: f.num || "", fecha: f.fecha || "" }, lin + ": ¿qué vino en el remito?");
+    });
+  }
+  function grBt(m){
+    return '<div class="bt lu-gr"><textarea data-grt="' + esc(m.id) + '" rows="4" placeholder="Ej:&#10;4 Colgante Puglia bamboo&#10;2 Colgante Cinque Terre"></textarea>' +
+      '<button class="dk" data-lc="' + esc(m.id) + '" data-x="gr">Listo, repartir</button><button data-lc="' + esc(m.id) + '" data-x="grno">No vino nada para stock</button></div>';
+  }
+  function grListo(m, x, box){
+    if (x === "grno"){ lcMarcar(m, "no"); return; }
+    var ta = box && box.querySelector('textarea[data-grt="' + m.id + '"]'), t = ta ? ta.value.trim() : "";
+    if (!t){ toast("Pegá qué vino en el remito"); if (ta) ta.focus(); return; }
+    var items = [], sin = [];
+    t.split(/\n|,/).map(function(l){ return l.trim(); }).filter(Boolean).forEach(function(l){ var p = skParse(l); if (p.sid) items.push({ sid: p.sid, n: p.n }); else sin.push(p.sin); });
+    lcMarcar(m, "ok");
+    var a = m.acc, tit = "📦 Remito " + (a.num ? "N° " + a.num + " " : "") + "de " + a.linea + ".";
+    if (items.length) skReparto("luci-grq-" + m.id.replace(/^luci-grr-/, "") + "-" + luHash(t), tit + (sin.length ? "\nNo encontré en stock: " + sin.join(" · ") + " (si va a stock, cargalo con /entra)." : ""), items, a.linea + ": ¿qué va a stock?", a.linea).then(function(){ lcLeer(); });
+    else luci("No encontré esos productos en el stock 🙈 Revisá cómo están escritos o cargalos con /entra.");
+  }
+  /* antes de responder: fijarse que la otra no lo haya respondido ya */
+  document.addEventListener("click", function(e){
+    var b = e.target.closest && e.target.closest("[data-lc]"); if (!b) return;
+    var x = b.dataset.x; if (x === "del" || x === "c0" || x === "seg") return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    var id = b.dataset.lc, i = b.dataset.i, m = (LC.msgs || []).find(function(z){ return z.id === id; }); if (!m || m.est || m.chk) return;
+    var box = b.closest(".b, .lq") || document;
+    m.chk = true;
+    sb().from("registros").select("data").eq("tabla", "chat").eq("id", id).limit(1).then(function(r){
+      m.chk = false; var d = r && r.data && r.data[0] && r.data[0].data;
+      if (d && d.est){ m.est = d.est; m.porResp = d.porResp; m.resAt = d.resAt; m.elegido = d.elegido; m.res = d.res; lcPintar(); luRepintar(); toast("Esto ya lo respondió " + (d.porResp ? luNom(d.porResp) : "la otra") + " ✓"); return; }
+      if (m.acc && m.acc.tipo === "grass"){ grListo(m, x, box); return; }
+      lcAccion(id, x, i); setTimeout(luRepintar, 300);
+    }, function(){ m.chk = false; lcAccion(id, x, i); });
+  }, true);
+  /* casilleros del reparto dentro del panel */
+  function luRv(e){
+    var t = e.target; if (!t || !t.dataset || !t.dataset.rv || !t.closest("#nfiRoot")) return; LC.rv = LC.rv || {};
+    var v = t.type === "checkbox" ? t.checked : t.value; (LC.rv[t.dataset.rv] = LC.rv[t.dataset.rv] || {})[t.dataset.ri] = v;
+    if (t.dataset.n){ var k = Math.max(0, Math.min(+t.dataset.n, +v || 0)), sp = t.closest(".rpr") && t.closest(".rpr").querySelector("span b"); if (sp) sp.textContent = (+t.dataset.n - k); }
+  }
+  document.addEventListener("input", luRv, true); document.addEventListener("change", luRv, true);
+  document.addEventListener("click", function(e){ var b = e.target.closest && e.target.closest("#nfiRoot [data-ld]"); if (!b) return; e.preventDefault(); e.stopPropagation(); if (b.dataset.ld === "chat") lcAbrir(); }, true);
+  var LUD = { sig: null, ska: false };
+  setInterval(function(){ if (!luVisible() || document.hidden) return; if (LC.sig !== LUD.sig){ LUD.sig = LC.sig; luRepintar(); } }, 2500);
+  var DIAS7 = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"], DIAC = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+  function luISO(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  var LUTAG = { reparto: ["STOCK", "#E2EBDB", "#3F5E31"], sep: ["DÍA CERO", "#E2EBDB", "#3F5E31"], tejstk: ["TEJEDORAS", "#E2EBDB", "#3F5E31"], visto: ["AVISO", "#F7E6C4", "#7E5612"], pedok: ["PEDIDO", "#E4ECF5", "#46618A"], elegir: ["ELEGIR", "#ECE7F3", "#6A4E86"], grass: ["GRASS", "#E0EEEB", "#3C6E66"] };
+  function luQ(m){
+    var a = m.acc, tg = LUTAG[a.tipo] || ["CONFIRMAR", "#F3E4EA", "#8A4F65"], ls = String(m.texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n");
+    return '<div class="lq' + (m.est ? " hecha" : "") + '"><div class="lq-t"><span class="lq-tag" style="background:' + tg[1] + ';color:' + tg[2] + '">' + tg[0] + '</span>' + hora(m.creado) + (new Date(m.creado).toDateString() !== new Date().toDateString() ? " · " + new Date(m.creado).getDate() + "/" + (new Date(m.creado).getMonth() + 1) : "") + '</div>' +
+      '<p><b>' + esc(ls[0]) + '</b>' + (ls.length > 1 ? "<br>" + ls.slice(1).map(esc).join("<br>") : "") + '</p><div class="b">' + lcBt(m) + '</div></div>';
+  }
+  function luSemana(){
+    var out = [], hoy = new Date(), h0 = luISO(hoy), h7 = luISO(new Date(Date.now() + 6 * 864e5)), plata7 = 0;
+    for (var k = 0; k < 7; k++){ var dd = new Date(Date.now() + k * 864e5), w = dd.getDay(), f = luISO(dd);
+      if (w === 2) out.push({ f: f, t: "Etiquetas a Andrés (Vía Cargo)", s: "Lucas retira los pedidos" });
+      if (w === 2 || w === 4) out.push({ f: f, t: "Empaqueta Damián · 9:00", s: "" }); }
+    provs().forEach(function(pv){ pedidosDe(pv).forEach(function(d){
+      var sal = Math.max(0, (+d.total || 0) - pagado(d)); if (!sal || !d.vence || d.vence > h7) return;
+      plata7 += sal; out.push({ f: d.vence < h0 ? h0 : d.vence, t: (d.vence < h0 ? "Vencido · " : "Vence pago a ") + pv.proveedor, s: plata(sal), r: d.vence < h0 });
+    }); });
+    var r = (ST().config || []).find(function(x){ return x.id === "cc_grass"; }), gd = (r && r.datos) || {}, fs = (gd.facturas || []).slice().sort(function(a, b){ return String(a.fecha || "").localeCompare(String(b.fecha || "")); }), pg = (gd.pagos || []).reduce(function(t, p){ return t + (+p.monto || 0); }, 0);
+    fs.forEach(function(f){ var t = +f.monto || 0, x = Math.min(t, pg); pg -= x; var s = t - x; if (s <= 0.5 || !f.fecha) return;
+      var v = new Date(+f.fecha.slice(0, 4), +f.fecha.slice(5, 7), +f.fecha.slice(8, 10)), vi = luISO(v); if (vi > h7) return;
+      plata7 += s; out.push({ f: vi < h0 ? h0 : vi, t: (vi < h0 ? "Vencido · " : "Vence ") + (f.linea === "kronos" ? "Kronos" : "Grass") + (f.num ? " " + f.num : ""), s: plata(s), r: vi < h0 }); });
+    out.sort(function(a, b){ return (b.r ? 1 : 0) - (a.r ? 1 : 0) || a.f.localeCompare(b.f); });
+    return { items: out, plata: plata7 };
+  }
+  function luEsperando(){
+    var D = {}; try { D = skDemanda(); } catch(e){}
+    var out = []; Object.keys(D).forEach(function(sid){ var s = stockId(sid); D[sid].forEach(function(o){ out.push({ v: o.v, cli: o.cli, n: o.falta, p: s ? s.producto : "producto" }); }); });
+    return out;
+  }
+  var LUSOP = [["Stock con cada venta", "avisa si falta", 1], ["Retiros de tejedoras", "stock / ventas", 1], ["Pedidos que llegan", "stock / ventas", 1], ["Entregas parciales", "lo que se tilda", 1], ["Remitos de Grass", "qué vino", 1], ["Etiquetas y empaque", "martes y jueves", 1], ["Pagos y vencimientos", "proveedores y Grass", 1], ["Conteo semanal", "5 productos", 0], ["Reclamo por falla", "a proveedor", 0], ["Aviso de aumentos", "precios", 0]];
+  function vLuci(){
+    var viejo = vLuciViejo(); if (!provs().length) return viejo;
+    if (!LUD.ska){ LUD.ska = true; try { skaCargar().then(function(){ luRepintar(); }); } catch(e){} }
+    var ic = viejo.indexOf('<div class="nlu-sec">Cómo vienen los pedidos'), cols = ic >= 0 ? viejo.slice(ic) : "";
+    var ia = viejo.indexOf('<div class="nlu-msgs">'), alerts = ia >= 0 && ic > ia ? viejo.slice(ia, ic) : "";
+    var P = (LC.msgs || []).filter(function(m){ return m.por === "luci" && m.acc && !m.est && m.acc.tipo !== "seg" && m.acc.tipo !== "conteo"; });
+    var H = (LC.msgs || []).filter(function(m){ return m.por === "luci" && m.acc && m.est && m.porResp && (Date.now() - (m.resAt || 0)) < 2 * 864e5; }).slice(-3).reverse();
+    var nA = (LA || []).length, nNec = P.length + nA, E = luEsperando(), W = luSemana(), me = soy(), hoy = new Date();
+    var urg = P.length ? String(P[0].texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n")[0] : nA ? String(LA[0].t || "").replace(/<[^>]+>/g, "") : "";
+    var h = '<div class="ld">';
+    h += '<div class="ld-hero"><img src="' + LUCI_IMG + '" alt="Luci"><div class="ld-hx"><b class="ld-ttl">Hola ' + (me ? luNom(me) : "chicas") + ' 👋 Hoy es ' + DIAS7[hoy.getDay()] + '</b><p>' +
+      (nNec ? 'Tengo <b>' + nNec + (nNec === 1 ? " cosa" : " cosas") + '</b> que necesito que me respondan.' + (urg ? " Lo primero: " + esc(urg.length > 120 ? urg.slice(0, 117) + "…" : urg) : "") : "Hoy no tengo nada para preguntarles ✓ Todo en orden.") + '</p></div>' +
+      '<div class="ld-st"><div class="ld-pill' + (nNec ? " r" : "") + '"><small>Te necesito</small><b>' + nNec + '</b></div><div class="ld-pill' + (E.length ? " a" : "") + '"><small>Esperando mercadería</small><b>' + E.length + '</b></div><div class="ld-pill"><small>Pagos 7 días</small><b>' + (W.plata ? plata(W.plata).replace("$ ", "$") : "—") + '</b></div></div></div>';
+    h += '<div class="ld-g2"><div class="ld-c"><h3>📌 Necesito de ustedes' + (nNec ? '<span class="n">' + nNec + '</span>' : "") + '</h3><p class="ld-sub">Respondé acá mismo. Lo que responde una, le desaparece a la otra.</p>' +
+      (P.length ? P.map(luQ).join("") : "") + (nA ? alerts : "") + (!nNec ? '<div class="ld-z">Nada pendiente ✓ Cuando algo se trabe, te aviso acá.</div>' : "") +
+      (H.length ? '<div class="ld-k">Ya respondido</div>' + H.map(function(m){ return '<div class="ld-hr"><span>' + esc(String(m.texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n")[0]) + '</span>' + luQuien(m) + '</div>'; }).join("") : "") + '</div>';
+    h += '<div class="ld-c"><h3>📦 Esperando mercadería' + (E.length ? '<span class="n">' + E.length + '</span>' : "") + '</h3><p class="ld-sub">Ventas que no salen hasta que llegue algo. Cuando llega, les pregunto.</p>' +
+      (E.length ? E.slice(0, 12).map(function(x){ return '<div class="ld-r"><span class="ld-dot"></span><div class="ld-x">' + esc(x.v) + (x.cli ? " · " + esc(x.cli) : "") + '<small>Falta ' + x.n + " " + esc(x.p) + '</small></div></div>'; }).join("") + (E.length > 12 ? '<div class="ld-z">+' + (E.length - 12) + ' más</div>' : "") :
+        '<div class="ld-z">' + (ST0.ts ? "No hay ventas esperando mercadería ✓" : "Arranca después del día cero del stock.") + '</div>') + '</div></div>';
+    var T = []; try { T = todos().filter(function(x){ return x.e !== "deposito"; }).sort(function(a, b){ return String(a.d.fecha || "").localeCompare(String(b.d.fecha || "")); }); } catch(e){}
+    h += '<div class="ld-g3"><div class="ld-c"><h3>🗓 Próximos 7 días</h3>' + (W.items.length ? W.items.slice(0, 9).map(function(x){ var d = new Date(x.f + "T12:00:00"); return '<div class="ld-r' + (x.r ? " rr" : "") + '"><div class="ld-d"><small>' + DIAC[d.getDay()] + '</small><b>' + d.getDate() + '</b></div><div class="ld-x">' + esc(x.t) + (x.s ? '<small>' + esc(x.s) + '</small>' : "") + '</div></div>'; }).join("") : '<div class="ld-z">Semana tranquila ✓</div>') + '</div>';
+    h += '<div class="ld-c"><h3>🚚 Pedidos en camino' + (T.length ? '<span class="n">' + T.length + '</span>' : "") + '</h3>' + (T.length ? T.slice(0, 7).map(function(x){
+        var st = FLU[tipoDe(x.pv.proveedor, x.d)] || [], ix = st.map(function(s){ return s[0]; }).indexOf(x.e), pc = st.length > 1 ? Math.max(8, Math.round(ix / (st.length - 1) * 100)) : 20, ck = pkCuenta(x.d.detalle), sal = Math.max(0, (+x.d.total || 0) - pagado(x.d));
+        return '<div class="ld-r" data-a="lu-card" data-pv="' + esc(x.pv.id) + '" data-pid="' + esc(x.d.id) + '" style="cursor:pointer"><div class="ld-x">' + esc(x.pv.proveedor) + '<small>' + esc(ETQ[x.e] || x.e) + (ck.k && ck.k < ck.n ? " · llegó " + ck.k + " de " + ck.n : "") + (sal ? " · falta " + plata(sal) : "") + '</small><div class="ld-bar"><i style="width:' + pc + '%"></i></div></div></div>'; }).join("") : '<div class="ld-z">No hay pedidos en camino.</div>') + '</div>';
+    var hechos = LUSOP.filter(function(s){ return s[2]; }).length;
+    h += '<div class="ld-c"><h3>✅ Rutina (SOP)</h3><p class="ld-sub">Lo que ya hago sola y lo que falta.</p><div class="ld-bar"><i style="width:' + Math.round(hechos / LUSOP.length * 100) + '%"></i></div><small class="ld-m">' + hechos + ' de ' + LUSOP.length + ' pasos funcionando</small>' +
+      '<div class="ld-sop">' + LUSOP.map(function(s){ return '<div class="' + (s[2] ? "ok" : "") + '">' + (s[2] ? "✓ " : "○ ") + esc(s[0]) + '<small>' + esc(s[1]) + '</small></div>'; }).join("") + '</div></div></div>';
+    h += '<div class="ld-c ld-chat" data-ld="chat"><img src="' + LUCI_IMG + '" alt=""><div><b>Hablale a Luci</b><small>Preguntale o contale algo («estamos esperando los kits»)</small></div><span class="ld-cb">Abrir chat</span></div>';
+    return h + cols.replace('<div class="nlu-sec">Cómo vienen los pedidos', '<div class="nlu-sec" style="margin-top:22px">Todos los pedidos por estado') + '</div>';
+  }
+  (function(){ var s = document.createElement("style"); s.textContent = [
+    "#nfiRoot .nlu-hero,#nfiRoot .nlu-rut{display:none}",
+    ".ld{font-family:Outfit,system-ui,sans-serif;color:#2F2624}.ld b{font-weight:600}",
+    ".ld-hero{display:flex;gap:18px;align-items:center;background:linear-gradient(120deg,#F6E9EE,#FBF4EC);border:1px solid #F0E2E7;border-radius:22px;padding:18px 20px;flex-wrap:wrap}",
+    ".ld-hero>img{width:70px;height:70px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 4px #fff,0 0 0 6px #E9D3DC;flex:none}.ld-hx{flex:1;min-width:220px}.ld-ttl{font-size:20px;display:block}.ld-hx p{margin:4px 0 0;color:#5f514b;font-size:14.5px;line-height:1.45}",
+    ".ld-st{display:flex;gap:10px;flex-wrap:wrap}.ld-pill{background:#fff;border:1px solid #EFE8E3;border-radius:14px;padding:9px 14px;min-width:112px}.ld-pill small{display:block;color:#8C7F79;font-size:12px}.ld-pill b{font-size:21px}.ld-pill.r b{color:#A3473B}.ld-pill.a b{color:#7E5612}",
+    ".ld-g2{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;margin-top:14px}.ld-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}",
+    ".ld-c{background:#fff;border:1px solid #EFE8E3;border-radius:18px;padding:15px 17px;min-width:0}.ld-c h3{margin:0 0 3px;font-size:16.5px;display:flex;align-items:center;gap:8px}.ld-c h3 .n{margin-left:auto;background:#F3E4EA;color:#924767;font-size:12px;border-radius:10px;padding:2px 9px}",
+    ".ld-sub{color:#8C7F79;font-size:13px;margin:0 0 12px}.ld-z{color:#8C7F79;font-size:13.5px;padding:8px 0}.ld-k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8C7F79;font-weight:600;margin:14px 0 6px}.ld-m{color:#8C7F79;font-size:12.5px}",
+    ".lq{border:1px solid #EFE8E3;border-radius:14px;padding:11px 13px;margin-bottom:10px}.lq-t{display:flex;gap:8px;align-items:center;font-size:12px;color:#8C7F79}.lq-tag{border-radius:6px;padding:2px 8px;font-weight:600;font-size:11px}",
+    ".lq p{margin:6px 0 8px;font-size:14px;line-height:1.42}.lq .b{background:none!important;padding:0!important;max-width:none!important;box-shadow:none!important}",
+    ".lq .bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.lq .bt button{border:0;border-radius:10px;padding:8px 13px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:#F3EEEA;color:#2F2624}.lq .bt button.dk{background:#924767;color:#fff}",
+    ".lq .est{font-size:13px;color:#3F5E31;font-weight:600;white-space:pre-line}.lu-qr{font-size:12px;color:#8C7F79;margin-top:6px}.lu-qr::before{content:'👤 '}",
+    ".lu-gr{flex-direction:column;align-items:stretch}.lu-gr textarea{width:100%;box-sizing:border-box;border:1.5px solid #D9CEC7;border-radius:10px;padding:8px 10px;font:inherit;font-size:13.5px;resize:vertical}.lu-gr button{align-self:flex-start}",
+    ".ld-hr{display:flex;flex-direction:column;gap:2px;padding:7px 0;border-top:1px solid #F3EEEA;font-size:13px}.ld-hr .lu-qr{margin:0}",
+    ".ld-r{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #F3EEEA;font-size:14px}.ld-c h3+.ld-r,.ld-sub+.ld-r{border-top:0}.ld-x{flex:1;min-width:0}.ld-x small{display:block;color:#8C7F79;font-size:12.5px}",
+    ".ld-dot{width:9px;height:9px;border-radius:50%;background:#D9A441;flex:none}.ld-d{width:40px;text-align:center;flex:none}.ld-d small{display:block;color:#8C7F79;font-size:10.5px;text-transform:uppercase}.ld-d b{font-size:17px}.ld-r.rr .ld-x{color:#A3473B}",
+    ".ld-bar{height:7px;background:#F1EBE6;border-radius:6px;overflow:hidden;margin:6px 0 3px}.ld-bar i{display:block;height:100%;background:linear-gradient(90deg,#B37A92,#924767);border-radius:6px}",
+    ".ld-sop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}.ld-sop div{border:1px solid #EFE8E3;border-radius:11px;padding:8px 10px;font-size:12.5px;color:#6b5d57}.ld-sop div.ok{color:#3F5E31}.ld-sop small{display:block;color:#9A8A82;font-size:11px}",
+    ".ld-chat{display:flex;gap:12px;align-items:center;margin-top:14px;cursor:pointer;border-style:dashed;border-color:#E2D3DA}.ld-chat img{width:40px;height:40px;border-radius:50%;object-fit:cover}.ld-chat>div{flex:1}.ld-chat small{display:block;color:#8C7F79;font-size:13px}.ld-cb{background:#924767;color:#fff;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600}",
+    "#nluPane .lu-gr textarea{width:100%;box-sizing:border-box;border:1px solid #D9CEC7;border-radius:10px;padding:8px;font:inherit;font-size:13.5px;margin-bottom:6px}",
+    "@media (max-width:900px){.ld-g2,.ld-g3{grid-template-columns:1fr}.ld-sop{grid-template-columns:1fr 1fr}}"
+  ].join(""); document.head.appendChild(s); })();
+  /* chat: que nunca quede trabado sin traer mensajes nuevos (pasa en el celu al volver de segundo plano) */
+  (function(){ var bt = 0, oculto = 0;
+    setInterval(function(){ var c = ST().chat; if (!c) return; if (c.busy){ if (!bt) bt = Date.now(); else if (Date.now() - bt > 15000){ c.busy = false; bt = 0; c.t60 = 0; } } else bt = 0; }, 3000);
+    document.addEventListener("visibilitychange", function(){ var c = ST().chat; if (!c) return;
+      if (document.hidden){ oculto = Date.now(); return; }
+      if (c.busy && bt && Date.now() - bt > 4000){ c.busy = false; bt = 0; }
+      if (oculto && Date.now() - oculto > 30000 && c.last > 0) c.last = Math.max(1, c.last - 15 * 60e3);
+      c.t60 = 0; oculto = 0; });
+  })();
   /* Catálogo de la tienda (nombre + foto) para elegir las fotos de cada proveedor */
   var NCAT = "Espejo Salerno|mobiliario-espejo-salerno-2-f57e5b99f241c7cfeb17251486801458\nCadena de hierro|whatsapp-image-2026-01-28-at-11-17-36-am-c8e71feffd550eb94917730707545397\nVel\u00f3n led|5-8b314e58e0ed5428cd17591752677860\nKit el\u00e9ctrico de yute|2-cd1fb3ed0933c6808017422181733946\nTabla cuadrada de Acacia|tabla-cuadrada-a82042fc82adbf5dec17696113287873\nSet Noche Isa|jarra-isa-acf57889a093e35e7c17758252534801\nSet noche Amelia|jarra-amelia-6-1be6de2d99f4b93bc317758254031036\nAlfombra Kitchen Color Natural|alfombra-kitchen-4-979b874ef85e85d4a017756029885976\nSpray Home Arom\u00e1tico|spray-coco-summer-9fdcff330c6688f6c217847295199418\nDifusor Arom\u00e1tico de Varillas|difusor-8c5cd11d4604a147e617847315610416\nAdorno de pared Bosa|adorno-de-pared-gaeta-3-da4d6d1c2cdbb31df117829293595157\nAlfombra de coco Zigzag|23-2a2607ce6f5122ca1917689976489541\nAlfombra Palatino|deco-alfombra-003-3-67e26a859fcddf90a717249490860344\nAdorno de pared Lacio|adorno-lacio-3-7a7ed882f9343e805917834311422674\nCesto Trebbia|4-6140f6699cb7c6dc0517491291261554\nAlfombra Palatino sin flecos|alfombra-algodon-26e916851ee607802e17508037830280\nAlfombra de algod\u00f3n con flecos|alfombra-algodon-51b38d2d6c5f1aa62717754829050611\nAlfombra de seagrass hoja|fotos-web-ii-25-8b6af2a20306118b8d17637369685009\nCesto T\u00edber|2-c849c89547ad4b2a1917443131687750\nTabla rectangular|3-4a2967203d300118d817592464032998\nPorta utensillos Natural|porta-utensillos-b1a689854b287042c117696102342276\nBandeja de seagrass rectangular con blanco|andejas-rectangulares-de-seagrass-con-blanco-b09cea67e014a14c0617564766466769\nCesto Nido con tapa|2-1e542d34d3e54d695817448083365965\nAlfombra rectangular seagrass|fotos-web-ii-16-db94e0b8b104e6b5da17621841979453\nJarra Goccia base redonda|jarra-de-vidrio-recta-27a481ab006b34e7fe17564743315526\nAlfombra redonda de yute|33-7e037d2e3e669e464517690013245184\nAplique Sorrento|aplique-sorrento-c287a1943b55b8ef9617782493593291\nBandeja Alessandr\u00eda|8-c5591a8e0d919c4d9017255499529237\nCesto Giulia|cesto-giulia-8a351c0621722c8ce117748801661914\nCafetera Brio con embolo negra y bamboo|2-f62523d7a646418d4f17592451812859\nAlfombra ovalada|alfombra-oval-3-f3ff8ec3f73dbfdadd17508117764811\nJarra recta Amalfi|jarra-recta-1-a8c4161c790b417a6517696234235327\nTetera Tisana Lisa|terera-vidrio-lisa-cf98237a9166d777de17564735042370\nAlfombra Persa 03|alf-persa-03-93a76c51b782b5755d17561536743798\nAlfombra Persa 01|alf-persa-1-cc92adb0f3e6ebe27217561517244027\nD\u00fao Arom\u00e1tico - Spray Home + Difusor|kit-difusorspray-df8b96cf235e3492c417879355460422\nVelador Capri|vealdor-cali-1-c12ff297f7074665f817782502612935\nFlorero Cosima|florero-jacinta-1-5a0859f13e848d040317769562708096\nAlfombra Gal\u00edpoli|alfombra-deco-ffa9367449522c377317508114999556\nJarra seagrass|fotos-web-ii-7-4171895d526237937f17721123236971\nFanal Sofia|nuevas-fotos-web-12-d9bd1469053642557217750443975484\nFanal Elena|nuevas-fotos-web-15-df4a3e4ea2a049a86e17749723897668\nCesto Essensa Set x 3|setx3-negro-54c3b6d1ea72b4343517575141201255\nBandeja rectangular seagrass con negro|bandejas-rectangulares-de-seagrass-con-negro-8723dacb1722b9a30617567408567580\nFlorero botell\u00f3n|florero-botellon-5b912b9bf758a941f617696120923999\nColgante Bolzano 30x50|colgante-bolzano-30x50-86e6f34f70e1be8b2a17913835759023\nVelador inal\u00e1mbrico Mini Hongo negro|91-2857dc08037449a15e17645980743552\nJarra cuello|jarra-59e532b8650db2d55e17696116985767\nCesto Ginevra|nuevas-fotos-web-8-5650e07588705bb24617748791712087\nFanal Isabella|nuevas-fotos-web-11-c83d17730412f95beb17750442303275\nCesto Vito|8-430972c8d901d7ef0317443154634183\nColgante Livorno|colgante-livorno-1-8b73f683ff207add9217783228924479\nZapatero Pompei (discontinuo)|zapatero-s-web-c4d3309a1a36fada6717546867814247\nCesto Vita Set x 3|cestosx3-73c89e8a265712515917575154867924\nCesto Aurora|nuevas-fotos-web-4-e349395043b9eb095117748782305148\nVelador inal\u00e1mbrico Tiberio blanco|velador-blanco-2-a6eea51848cc8b225a17544856750494\nVelador inal\u00e1mbrico Arno Greige|velador-arno-greige-3-11f57d32e159a7bc3c17544849207589\nTalla Circular|8-dae71fd8c34acc20a317525254299702\nColgante Vicenza|12-e19a8e094a3b9e9c5017762035013532\nCesto Ludovica Natural|canasto-ludovica-suela-b175f4adf78a43f54617756025519057\nCesto Ludovica Negro|canasto-ludovica-negro-9114e2a01b3a3e462817756020098922\nVelador inal\u00e1mbrico Tevere Blanco|99-c728f1f6023567203517645986116146\nVelador inal\u00e1mbrico Tevere Amarillo|4-bb516a278ed79c00f517594988028631\nVelador inal\u00e1mbrico Tevere negro|6-41f41409a02c41454217533119623744\nBandeja Adele set x 2|setx-bandeja-adele-af277cb5a8a414b2ad17749707775146\nVelador inal\u00e1mbrico Ostuni Blanco|copia-de-fotos-web-ii-1-e4ee0aaca2105e899a17660650134201\nColgante Ferrara cord\u00f3n habano|colgante-ferrara-habano-2-8c4bb91097da280a8717913159595674\nColgante Ferrara kraft tostado|colgante-ferrara-kraft-6601fa8801ddebcdfc17913156116928\nCesto bamboo Amada|cesto-bamboo-amada-45210043885f287c4a17893920502119\nCesto Serafina Set x 2|cesto-00f762091d8c13895717767173521754\nVelador de mesa Bari|velador-de-mesa-bari-4-4856f4776774599e9c17951777442784\nColgante Portofino|colgante-portofino-2-62d0aafb95869622ab17249582214608\nCaja Sara|caja-sara-dc7a63628e4c3f8aec17885477814963\nZapatero Pompei|3-ffb118045d5a8f857517434512428972\nColgante Taormina|colgante-taormina-aa12da84f392d5338817249535605286\nVelador inal\u00e1mbrico Tiberio|6-65ad4268db7dfdc1d017594975160208\nAplique Prato|aplique-prato-1936c4c9a4ab3a7e8217249578832428\nColgante Mini Firenze Invertida|mini-firenze-inv-2-67df7b8dcb7d121c0917721206463054\nColgante Avellino|colgante-avellino-3-5e01d1bc08ba75046a17249497351526\nColgante Turin|colgante-turin-natural-269187bb6e0e83b5f017249502519204\nColgante Matera|colgante-matera-7f22b230ac0e6c2b5517249526538251\nColgante Lucca 45x50|colgante-lucca-sale-4-29d7401443c5a30aa217912982180641\nColgante Lucca 40x50|colgante-lucca-sale-2-02195d4fda7dedba2c17912974204032\nVelador inal\u00e1mbrico Monterano Blanco|fotos-web-ii-52-b5314cec00a966137817645972520985\nCesto Olivia Set x 2|cesto-olivia-7-4131ea398d2a92184517894868777361\nColgante Bolzano|lampara-bolzano-f865065138083a65e917774759970794\nVelador Amalfi|img_5416-41d6706fd3010946b617531960716618\nCesto seagrass set x3|cesto-92600c1429cb63c68217852458294799\nVelador Cali|vel_cali_ch-2308a5b5d5553f91b917766875405540\nAlfombra Vivaldi|deco-alfombra-002-4-8d810be15368c9959517249495813125\nCaja organizadora Carmen set x 3|caja-olivia-cabed574c19222a11217885481692533\nColgante M\u00f3dena|fotos-web-ii-12-e39682729321a16f4417621819016300\nColgante Amalfi|colgante-amalfi-cd2e2f6560f8d4c25817782453253160\nCaja Angelina|cesto-2-c39bffe7c2cd206ef817768659848420\nAplique Pisa - Rafia|aplique-pisa-2d2f6e243f79b1284d17782461114672\nVelador Ona|velador-ona-c111efaaa0d397065317818682299890\nVelador Polignano|27-c9f44415f987c9185217308259138598\nColgante Arauco|colgante-arauco-3-b2bd300f3e6ed3309117249581104054\nAplique Umbr\u00eda|aplique-umbria-2-d78248d01323acf4c217912925231922\nAlfombra calada|7-31a725625abbbc0d2817664404772846\nPerchero Ampi Multiuso|mobiliario-perchero-bf1b8cee5d836a657e17251487710999\nAplique Taormina|aplique-taormian-d1501a0a139e91196317870877063204\nColgante Siracusa|col_siracursa_pkt-bf4e3c1810835af52717782408170508\nColgante Brescia|colgante-brescia-8-d8c0f972596b5189f617883547036324\nColgante Calabria|calabria-ab1440578d9006608517792870863860\nVelador Duomo|1-081963815fa672fb6517442318503614\nCesto Filipa set x 3|cesto-filipa-1-ce98dd3cff46620bfd17894850586475\nCaja organizadora Angelina set x 3|cesto-angelina-6-efd1f5ac8030a518cc17893966794181\nColgante Ferrara|colgante-ferrara-2-629a59a048437563b717250216062997\nColgante Bolonia|colgante-bolonia-habano-0ba78188fec010333917249594930350\nColgante Varapodio|colgante-varapodio-2-af8f0863af72b65ffa17249535346918\nAplique B\u00e9rgamo|bergamo-3805bf5c0fee6ab4f217909560991541\nCaja Amadea|caja-ca9b1541f3d9bb6e6717853371750999\nEspejo Verona|espejo-verona-8-8227cf4d6e9b54566917840466527208\nColgante Viena|colgante-viena-2-41724936a10b668ce617249545276510\nColgante Catania|catania-4c3dbaea106314586417828633999483\nEscalera Padua|29-f88a7403980a2954f317251502344748\nColgante Firenze|firenze-ab89c9b81a18c6a4f617792882864995\nVelador de Mesa Amalia|velador-de-mesa-amalia-1-59d59df81b6cbdb2ba17956996443098\nColgante Toscana|5-620b40af0edf8f49cc17470542077042\nVelador Indi|velador-indi-2-4c8d1acc9b69a596f117249551292724\nColgante Firenze XL|colgante-firenze-xl-b8c47599ee89b524b717782457074427\nColgante Pompeya|10-475ab039ec88371e7017252119601433\nColgante Carmina|colgante-carmina-6-f9c1c826f522b0e7db17249507956605\nColgante Perugia|fotos-web-ii-11-6a5bd59c0e35ffeb3c17621814414341\nVelador de mesa Potenza|velador-de-mesa-potenza-1-f2b0928faec6a6793317932070417672\nColgante Lucca|colgante-lucca-3-f02e4e199f4bc3b69917250209731934\nColgante Ferrara XL|colgante-ferrara-xl-2-4b688544575b46807e17249531773114\nVelador de mesa Ancona|velador-de-mesa-ancona-1-392c8a9885cb246fbe17932085831031\nColgante Veneto|colgante-venetto-618e6fe731e978e59a17249522292863\nColgante Procida|colgante-procida-f8bec6a9c4f07efb4717909783671936\nCaja organizadora Alice set x 4|set-alice-2-5df7cd0f5dc6dc849d17891564163861\nColgante Reggio set x 4|colgante-reggio-combo-x-4-61476ac670a02eb58317913149136907\nColgante Agrigento|colgante-agrigento-1-3ffc7da6d400b48d1117877699862924\nAplique Pisa - Esterilla Francesa|aplique-pisa-esterilla-francesa-6593c07da607948fd517822185991811\nColgante Liguria 25x25x50cm|liguria20x30x50xcm-f7e9267d12d5431c4817828545739632\nCaja organizadora Alessia set x 3|cesto-alessia-3-f7149040bf670c810017893917147148\nColgante Burano|burano-1-018adc22fda1ef19c517761005792408\nColgante Asti|asti-2-4e025738d6b8302a8917544084943977\nColgante Puglia bamboo|colgante-puglia-bamboo-2-fdbcea2e8659f3c02917249577957688\nCesto Emma set x 3|set-emma-1-85c7bbc93c80ec100417885487834665\nColgante Cagliari|cagliari-25cd6b28547b9d071d17761007328493\nVelador de Pie Ragusa|velador-de-pie-amapola-con-pantalla-siena-1-63d9c555e8887bc10c17803345050002\nColgante Mesina|colgante-mesina-5-ef773595fbf0c21e8a17249540018432\nColgante Siena|colgante-siena-e92588c5da5faaaea217249556787438\nColgante Parma Jaula|8-9280463c53c757304117252113288853\nColgante Vat|vat-3-fe07e0eb178108228517792942757924\nColgante Sicilia|colgante-sicilia-2-5e341f73d3875a484317249555912502\nBanco recibidor Venecia|banco-recibidor-a9a0ad0b81c22a42c117852578360770\nColgante Roma|colgante-roma-3-5d3927216dba6803d017249546736108\nColgante Lombard\u00eda|colgante-lombardia-30b05873982a8fe08c17249538521786\nColgante Cinque Terre|colgante-cinque-terre-bamboo-646043c179c841740817249516123712\nVelador de pie Amapola|lamp-de-pie-amapola-54e95cdc0070efd76517852457007512\nMesa de luz Paz|31-0d7c23c0ef9ba3565b17690021134384\nColgante Trento|trento-6ce80658f766c1067117761007000326\nColgante Alghero|colgante-alghero-3-01117e60fdb9d63f9117877752987132\nRecibidor Helena|recibidor-helena-3-b52100dc28bd4fd4d717853416404534\nColgante Liguria 40x40x65cm|colgante-liguria-40x50x45-2-663c57d1b745c2829e17803481847398\nColgante Praiano|colgante-praiano-2-faa70e9b5d80ec11dc17249530370690\nColgante Parma|parma50x35-c3fae08e127d0e2c8517828559038662\nVelador de pie Palermo|pie-palermo-2-56a2a7fa1248a5f1c717249525423229\nCesta Picnic Carlotta|cesto-picnic-6-30b97288c8e9b23d5b17899955168901\nColgante Liguria 40X40cm|colgante-liguria-40x40-37876b58412feeb06017762844583355\nMesa Ratona N\u00f3rdica|mobiliario-mesa-ratona-2-a9d0dd23cd9188a40b17251490648783\nColgante Castellana|colgante-castellana-4-a512dab4c5e2b6fef117283026403587\nMesa de luz Francina|mesa-de-luz-francina-2-a98cdeadf25ccb396217846399146571\nColgante Puglia rattan|6-a74bf7d7376c0a73d017446757436154\nColgante Liguria 50x50cm|liguria-50x50-3-fcebfa21e313f4f8a617561607686633\nColgante Liguria 50X25cm|liguria-50x25-7c0ff6ae08ed9f65e017761008409182\nColgante Gaeta 47x40 cm|colgante-gaeta-47x40-cm-2-99eed4fa112381854717930299468858\nColgante Arezzo|colgante-arezzo-1-f597c5e33455ead41117881196965758\nColgante Gaeta 52x40 cm|colgante-gaeta-2-32a67c21073cb93ba617921642728666\nColgante Gaeta 50x60 cm|colgante-gaeta-50x60-2-85a5105a219a1d6ed817921639875313\nVelador Pie Indi|pie-indi-4-ac2c61b04748a197e917249542029652\nColgante Ravenna|col_ravenna-463be7f08f9233e3f817884447433888\nColgante Mantua|telas-arp-2-08e109f6c53e0dc8e217909779192147\nMesa ratona G\u00e9nova Redonda|3-e354b3478edda6984517364312406415\nEspejo de Yute|mobiliario-espejo-big-c27ccfe4de964ad61d17249592314457\nTabla de Acacia|23-d6969994fa65a5d32017610553464863\nAlfombra entrada lisa|8-3187aaea03df14f6d717721097132332\nTabla de Acacia 2|26-b61138ae2f1179f13217610557282357\nTraba puertas seagrass|nuevas-fotos-web-1-38f95bcee0556e766f17748779281868\nTabla cuadrada de acacia y laja|fotos-web-ii-8-1c0e1e183afacf5a1b17605431601823\nBandeja redonda de madera y fibra natural|2-37114a9b25f5a6e19217592443507987\nBandeja redonda con tapa|10-082a4717df5fc3f24217587234927369\nTetera Tisana rayada|9-0ef7903e7e12da1d7317592462259883\nAlfombra trenzada|alfombra-trenzada-cb0c5dcca03c79986a17508116617862\nVelador inal\u00e1mbrico Tevere niquel|4-46cf86c88125233a6517533129667498\nManta trenzada|2-7deaccf82b6eb2258e17755126700950\nBandeja ovalada fibra natural set x 2|bandeja-ovalada-2-9d49707f78b0f6684917754828465563\nAlfombra yute 100% natural|37-c7d61ecc8ec284bb0517689981858339\nVelador inal\u00e1mbrico de vidrio|fotos-web-ii-6-68a3747ef9516e52fc17605424350068\nAdorno de pared N\u00e1poles|adorno-napoles-2fc1eaadb937c71a6917829230945200\nVelador inal\u00e1mbrico Brenta dorado|3-b0860cd38fd0752e9317532778136492\nBandeja de Cama|4-746a2864477997a28a17567412143777\nVelador inal\u00e1mbrico Arno Borravino|1-3eb3957ea098c7cc2617534011498108\nCesto Vittoria set x 3|cestos-setx3-fbf07f78266f7475b517748777760296\nCesto bamboo combinado|cesto222-85918fd380bc1c0c8917575366027720\nVelador inal\u00e1mbrico Treviso Animal Print|fotos-web-ii-57-cd16b7c15f0c2e870817645977862829\nPuff cuadrado yute premium|puff-0-d8c195424dc2ba6ece17561507144155\nVelador Como|velador-como-1-0d0ba26884c960734617877713034773\nColgante Cefalu|col_cafelu_rattan-1-d0ddbedef938dfd10017848906984288\nZapatero Trieste|2-80d604e0403787285317434458738703\nColgante Cerde\u00f1a|colgante-cerdena-1-1d83dbb87f1efd8a0817912940863437\nVelador de mesa Mil\u00e1n|velador-milan-2-289fa805acf2e80f5f17829419540125\nVelador Gaia-Botell\u00f3n bajo|2-ee0e79cb16d434e8be17476686050758\nColgante Sicilia 02|colgante-sicilia-02-c9ef7098580010090017249527316464\nColgante Cosenza|colgante-cosenza-4-c58584934f75ac95f917249533546421\nCesta de Picnic Ginevra|cesto-picnic-1-0dc852b557437bb89817899938630619\nColgante Liguria 60x60cm|liguria-60x60-1-c6f0af263f81ce972a17789411702975\nColgante Liguria 60X45cm|8-eff656a45b83d1b81b17423845994197\n".split("\n").filter(Boolean).map(function(l){ var p = l.split("|"); return { n: p[0], s: p[1] }; });
   function catNom(u){ u = String(u || ""); for (var i = 0; i < NCAT.length; i++) if (u.indexOf(NCAT[i].s) >= 0) return NCAT[i].n; return ""; }
