@@ -2664,12 +2664,26 @@
     if (list0 && hd.nextSibling !== list0) list0.parentNode.insertBefore(hd, list0);
     [].forEach.call(hd.querySelectorAll(".gg-tabs button"), function(b){ b.classList.toggle("on", b.dataset.k === v); });
   }
+  /* menú "Más" del celu: Luci y Proveedores y pagos (sin la solapa vieja de Proveedores) */
+  function gCerrarMas(){ var c = [].slice.call(document.querySelectorAll("button")).find(function(x){ return x.textContent.trim() === "Cerrar" && x.offsetParent; }); if (c) c.click(); }
+  function gMas(){
+    [].forEach.call(document.querySelectorAll(".nvmas-i"), function(b){
+      var t = b.querySelector(".nvmas-t"); if (!t || b.dataset.g || t.textContent.trim() !== "Proveedores") return;
+      b.dataset.g = "1"; t.textContent = "Proveedores y pagos";
+      b.addEventListener("click", function(e){ e.preventDefault(); e.stopImmediatePropagation(); gCerrarMas(); setTimeout(function(){ gIr("pagar"); }, 50); }, true);
+      var l = b.cloneNode(true); l.dataset.g = "1"; l.querySelector(".nvmas-t").textContent = "Luci";
+      var ic = l.querySelector(".nvmas-ic"); if (ic) ic.innerHTML = '<img src="' + LUCI_IMG + '" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover">';
+      l.addEventListener("click", function(e){ e.preventDefault(); e.stopImmediatePropagation(); gCerrarMas(); setTimeout(function(){ window.__nvLuciAbrir(); }, 50); }, true);
+      b.parentNode.insertBefore(l, b);
+    });
+  }
   function gestion(){
     try {
       var pg = document.getElementById("tab-pagos"), pc = document.getElementById("tab-provcat"), ln = document.getElementById("nluNav");
       if (pc) pc.style.display = "none"; if (ln && ln.style.display === "none") ln.style.display = "";
       if (pg){ var lb = pg.querySelector(".lb"); if (lb && lb.textContent !== "Proveedores y pagos") lb.textContent = "Proveedores y pagos"; }
       if (ln && pg && ln.nextElementSibling !== pg) pg.parentNode.insertBefore(ln, pg);
+      gMas();
       var modo = gModo(), s = ST();
       document.body.classList.toggle("nvg-on", !!modo && modo !== "luci");
       document.body.classList.toggle("nvg-luci", modo === "luci");
