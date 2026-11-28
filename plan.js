@@ -898,7 +898,8 @@
     licari: ["vat-3-fe07e0eb178108228517792942757924", "colgante-roma-3-5d3927216dba6803d017249546736108", "aplique-pisa-2d2f6e243f79b1284d17782461114672"],
     entrance: ["fotos-web-ii-25-8b6af2a20306118b8d17637369685009"],
     texkabel: ["2-cd1fb3ed0933c6808017422181733946"],
-    afortunada: ["colgante-gaeta-50x60-2-85a5105a219a1d6ed817921639875313"]
+    afortunada: ["colgante-gaeta-50x60-2-85a5105a219a1d6ed817921639875313"],
+    grass: ["colgante-puglia-bamboo-2-fdbcea2e8659f3c02917249577957688", "colgante-cinque-terre-bamboo-646043c179c841740817249516123712", "liguria20x30x50xcm-f7e9267d12d5431c4817828545739632"]
   };
   function fotosDe(f){
     var a = (f.fotos || []).filter(Boolean); if (a.length) return a.slice(0, 3);
@@ -917,6 +918,7 @@
     fs.forEach(function(f){ var t = +f.monto || 0, x = Math.min(t, m); m -= x; var s = t - x; if (s > 0.5){ saldo += s; abiertas++; var v = f.fecha ? String(new Date(+f.fecha.slice(0, 4), +f.fecha.slice(5, 7), +f.fecha.slice(8, 10)).toISOString()).slice(0, 10) : ""; if (v && v < hoy) venc++; } });
     var it = ((S0.pcat || {}).items || []), fo = it.filter(function(x){ return x.i && x.s === "verde"; }).slice(0, 3).map(function(x){ return x.i; }), pr = it.filter(function(x){ return x.i && x.s === "verde"; }).slice(0, 3).map(function(x){ return String(x.n).replace(/^(Pantalla|Aplique) de (Pared de )?/, ""); });
     var c = ["#E2EBDB", "#3F5E31"];
+    if (!fo.length){ fo = FOTOS0.grass.map(function(x){ return TNI + x + "-480-0.webp"; }); pr = ["Puglia", "Cinque Terre", "Liguria"]; }
     return '<div class="nfc" data-a="grass">' + portada(fo, pr, c) + '<div class="nfc-bd"><div class="nfc-av" style="background:' + c[0] + ';color:' + c[1] + '">G</div>' +
       '<div class="nfc-t"><b>Grass 🌿</b></div><small class="nfc-s">Compra por web · paga a mes vencido · Grass y Kronos</small>' +
       '<div class="nfc-st"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></div><div class="nfc-stl">' + abiertas + (abiertas === 1 ? " factura abierta" : " facturas abiertas") + (venc ? " · " + venc + (venc === 1 ? " vencida" : " vencidas") : "") + '</div>' +
