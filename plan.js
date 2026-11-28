@@ -977,7 +977,7 @@
     var h = '<div class="nfi-box nfi-ped"><div class="hd"><div class="nfi-lbl">Pedidos y pagos</div>' + (ds.length ? '<span class="debe' + (debe ? "" : " ok") + '">' + (debe ? "Debemos " + plata(debe) : "Todo pago ✓") + '</span>' : "") + '</div>';
     if (!ds.length) h += '<div class="npl-empty" style="padding:4px 0">Todavía no hay pedidos cargados.</div>';
     ds.slice(0, V.todos ? 99 : 4).forEach(function(d){
-      var pg = pagado(d), sal = Math.max(0, (Number(d.total) || 0) - pg), lns = String(d.detalle || d.nota || "Pedido").split("\n").map(function(l){ return l.replace(/^\s*\[[ xX]\]\s*/, "").replace(/^[-•*\s]+/, "").trim(); }).filter(Boolean), det = lns.slice(0, 2).join(" · ") + (lns.length > 2 ? " · +" + (lns.length - 2) + " más" : "");
+      var pg = pagado(d), sal = Math.max(0, (Number(d.total) || 0) - pg), lns = String(d.detalle || d.nota || "Pedido").split("\n").map(function(l){ return l.replace(/^\s*(\[[ xX]\]|#)\s*/, "").replace(/^[-•*\s]+/, "").trim(); }).filter(Boolean), det = lns.slice(0, 2).join(" · ") + (lns.length > 2 ? " · +" + (lns.length - 2) + " más" : "");
       h += '<div class="nfi-pd" data-a="ped" data-pid="' + d.id + '"><b><span class="nfi-est" style="background:' + (ECO[etapaDe(pv, d)] || ECO.pedido)[0] + ';color:' + (ECO[etapaDe(pv, d)] || ECO.pedido)[1] + '">' + ETQ[etapaDe(pv, d)] + '</span>' + esc(det) + '</b><span class="mt">' + (Number(d.total) ? plata(d.total) : "A confirmar") + '</span>' +
         '<small>' + (d.fecha ? "Pedido " + fcorta(d.fecha) : "") + (d.vence ? " · vence " + fcorta(d.vence) : "") + '</small><small class="r">' + (Number(d.total) ? (sal ? "Falta " + plata(sal) : "Pagado ✓") : (pg ? "Pagado " + plata(pg) : "")) + '</small></div>';
     });
@@ -1070,7 +1070,7 @@
   function provs(){ return (ST().proveedores || []).filter(function(p){ return p && !p.borrado && p.proveedor; }); }
   function pedidosDe(pv){ var x = pv.pedidos; if (typeof x === "string"){ try { x = JSON.parse(x); } catch(e){ x = []; } pv.pedidos = x; } return Array.isArray(x) ? x : []; }
   function fichaDe(pv){ return fichas().find(function(f){ return provDe(f) === pv; }) || { nombre: pv.proveedor, pagarId: pv.id, _ps: 1 }; }
-  function lineas(d){ return String(d.detalle || d.nota || "Pedido").split("\n").map(function(l){ return l.replace(/^\s*\[[ xX]\]\s*/, "").replace(/^[-•*\s]+/, "").trim(); }).filter(Boolean); }
+  function lineas(d){ return String(d.detalle || d.nota || "Pedido").split("\n").map(function(l){ return l.replace(/^\s*(\[[ xX]\]|#)\s*/, "").replace(/^[-•*\s]+/, "").trim(); }).filter(Boolean); }
   function resumen(d, n){ var l = lineas(d); return l.slice(0, n || 2).join(" · ") + (l.length > (n || 2) ? " · +" + (l.length - (n || 2)) + " más" : ""); }
   function todos(){ var r = []; provs().forEach(function(pv){ pedidosDe(pv).forEach(function(d){ if (d && !d.borrado) r.push({ pv: pv, d: d, e: etapaDe(pv, d) }); }); }); return r; }
 
@@ -2807,9 +2807,9 @@
     "@media (max-width:760px){.gh-r{grid-template-columns:48px minmax(0,1fr) auto}.gh-r .gh-n:not(:last-child){display:none}}"
   ].join("\n"); document.head.appendChild(s); })();
   /* Pedidos: cuadradito por producto para marcar lo que ya llegó + estado "Entrega parcial" */
-  function pkLin(s){ var t = String(s).replace(/^\s+/, ""); if (/^\[[xX]\]/.test(t)) return { on: true, tx: t.slice(3).trim() }; if (/^\[ \]/.test(t)) return { on: false, tx: t.slice(3).trim() }; return { on: false, tx: String(s).trim() }; }
+  function pkLin(s){ var t = String(s).replace(/^\s+/, ""); if (/^#\s/.test(t)) return { on: false, nb: true, tx: t.replace(/^#\s+/, "").trim() }; if (/^\[[xX]\]/.test(t)) return { on: true, tx: t.slice(3).trim() }; if (/^\[ \]/.test(t)) return { on: false, tx: t.slice(3).trim() }; return { on: false, tx: String(s).trim() }; }
   function pkTx(s){ return String(s).replace(/\*\*|~~|__|==/g, "").replace(/^[-•*]\s*/, ""); }
-  function pkCuenta(det){ var n = 0, k = 0; String(det || "").split("\n").forEach(function(l){ if (!l.trim()) return; n++; if (pkLin(l).on) k++; }); return { n: n, k: k }; }
+  function pkCuenta(det){ var n = 0, k = 0; String(det || "").split("\n").forEach(function(l){ if (!l.trim()) return; var L = pkLin(l); if (L.nb) return; n++; if (L.on) k++; }); return { n: n, k: k }; }
   function pkBuscar(det){ var r = null; (ST().proveedores || []).some(function(p){ var x = (Array.isArray(p.pedidos) ? p.pedidos : []).find(function(d){ return (d.detalle || "") === det; }); if (x){ r = { p: p, x: x }; return true; } return false; }); return r; }
   function pkToggle(det, i, btn){
     var r = pkBuscar(det); if (!r){ toast("No encontré el pedido, probá de nuevo"); return; }
@@ -2835,10 +2835,11 @@
       pkSel(tr.querySelector("select.pc-es"), det);
       if (dt.dataset.k === det && dt.querySelector(".gck")) return;
       var its = [], k = 0;
-      det.split("\n").forEach(function(l, i){ if (!l.trim()) return; var L = pkLin(l); if (L.on) k++;
+      det.split("\n").forEach(function(l, i){ if (!l.trim()) return; var L = pkLin(l); if (L.nb){ its.push('<div class="gck-t">' + esc(pkTx(L.tx)) + '</div>'); return; } if (L.on) k++;
         its.push('<button type="button" class="gck-i' + (L.on ? " on" : "") + '" data-i="' + i + '" title="' + (L.on ? "Desmarcar" : "Marcar como entregado") + '"><i></i><span>' + esc(pkTx(L.tx)) + '<em> (entregado)</em></span></button>'); });
       var MX = 6;
-      dt.innerHTML = (k ? '<div class="gck-c' + (k === its.length ? " ok" : "") + '">Llegó ' + k + ' de ' + its.length + '</div>' : "") + '<div class="gck">' + its.slice(0, MX).join("") + (its.length > MX ? '<span class="gck-m">+' + (its.length - MX) + ' más · tocá para ver todo</span>' : "") + '</div>';
+      var cn = pkCuenta(det);
+      dt.innerHTML = (k ? '<div class="gck-c' + (k === cn.n ? " ok" : "") + '">Llegó ' + k + ' de ' + cn.n + '</div>' : "") + '<div class="gck">' + its.slice(0, MX).join("") + (its.length > MX ? '<span class="gck-m">+' + (its.length - MX) + ' más · tocá para ver todo</span>' : "") + '</div>';
       dt.dataset.k = det;
       dt.onclick = function(e){ var b = e.target.closest(".gck-i"); if (!b) return; e.stopPropagation(); pkToggle(dt.dataset.k, +b.dataset.i, b); };
     });
@@ -2846,7 +2847,7 @@
   /* en la hoja del pedido: tocar el cuadradito marca la línea, y el estado se acomoda solo */
   function pkHojaEst(ed){
     var sh = ed.closest(".sheet, form, [role=dialog]") || document, c = { n: 0, k: 0 };
-    [].forEach.call(ed.children, function(d){ if (!d.textContent.trim()) return; c.n++; if (d.dataset.done) c.k++; });
+    [].forEach.call(ed.children, function(d){ if (!d.textContent.trim() || d.dataset.nb) return; c.n++; if (d.dataset.done) c.k++; });
     var lbl = c.n && c.k === c.n ? "Entregado" : c.k ? "Esperando entrega" : "";
     if (!lbl) return;
     var b = [].find.call(sh.querySelectorAll("button"), function(x){ return x.textContent.trim() === lbl && x.closest(".seg, [role=group], .pc-seg, .sg") ; }) || [].find.call(sh.querySelectorAll("button"), function(x){ return x.textContent.trim() === lbl; });
@@ -2854,7 +2855,7 @@
     var nt = sh.querySelector(".gck-hint"); if (nt) nt.textContent = c.k && c.k < c.n ? "Entrega parcial · llegó " + c.k + " de " + c.n : c.k ? "Llegó todo ✓" : "";
   }
   document.addEventListener("click", function(e){
-    var d = e.target.closest && e.target.closest(".rtw:has(#f-pcd) .rted > div"); if (!d || !d.textContent.trim()) return;
+    var d = e.target.closest && e.target.closest(".rtw:has(#f-pcd) .rted > div"); if (!d || !d.textContent.trim() || d.dataset.nb) return;
     if (e.clientX - d.getBoundingClientRect().left > 30) return;
     e.preventDefault();
     if (d.dataset.done) delete d.dataset.done; else d.dataset.done = "1";
@@ -2872,8 +2873,38 @@
     var ta = document.getElementById("f-pcd"); if (!ta) return; var w = ta.closest(".rtw"); if (!w || w.querySelector(".gck-hint")) return;
     var h = document.createElement("div"); h.className = "gck-hint"; w.parentNode.insertBefore(h, w);
     var ay = w.querySelector(".rtay"); if (ay) ay.textContent = "Tocá el cuadradito de cada producto que ya llegó";
-    var ed = w.querySelector(".rted"); if (ed) pkHojaEst(ed);
+    var ed = w.querySelector(".rted"); if (ed){ pkNbInit(ed, ta, w); pkHojaEst(ed); }
   }, 400);
+  /* renglones sin cuadradito (títulos o notas): se guardan con "# " adelante */
+  function pkNbInit(ed, ta, w){
+    [].forEach.call(ed.children, function(d){
+      if (!/^#\s/.test(d.textContent)) return;
+      var tw = document.createTreeWalker(d, NodeFilter.SHOW_TEXT), n = tw.nextNode();
+      if (n){ n.nodeValue = n.nodeValue.replace(/^#\s+/, ""); d.dataset.nb = "1"; }
+    });
+    ed.addEventListener("input", function(){ pkNbSync(ed, ta); });
+    var bar = w.querySelector(".rtb"), ay = bar && bar.querySelector(".rtay");
+    function lineas(){ var sel = window.getSelection(); if (!sel.rangeCount) return []; var r = sel.getRangeAt(0); return [].filter.call(ed.children, function(d){ return r.intersectsNode(d) && d.textContent.trim(); }); }
+    function boton(lbl, tt, fn){ var b = document.createElement("button"); b.type = "button"; b.className = "rtbtn gck-b"; b.textContent = lbl; b.title = tt; b.onmousedown = function(e){ e.preventDefault(); }; b.onclick = function(e){ e.preventDefault(); fn(); }; if (bar) bar.insertBefore(b, ay || null); }
+    boton("☐ Cuadradito", "Pone o saca el cuadradito en los renglones donde está el cursor", function(){
+      var L = lineas(); if (!L.length){ toast("Poné el cursor en el renglón"); return; }
+      var saco = L.some(function(d){ return !d.dataset.nb; });
+      L.forEach(function(d){ if (saco){ d.dataset.nb = "1"; delete d.dataset.done; } else delete d.dataset.nb; });
+      ed.dispatchEvent(new Event("input", { bubbles: true })); pkHojaEst(ed);
+    });
+    boton("↵ Separar", "Si pegaste varios productos en un renglón separados por comas, los pone uno por renglón", function(){
+      var L = lineas(), hubo = false;
+      L.forEach(function(d){ var ps = d.textContent.split(/\s*[,;]\s*/).map(function(x){ return x.trim(); }).filter(Boolean); if (ps.length < 2) return; hubo = true;
+        ps.forEach(function(p){ var nd = document.createElement("div"); nd.textContent = p; ed.insertBefore(nd, d); }); d.remove(); });
+      if (!hubo){ toast("Ese renglón no tiene comas para separar"); return; }
+      ed.dispatchEvent(new Event("input", { bubbles: true })); pkHojaEst(ed);
+    });
+  }
+  function pkNbSync(ed, ta){
+    [].forEach.call(ed.querySelectorAll("div[data-nb]"), function(d){ if (!d.textContent.trim()) delete d.dataset.nb; });
+    var ds = [].filter.call(ed.children, function(d){ return d.textContent.trim(); }), j = 0;
+    ta.value = ta.value.split("\n").map(function(l){ if (!l.trim()) return l; var d = ds[j++]; if (d && d.dataset.nb && !/^#\s/.test(l)) return "# " + l.replace(/^\[[xX ]\]\s*/, ""); return l; }).join("\n");
+  }
   (function(){ var s = document.createElement("style"); s.textContent = [
     ".gck{display:flex;flex-direction:column;gap:3px;align-items:flex-start}",
     ".gck-i{display:flex;align-items:flex-start;gap:8px;border:0;background:none;font:inherit;font-size:13px;color:#4a3f3b;text-align:left;padding:2px 6px 2px 2px;margin:0;border-radius:6px;cursor:pointer;line-height:1.35;max-width:100%}",
@@ -2889,6 +2920,9 @@
     ".rtw:has(#f-pcd) .rted>div[data-done]{background:#E3F0E1!important;color:#2F5A3B!important;padding-right:6px!important}",
     ".rtw:has(#f-pcd) .rted>div[data-done]::before{content:'✓'!important;background:#4E8A5A;border-color:#4E8A5A}",
     ".rtw:has(#f-pcd) .rted>div[data-done]::after{content:' (entregado)';color:#3F6B4A;font-weight:600;font-size:12.5px}",
+    ".gck-t{font-size:12.5px;font-weight:600;color:#8C7F79;padding:4px 0 1px}",
+    ".rtw:has(#f-pcd) .rted>div[data-nb]{padding-left:8px!important;font-weight:600;color:#8C7F79}.rtw:has(#f-pcd) .rted>div[data-nb]::before,.rtw:has(#f-pcd) .rted>div[data-nb]::after{display:none!important}",
+    ".rtb .gck-b{width:auto!important;padding:0 10px!important;white-space:nowrap;font-size:13px}",
     ".gck-hint{font-size:13px;font-weight:600;color:#55702F;margin:0 0 6px}.gck-hint:empty{display:none}"
   ].join(""); document.head.appendChild(s); })();
   function pintar(){
