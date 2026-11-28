@@ -1612,7 +1612,7 @@
     var hasta = hoyMas3(), motivo = t.slice(0, 200);
     elegidas.forEach(function(m){
       lcMarcar(m, "no");
-      sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, q: m.acc.q, hasta: hasta, motivo: motivo, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" });
+      sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, q: m.acc.q, hasta: hasta, motivo: motivo, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) toast("No se pudo guardar"); }, function(){ toast("No se pudo guardar"); });
       V12OK[m.acc.ok] = { q: m.acc.q, hasta: hasta, motivo: motivo };
     });
     luci("Anotado ✓ " + (elegidas.length === 1 ? "El pedido " + elegidas[0].acc.q : "Los pedidos " + elegidas.map(function(m){ return m.acc.q; }).join(", ")) + ": " + motivo + "\nNo pregunto más por 3 días. Si sigue igual, vuelvo a preguntar 😉");
@@ -1642,7 +1642,7 @@
       if (LC.del !== id){ LC.del = id; lcPintar(); clearTimeout(LC.delT); LC.delT = setTimeout(function(){ LC.del = null; lcPintar(); }, 4000); return; }
       LC.del = null; var md = LC.msgs.find(function(z){ return z.id === id; }); if (!md) return;
       md.borrado = true; md.cambiado = Date.now(); LC.msgs = LC.msgs.filter(function(z){ return z.id !== id; }); lcPintar();
-      sb().from("registros").upsert({ tabla: "chat", id: id, data: md, borrado: true, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" });
+      sb().from("registros").upsert({ tabla: "chat", id: id, data: md, borrado: true, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) toast("No se pudo guardar"); }, function(){ toast("No se pudo guardar"); });
       return;
     }
     var m = LC.msgs.find(function(z){ return z.id === id; }); if (m && m.acc && m.acc.tipo === "seg"){ segAbrir(); return; } if (m && m.acc && m.acc.tipo === "conteo"){ c0Abrir(); return; } if (!m || m.est) return;
@@ -1655,7 +1655,7 @@
     if (m.acc && m.acc.tipo === "visto"){
       lcMarcar(m, x === "no" ? "no" : "ok");
       var hasta = x === "no" ? hoyMas3() : "siempre";
-      sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, q: m.acc.q, hasta: hasta, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" });
+      sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, q: m.acc.q, hasta: hasta, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) toast("No se pudo guardar"); }, function(){ toast("No se pudo guardar"); });
       return;
     }
     if (m.acc && m.acc.tipo === "pedok"){
