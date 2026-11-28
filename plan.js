@@ -977,7 +977,7 @@
     var h = '<div class="nfi-box nfi-ped"><div class="hd"><div class="nfi-lbl">Pedidos y pagos</div>' + (ds.length ? '<span class="debe' + (debe ? "" : " ok") + '">' + (debe ? "Debemos " + plata(debe) : "Todo pago ✓") + '</span>' : "") + '</div>';
     if (!ds.length) h += '<div class="npl-empty" style="padding:4px 0">Todavía no hay pedidos cargados.</div>';
     ds.slice(0, V.todos ? 99 : 4).forEach(function(d){
-      var pg = pagado(d), sal = Math.max(0, (Number(d.total) || 0) - pg), lns = String(d.detalle || d.nota || "Pedido").split("\n").map(function(l){ return l.replace(/^[-•*\s]+/, "").trim(); }).filter(Boolean), det = lns.slice(0, 2).join(" · ") + (lns.length > 2 ? " · +" + (lns.length - 2) + " más" : "");
+      var pg = pagado(d), sal = Math.max(0, (Number(d.total) || 0) - pg), lns = String(d.detalle || d.nota || "Pedido").split("\n").map(function(l){ return l.replace(/^\s*\[[ xX]\]\s*/, "").replace(/^[-•*\s]+/, "").trim(); }).filter(Boolean), det = lns.slice(0, 2).join(" · ") + (lns.length > 2 ? " · +" + (lns.length - 2) + " más" : "");
       h += '<div class="nfi-pd" data-a="ped" data-pid="' + d.id + '"><b><span class="nfi-est" style="background:' + (ECO[etapaDe(pv, d)] || ECO.pedido)[0] + ';color:' + (ECO[etapaDe(pv, d)] || ECO.pedido)[1] + '">' + ETQ[etapaDe(pv, d)] + '</span>' + esc(det) + '</b><span class="mt">' + (Number(d.total) ? plata(d.total) : "A confirmar") + '</span>' +
         '<small>' + (d.fecha ? "Pedido " + fcorta(d.fecha) : "") + (d.vence ? " · vence " + fcorta(d.vence) : "") + '</small><small class="r">' + (Number(d.total) ? (sal ? "Falta " + plata(sal) : "Pagado ✓") : (pg ? "Pagado " + plata(pg) : "")) + '</small></div>';
     });
@@ -1070,7 +1070,7 @@
   function provs(){ return (ST().proveedores || []).filter(function(p){ return p && !p.borrado && p.proveedor; }); }
   function pedidosDe(pv){ var x = pv.pedidos; if (typeof x === "string"){ try { x = JSON.parse(x); } catch(e){ x = []; } pv.pedidos = x; } return Array.isArray(x) ? x : []; }
   function fichaDe(pv){ return fichas().find(function(f){ return provDe(f) === pv; }) || { nombre: pv.proveedor, pagarId: pv.id, _ps: 1 }; }
-  function lineas(d){ return String(d.detalle || d.nota || "Pedido").split("\n").map(function(l){ return l.replace(/^[-•*\s]+/, "").trim(); }).filter(Boolean); }
+  function lineas(d){ return String(d.detalle || d.nota || "Pedido").split("\n").map(function(l){ return l.replace(/^\s*\[[ xX]\]\s*/, "").replace(/^[-•*\s]+/, "").trim(); }).filter(Boolean); }
   function resumen(d, n){ var l = lineas(d); return l.slice(0, n || 2).join(" · ") + (l.length > (n || 2) ? " · +" + (l.length - (n || 2)) + " más" : ""); }
   function todos(){ var r = []; provs().forEach(function(pv){ pedidosDe(pv).forEach(function(d){ if (d && !d.borrado) r.push({ pv: pv, d: d, e: etapaDe(pv, d) }); }); }); return r; }
 
@@ -2738,6 +2738,7 @@
       var list = document.getElementById("list");
       if (modo === "pagar" && list && !document.getElementById("gGrBl") && !ST().pcP){ var rs = list.querySelector(".pc-res"); if (rs){ var bl = gGrassBloque(); if (bl) rs.parentNode.insertBefore(bl, rs.nextSibling); } }
       if (modo === "pagar" && list && window.innerWidth > 800) gPedDesk(list);
+      if (modo === "pagar" && list) gPedChk(list);
       if (modo === "prod" && list) gProd(list); else G.pp = "";
     } catch(e){}
   }
@@ -2805,6 +2806,91 @@
     ".gh-d{color:#6b5d57}.gh-n{text-align:right;white-space:nowrap}.gh-n.g{color:#4E7A5A}.gh-n.r{color:#A3473B;font-weight:600}",
     "@media (max-width:760px){.gh-r{grid-template-columns:48px minmax(0,1fr) auto}.gh-r .gh-n:not(:last-child){display:none}}"
   ].join("\n"); document.head.appendChild(s); })();
+  /* Pedidos: cuadradito por producto para marcar lo que ya llegó + estado "Entrega parcial" */
+  function pkLin(s){ var t = String(s).replace(/^\s+/, ""); if (/^\[[xX]\]/.test(t)) return { on: true, tx: t.slice(3).trim() }; if (/^\[ \]/.test(t)) return { on: false, tx: t.slice(3).trim() }; return { on: false, tx: String(s).trim() }; }
+  function pkTx(s){ return String(s).replace(/\*\*|~~|__|==/g, "").replace(/^[-•*]\s*/, ""); }
+  function pkCuenta(det){ var n = 0, k = 0; String(det || "").split("\n").forEach(function(l){ if (!l.trim()) return; n++; if (pkLin(l).on) k++; }); return { n: n, k: k }; }
+  function pkBuscar(det){ var r = null; (ST().proveedores || []).some(function(p){ var x = (Array.isArray(p.pedidos) ? p.pedidos : []).find(function(d){ return (d.detalle || "") === det; }); if (x){ r = { p: p, x: x }; return true; } return false; }); return r; }
+  function pkToggle(det, i, btn){
+    var r = pkBuscar(det); if (!r){ toast("No encontré el pedido, probá de nuevo"); return; }
+    var ls = String(r.x.detalle || "").split("\n"); if (ls[i] == null) return;
+    var L = pkLin(ls[i]); ls[i] = L.on ? L.tx : "[x] " + L.tx;
+    var nd = ls.join("\n"), c = pkCuenta(nd);
+    if (btn) btn.classList.toggle("on", !L.on);
+    r.x.detalle = nd;
+    if (c.n && c.k === c.n) r.x.estado = "entregado"; else if (c.k) r.x.estado = "espera";
+    guardarProv(r.p);
+  }
+  function pkSel(sel, det){
+    if (!sel) return; var c = pkCuenta(det), par = c.k > 0 && c.k < c.n;
+    if (!sel.querySelector('option[value="__par"]')){ var o = document.createElement("option"); o.value = "__par"; o.textContent = "Entrega parcial"; var e = sel.querySelector('option[value="entregado"]'); sel.insertBefore(o, e); }
+    if (sel.value !== "__par") sel.dataset.r = sel.value;
+    if (par && sel.value !== "__par"){ sel.value = "__par"; sel.classList.add("pc-es-par"); }
+  }
+  function gPedChk(list){
+    [].forEach.call(list.querySelectorAll(".pc-tbl tbody tr"), function(tr){
+      if (tr.children.length < 10) return;
+      var dt = tr.querySelector("td.det"); if (!dt) return; var det = dt.title || "";
+      if (!det.trim()) return;
+      pkSel(tr.querySelector("select.pc-es"), det);
+      if (dt.dataset.k === det && dt.querySelector(".gck")) return;
+      var its = [], k = 0;
+      det.split("\n").forEach(function(l, i){ if (!l.trim()) return; var L = pkLin(l); if (L.on) k++;
+        its.push('<button type="button" class="gck-i' + (L.on ? " on" : "") + '" data-i="' + i + '" title="' + (L.on ? "Desmarcar" : "Marcar como entregado") + '"><i></i><span>' + esc(pkTx(L.tx)) + '<em> (entregado)</em></span></button>'); });
+      var MX = 6;
+      dt.innerHTML = (k ? '<div class="gck-c' + (k === its.length ? " ok" : "") + '">Llegó ' + k + ' de ' + its.length + '</div>' : "") + '<div class="gck">' + its.slice(0, MX).join("") + (its.length > MX ? '<span class="gck-m">+' + (its.length - MX) + ' más · tocá para ver todo</span>' : "") + '</div>';
+      dt.dataset.k = det;
+      dt.onclick = function(e){ var b = e.target.closest(".gck-i"); if (!b) return; e.stopPropagation(); pkToggle(dt.dataset.k, +b.dataset.i, b); };
+    });
+  }
+  /* en la hoja del pedido: tocar el cuadradito marca la línea, y el estado se acomoda solo */
+  function pkHojaEst(ed){
+    var sh = ed.closest(".sheet, form, [role=dialog]") || document, c = { n: 0, k: 0 };
+    [].forEach.call(ed.children, function(d){ if (!d.textContent.trim()) return; c.n++; if (d.dataset.done) c.k++; });
+    var lbl = c.n && c.k === c.n ? "Entregado" : c.k ? "Esperando entrega" : "";
+    if (!lbl) return;
+    var b = [].find.call(sh.querySelectorAll("button"), function(x){ return x.textContent.trim() === lbl && x.closest(".seg, [role=group], .pc-seg, .sg") ; }) || [].find.call(sh.querySelectorAll("button"), function(x){ return x.textContent.trim() === lbl; });
+    if (b && b.getAttribute("aria-pressed") !== "true" && !b.classList.contains("on")) b.click();
+    var nt = sh.querySelector(".gck-hint"); if (nt) nt.textContent = c.k && c.k < c.n ? "Entrega parcial · llegó " + c.k + " de " + c.n : c.k ? "Llegó todo ✓" : "";
+  }
+  document.addEventListener("click", function(e){
+    var d = e.target.closest && e.target.closest(".rtw:has(#f-pcd) .rted > div"); if (!d || !d.textContent.trim()) return;
+    if (e.clientX - d.getBoundingClientRect().left > 30) return;
+    e.preventDefault();
+    if (d.dataset.done) delete d.dataset.done; else d.dataset.done = "1";
+    var ed = d.parentNode; ed.dispatchEvent(new Event("input", { bubbles: true })); pkHojaEst(ed);
+  }, true);
+  document.addEventListener("change", function(e){
+    var s = e.target; if (!s.matches || !s.matches("select.pc-es") || s.value !== "__par") return;
+    e.stopPropagation(); e.stopImmediatePropagation();
+    var tr = s.closest("tr"), dt = tr && tr.querySelector("td.det"), c = pkCuenta(dt ? dt.title : "");
+    if (!(c.k > 0 && c.k < c.n)) s.value = s.dataset.r || "espera";
+    toast("Tildá en el pedido lo que ya llegó ✓");
+    if (tr) tr.click();
+  }, true);
+  setInterval(function(){
+    var ta = document.getElementById("f-pcd"); if (!ta) return; var w = ta.closest(".rtw"); if (!w || w.querySelector(".gck-hint")) return;
+    var h = document.createElement("div"); h.className = "gck-hint"; w.parentNode.insertBefore(h, w);
+    var ay = w.querySelector(".rtay"); if (ay) ay.textContent = "Tocá el cuadradito de cada producto que ya llegó";
+    var ed = w.querySelector(".rted"); if (ed) pkHojaEst(ed);
+  }, 400);
+  (function(){ var s = document.createElement("style"); s.textContent = [
+    ".gck{display:flex;flex-direction:column;gap:3px;align-items:flex-start}",
+    ".gck-i{display:flex;align-items:flex-start;gap:8px;border:0;background:none;font:inherit;font-size:13px;color:#4a3f3b;text-align:left;padding:2px 6px 2px 2px;margin:0;border-radius:6px;cursor:pointer;line-height:1.35;max-width:100%}",
+    ".gck-i:hover{background:#F7F2EE}.gck-i i{flex:none;width:16px;height:16px;border:1.5px solid #C9BDB6;border-radius:4px;background:#fff;margin-top:1px;box-sizing:border-box;display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff}",
+    ".gck-i em{display:none;font-style:normal;color:#3F6B4A;font-weight:600;font-size:12px}",
+    ".gck-i.on{background:#E3F0E1;color:#2F5A3B}.gck-i.on i{background:#4E8A5A;border-color:#4E8A5A}.gck-i.on i::after{content:'✓'}.gck-i.on em{display:inline}",
+    ".gck-c{display:inline-block;font-size:11.5px;font-weight:600;color:#7E5612;background:#F7E6C4;border-radius:6px;padding:2px 8px;margin-bottom:5px}.gck-c.ok{color:#3F6B4A;background:#DDEBDF}",
+    ".gck-m{font-size:12px;color:#8C7F79;padding-left:26px}",
+    ".pc-tbl select.pc-es-par,.pc-tbl .pc-es.pc-es-par{background:#E9EFD8!important;color:#55702F!important}",
+    ".rtw:has(#f-pcd) .rted>div{position:relative;padding-left:30px!important;margin:1px 0!important;border-radius:6px}",
+    ".rtw:has(#f-pcd) .rted>div::before{content:''!important;position:absolute;left:5px;top:.28em;width:17px;height:17px;border:1.5px solid #C9BDB6;border-radius:5px;background:#fff;box-sizing:border-box;margin:0!important;cursor:pointer;display:grid!important;place-items:center;font-size:12px;color:#fff}",
+    ".rtw:has(#f-pcd) .rted>div:has(>br:only-child)::before{display:none!important}",
+    ".rtw:has(#f-pcd) .rted>div[data-done]{background:#E3F0E1!important;color:#2F5A3B!important;padding-right:6px!important}",
+    ".rtw:has(#f-pcd) .rted>div[data-done]::before{content:'✓'!important;background:#4E8A5A;border-color:#4E8A5A}",
+    ".rtw:has(#f-pcd) .rted>div[data-done]::after{content:' (entregado)';color:#3F6B4A;font-weight:600;font-size:12.5px}",
+    ".gck-hint{font-size:13px;font-weight:600;color:#55702F;margin:0 0 6px}.gck-hint:empty{display:none}"
+  ].join(""); document.head.appendChild(s); })();
   function pintar(){
     if (!ROOT || !ROOT.isConnected) return;
     ROOT.innerHTML = V.vista === "luci" ? vLuci() : V.id ? vFicha() : vLista();
