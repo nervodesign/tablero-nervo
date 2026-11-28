@@ -3041,6 +3041,7 @@
     return { items: out, plata: plata7 };
   }
   function luEsperando(){
+    if (!ST0.f) return [];
     var D = {}; try { D = skDemanda(); } catch(e){}
     var out = []; Object.keys(D).forEach(function(sid){ var s = stockId(sid); D[sid].forEach(function(o){ out.push({ v: o.v, cli: o.cli, n: o.falta, p: s ? s.producto : "producto" }); }); });
     return out;
@@ -3064,7 +3065,7 @@
       (H.length ? '<div class="ld-k">Ya respondido</div>' + H.map(function(m){ return '<div class="ld-hr"><span>' + esc(String(m.texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n")[0]) + '</span>' + luQuien(m) + '</div>'; }).join("") : "") + '</div>';
     h += '<div class="ld-c"><h3>📦 Esperando mercadería' + (E.length ? '<span class="n">' + E.length + '</span>' : "") + '</h3><p class="ld-sub">Ventas que no salen hasta que llegue algo. Cuando llega, les pregunto.</p>' +
       (E.length ? E.slice(0, 12).map(function(x){ return '<div class="ld-r"><span class="ld-dot"></span><div class="ld-x">' + esc(x.v) + (x.cli ? " · " + esc(x.cli) : "") + '<small>Falta ' + x.n + " " + esc(x.p) + '</small></div></div>'; }).join("") + (E.length > 12 ? '<div class="ld-z">+' + (E.length - 12) + ' más</div>' : "") :
-        '<div class="ld-z">' + (ST0.ts ? "No hay ventas esperando mercadería ✓" : "Arranca después del día cero del stock.") + '</div>') + '</div></div>';
+        '<div class="ld-z">' + (ST0.f ? "No hay ventas esperando mercadería ✓" : "Arranca después del conteo del día cero (martes 1/12).") + '</div>') + '</div></div>';
     var T = []; try { T = todos().filter(function(x){ return x.e !== "deposito"; }).sort(function(a, b){ return String(a.d.fecha || "").localeCompare(String(b.d.fecha || "")); }); } catch(e){}
     h += '<div class="ld-g3"><div class="ld-c"><h3>🗓 Próximos 7 días</h3>' + (W.items.length ? W.items.slice(0, 9).map(function(x){ var d = new Date(x.f + "T12:00:00"); return '<div class="ld-r' + (x.r ? " rr" : "") + '"><div class="ld-d"><small>' + DIAC[d.getDay()] + '</small><b>' + d.getDate() + '</b></div><div class="ld-x">' + esc(x.t) + (x.s ? '<small>' + esc(x.s) + '</small>' : "") + '</div></div>'; }).join("") : '<div class="ld-z">Semana tranquila ✓</div>') + '</div>';
     h += '<div class="ld-c"><h3>🚚 Pedidos en camino' + (T.length ? '<span class="n">' + T.length + '</span>' : "") + '</h3>' + (T.length ? T.slice(0, 7).map(function(x){
