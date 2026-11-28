@@ -2500,7 +2500,8 @@
   ].join("\n"); document.head.appendChild(s); })();
   /* ---------- Gestión: Luci · Proveedores y pagos (A pagar · Proveedores · Producción propia) ---------- */
   var G = { herr: false, grCer: null }, GS = null;
-  try { G.grCer = localStorage.getItem("nvGrCer") === "1"; } catch(e){ G.grCer = false; }
+  try { G.grCer = localStorage.getItem("nvGrCer") !== "0"; } catch(e){ G.grCer = true; }
+  G.pp = "";
   function gN(){ return window.__nv || {}; }
   function gModo(){
     var s = ST();
@@ -2510,8 +2511,9 @@
   }
   function gIr(k){
     var s = ST(), n = gN();
+    G.pp = "";
     if (k === "prov"){ G.herr = false; if (window.__nvFichasAbrir) window.__nvFichasAbrir(); return; }
-    G.herr = false; s.provView = k === "prod" ? "eq" : "ped"; if (k === "pagar") s.pcP = ""; s.anim = true;
+    G.herr = false; if (k === "prod") s.tejView = "enc"; s.provView = k === "prod" ? "eq" : "ped"; if (k === "pagar") s.pcP = ""; s.anim = true;
     if (s.tab !== "proveedores") n.setTab("proveedores"); else n.render();
     window.scrollTo(0, 0);
   }
@@ -2565,25 +2567,78 @@
       if (b.dataset.g === "nuevo") setTimeout(function(){ var fb = document.getElementById("fab"); if (fb && !fb.hidden) fb.click(); }, 120); };
     return w;
   }
-  function gProd(list){
-    var sw = list.querySelector(".tej-sw"); if (!sw) return;
-    if (!sw.dataset.g){
-      sw.dataset.g = "1";
-      [].forEach.call(sw.children, function(b){ var t = b.textContent.trim(); if (t === "Tejedoras") b.textContent = "🧶 Tejedoras"; else if (t === "Damián") b.textContent = "📦 Empaquetado · Damián"; });
-      var hb = document.createElement("button"); hb.type = "button"; hb.textContent = "🔨 Herrero"; hb.className = "g-herr";
-      hb.onclick = function(){ G.herr = true; gProdPintar(list); };
-      sw.insertBefore(hb, sw.children[1] || null);
-      [].forEach.call(sw.children, function(b){ if (b !== hb) b.addEventListener("click", function(){ G.herr = false; }, true); });
-    }
-    gProdPintar(list);
+  /* Producción propia: tarjetas por persona (como el mockup) y se entra a cada una */
+  function gTcDefaults(){
+    try { var st = JSON.parse(localStorage.getItem("tc_col") || "{}"), ch = false;
+      (ST().tejedoras || []).forEach(function(t){ ["ret", "pag"].forEach(function(k){ var id = t.id + ":" + k; if (!(id in st)){ st[id] = true; ch = true; } }); });
+      if (ch){ localStorage.setItem("tc_col", JSON.stringify(st)); var n = gN(); if (n.render) n.render(); }
+    } catch(e){}
   }
-  function gProdPintar(list){
-    var sw = list.querySelector(".tej-sw"); if (!sw) return;
-    var hb = sw.querySelector(".g-herr"), hp = document.getElementById("gHerr");
-    [].forEach.call(sw.children, function(b){ if (G.herr) b.setAttribute("aria-pressed", b === hb ? "true" : "false"); });
-    [].forEach.call(list.children, function(c){ if (c !== sw && c.id !== "gHerr") c.style.display = G.herr ? "none" : ""; });
-    if (G.herr && !hp){ hp = gHerrero(); sw.parentNode.insertBefore(hp, sw.nextSibling); }
-    if (!G.herr && hp) hp.remove();
+  function gTejs(){ return (ST().tejedoras || []).filter(function(t){ return !t.borrado && t.tipo !== "empleado"; }).sort(function(a, b){ return (a.creado || 0) - (b.creado || 0); }); }
+  function gPPCard(k, ini, bg, fg, nom, sub, pills){
+    return '<div class="gpc" data-pp="' + k + '"><div class="gpc-t"><div class="gh-av" style="background:' + bg + ';color:' + fg + '">' + ini + '</div><div><b>' + esc(nom) + '</b><small>' + esc(sub) + '</small></div><span class="gpc-ar">›</span></div><div class="gpc-p">' + pills + '</div></div>';
+  }
+  function gPPGrid(list){
+    var s = ST(), cards = [].slice.call(list.querySelectorAll(".tc.tc2")), tj = gTejs(), h = '<div class="gpp-top"><span class="gpp-l">Tocá una persona para ver todo lo suyo</span><span class="ggr-sp"></span><button type="button" class="gbtn l" data-pp="app:pre">Precios</button><button type="button" class="gbtn l" data-pp="app:pag">Resumen de pagos</button></div>';
+    h += '<div class="gpp-k">🧶 Tejedoras</div><div class="gpp-g">';
+    tj.forEach(function(t, i){
+      var kp = cards[i] ? [].slice.call(cards[i].querySelectorAll(".tc-kp > *")).map(function(x){ return x.textContent.replace(/\s+/g, " ").trim(); }) : [];
+      var tej = (kp[0] || "").match(/^[\d.,]+\s*u\./), fal = (kp[2] || "").match(/^\$\s*[\d.]+/), ult = ((t.cargos || []).map(function(c){ return c.fecha || ""; }).sort().pop()) || "";
+      var debe = fal && fal[0].replace(/\D/g, "") !== "0";
+      h += gPPCard("tej:" + i, esc(String(t.nombre || "?").charAt(0)), "#FBEFF3", "#924767", t.nombre, "Tejedora" + (t.alias ? " · alias " + t.alias : ""),
+        (debe ? '<span class="gp r">le debemos ' + esc(fal[0]) + '</span>' : '<span class="gp v">al día ✓</span>') + (tej ? '<span class="gp">' + esc(tej[0]) + ' tejiendo</span>' : "") + (ult ? '<span class="gp">último retiro ' + fcorta(ult) + '</span>' : ""));
+    });
+    h += '<div class="gpc gpc-add" data-pp="tej-new"><b>+ Agregar tejedora</b></div></div>';
+    var p = (s.proveedores || []).find(function(x){ return /herrer/i.test(x.proveedor || ""); });
+    if (p){ var pg = function(x){ return (x.pagos || []).reduce(function(t, q){ return t + (+q.monto || 0); }, 0); }, ps = p.pedidos || [];
+      var debe2 = ps.reduce(function(t, x){ return t + Math.max(0, (+x.total || 0) - pg(x)); }, 0), conf = ps.filter(function(x){ return !(+x.total); }).length;
+      h += '<div class="gpp-k">🔨 Herrero</div><div class="gpp-g">' + gPPCard("herr", "G", "#EEE9E2", "#6b5d57", "Gabriel", "Armazones",
+        (debe2 ? '<span class="gp r">debemos ' + plata(debe2) + '</span>' : '<span class="gp v">al día ✓</span>') + (conf ? '<span class="gp a">' + conf + ' a confirmar</span>' : "") + '<span class="gp">' + ps.length + ' pedidos</span>') + '</div>';
+    }
+    var em = (s.tejedoras || []).filter(function(t){ return !t.borrado && t.tipo === "empleado"; });
+    if (em.length){
+      h += '<div class="gpp-k">📦 Empaquetado</div><div class="gpp-g">';
+      em.forEach(function(t){ var up = (t.pagos || []).map(function(q){ return q.fecha || ""; }).sort().pop() || "", sin = (t.horas || []).filter(function(x){ return (x.fecha || "") > up; }).length, uh = (t.horas || []).map(function(x){ return x.fecha || ""; }).sort().pop() || "";
+        h += gPPCard("app:hrs", esc(String(t.nombre || "?").charAt(0)), "#EAF0F6", "#4A6A8A", t.nombre, "Empaqueta · mar y jue desde las 9 h",
+          (sin ? '<span class="gp a">' + sin + (sin === 1 ? " día sin pagar" : " días sin pagar") + '</span>' : '<span class="gp v">al día ✓</span>') + (uh ? '<span class="gp">último día ' + fcorta(uh) + '</span>' : "") + (up ? '<span class="gp">último pago ' + fcorta(up) + '</span>' : "")); });
+      h += '</div>';
+    }
+    var w = document.createElement("div"); w.id = "gPP"; w.innerHTML = h;
+    w.onclick = function(e){ var b = e.target.closest("[data-pp]"); if (!b) return; var k = b.dataset.pp, n = gN();
+      if (k === "tej-new"){ var bt = [].slice.call(list.querySelectorAll("button.btn-link")).find(function(x){ return /Agregar otra/i.test(x.textContent); }); if (bt) bt.click(); return; }
+      if (k.indexOf("app:") === 0){ G.pp = "app"; ST().tejView = k.slice(4); n.render(); window.scrollTo(0, 0); return; }
+      G.pp = k; gPPPintar(list); window.scrollTo(0, 0); };
+    return w;
+  }
+  function gPPBack(list){
+    var bk = document.getElementById("gPPb"); if (bk && bk.parentNode === list) return;
+    bk = document.createElement("button"); bk.type = "button"; bk.id = "gPPb"; bk.className = "g-back"; bk.textContent = "← Producción propia";
+    bk.onclick = function(){ G.pp = ""; var s = ST(); if (s.tejView && s.tejView !== "enc"){ s.tejView = "enc"; gN().render(); } else gPPPintar(list); window.scrollTo(0, 0); };
+    list.insertBefore(bk, list.firstChild);
+  }
+  function gProd(list){
+    var s = ST(); if (!list.querySelector(".tej-sw")) return;
+    if (s.tejView && s.tejView !== "enc") G.pp = "app"; else if (G.pp === "app") G.pp = "";
+    gPPPintar(list);
+  }
+  function gPPPintar(list){
+    var cards = [].slice.call(list.querySelectorAll(".tc.tc2")), grid = document.getElementById("gPP"), hp = document.getElementById("gHerr");
+    if (G.pp === "app"){ if (grid) grid.remove(); if (hp) hp.remove(); gPPBack(list); return; }
+    if (G.pp === ""){
+      var bk = document.getElementById("gPPb"); if (bk) bk.remove(); if (hp) hp.remove();
+      if (!grid || grid.parentNode !== list){ grid = gPPGrid(list); list.insertBefore(grid, list.firstChild); }
+      [].forEach.call(list.children, function(c){ if (c !== grid) c.style.display = "none"; });
+      return;
+    }
+    if (grid) grid.remove(); gPPBack(list);
+    if (G.pp === "herr"){
+      if (!hp || hp.parentNode !== list){ hp = gHerrero(); list.appendChild(hp); }
+      [].forEach.call(list.children, function(c){ c.style.display = (c === hp || c.id === "gPPb") ? "" : "none"; });
+      return;
+    }
+    if (hp) hp.remove();
+    var i = +String(G.pp).split(":")[1];
+    [].forEach.call(list.children, function(c){ c.style.display = (c.id === "gPPb" || c === cards[i]) ? "" : "none"; });
   }
   function gSeg(modo){
     var list0 = document.getElementById("list"); if (!list0) return;
@@ -2626,12 +2681,31 @@
       gSeg(modo); gGrassHead(modo === "grass");
       var list = document.getElementById("list");
       if (modo === "pagar" && list && !document.getElementById("gGrBl") && !ST().pcP){ var rs = list.querySelector(".pc-res"); if (rs){ var bl = gGrassBloque(); if (bl) rs.parentNode.insertBefore(bl, rs.nextSibling); } }
-      if (modo === "prod" && list) gProd(list); else G.herr = false;
+      if (modo === "prod" && list) gProd(list); else G.pp = "";
     } catch(e){}
   }
   setInterval(gestion, 350);
+  var gTcD = setInterval(function(){ if ((ST().tejedoras || []).length){ clearInterval(gTcD); gTcDefaults(); } }, 2000);
   (function(){ var s = document.createElement("style"); s.textContent = [
     "body.nvg-on .pc-tabs3,body.nvg-on #nfiSeg,body.nvg-luci #nfiSeg{display:none!important}",
+    "body.nvg-on .tej-sw{display:none!important}",
+    ".gpp-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}.gpp-l{color:#8C7F79;font-size:13px}",
+    ".gpp-k{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#8C7F79;font-weight:600;margin:20px 0 10px}",
+    ".gpp-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}",
+    ".gpc{background:#fff;border:1px solid #EFE8E3;border-radius:16px;padding:14px 16px;cursor:pointer;transition:box-shadow .15s,transform .15s}.gpc:hover{box-shadow:0 8px 24px rgba(60,40,30,.07);transform:translateY(-1px)}",
+    ".gpc-t{display:flex;align-items:center;gap:12px}.gpc-t b{font-size:16px;display:block}.gpc-t small{color:#8C7F79;font-size:12.5px}.gpc-ar{margin-left:auto;font-size:22px;color:#C9BDB6}",
+    ".gpc-p{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.gp{background:#F7F2EE;color:#6b5d57}.gp.v{background:#EAF2EC;color:#4E7A5A}",
+    ".gpc-add{display:grid;place-items:center;border-style:dashed;color:#8C7F79;min-height:84px}",
+    "#gPPb{display:block;margin:0 0 12px}",
+    "@media (max-width:800px){.pc-tw{overflow:visible!important}table.pc-tbl,.pc-tbl tbody{display:block!important;width:100%!important;min-width:0!important}.pc-tbl thead{display:none!important}",
+    ".pc-tbl tbody tr{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;grid-template-areas:'pv pv fa' 'fe ha es' 'de de de' 'tt pg ve' 'dl ac ac';gap:6px 10px;background:#fff;border:1px solid #EFE8E3;border-radius:14px;padding:12px 14px;margin:0 0 10px;align-items:center}",
+    ".pc-tbl tbody tr>td{display:block!important;border:0!important;padding:0!important;width:auto!important;min-width:0!important;max-width:none!important;background:none!important;text-align:left!important;white-space:normal!important}",
+    ".pc-tbl tbody tr>td:nth-child(1){grid-area:dl}.pc-tbl tbody tr>td:nth-child(2){grid-area:fe;color:#8C7F79;font-size:12.5px}.pc-tbl tbody tr>td:nth-child(3){grid-area:ha}.pc-tbl tbody tr>td:nth-child(4){grid-area:pv;font-size:16px;font-weight:600}",
+    ".pc-tbl tbody tr>td:nth-child(5){grid-area:de;color:#6b5d57;font-size:13px}.pc-tbl tbody tr>td:nth-child(6){grid-area:tt}.pc-tbl tbody tr>td:nth-child(7){grid-area:pg}.pc-tbl tbody tr>td:nth-child(8){grid-area:fa;text-align:right!important;font-size:16px;font-weight:700}",
+    ".pc-tbl tbody tr>td:nth-child(9){grid-area:ve}.pc-tbl tbody tr>td:nth-child(10){grid-area:es;justify-self:end}.pc-tbl tbody tr>td:nth-child(11){grid-area:ac;justify-self:end}",
+    ".pc-tbl tbody tr>td:nth-child(6)::before{content:'Total';display:block;font-size:10.5px;color:#9A8A82;text-transform:uppercase;letter-spacing:.06em}.pc-tbl tbody tr>td:nth-child(7)::before{content:'Pagado';display:block;font-size:10.5px;color:#9A8A82;text-transform:uppercase;letter-spacing:.06em}.pc-tbl tbody tr>td:nth-child(9)::before{content:'Vence';display:block;font-size:10.5px;color:#9A8A82;text-transform:uppercase;letter-spacing:.06em}",
+    ".pc-tbl tbody tr>td:nth-child(5),.pc-tbl tbody tr>td:nth-child(6),.pc-tbl tbody tr>td:nth-child(7),.pc-tbl tbody tr>td:nth-child(9),.pc-tbl tbody tr>td:nth-child(11){display:block!important}}",
+
     "#gSeg{display:inline-flex;background:#F3EEEA;border-radius:14px;padding:4px;gap:4px;margin:2px 0 18px;max-width:100%;overflow-x:auto;scrollbar-width:none}#gSeg::-webkit-scrollbar{display:none}",
     "#gSeg button{border:0;background:transparent;font:inherit;font-size:14.5px;color:#6b5d57;padding:9px 18px;border-radius:11px;cursor:pointer;white-space:nowrap}#gSeg button.on{background:#fff;color:#2F2624;font-weight:600;box-shadow:0 2px 8px rgba(60,40,30,.08)}",
     "#gGrH{margin:0 0 16px}.g-back{border:0;background:none;font:inherit;font-size:13px;color:#8C7F79;cursor:pointer;padding:0;margin-bottom:10px}",
