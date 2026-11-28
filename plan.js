@@ -2716,7 +2716,7 @@
   (function(){ var s = document.createElement("style"); s.textContent = [
     "body.nvg-on .pc-tabs3,body.nvg-on #nfiSeg,body.nvg-luci #nfiSeg{display:none!important}",
     "body.nvg-on .tej-sw{display:none!important}",
-    "#tab-pagos .lb{white-space:nowrap;font-size:.92em;letter-spacing:-.01em;margin-right:8px}#tab-pagos{gap:10px}",
+    "#tab-pagos .lb{white-space:nowrap}#tab-pagos #n-pagos{display:none!important}",
     ".pc-tbl td.acts .btn-pay{white-space:nowrap;padding:7px 14px!important;border-radius:10px!important}",
     "@media (min-width:801px){.pc-tw{background:#fff;border:1px solid #EFE8E3;border-radius:16px;overflow:hidden!important}table.pc-tbl{table-layout:auto!important;width:100%!important;min-width:0!important;border:0!important;border-collapse:collapse!important;font-size:14px}",
     ".pc-tbl th{width:auto!important;background:#FBF8F5!important;font-size:11px!important;letter-spacing:.08em;color:#8C7F79!important;font-weight:600!important;padding:12px 10px!important;border:0!important;border-bottom:1px solid #EFE8E3!important;white-space:nowrap}",
