@@ -110,6 +110,19 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   }
 
   /* /nota WEB 1583 … → se suma a las observaciones de esa venta (no es un movimiento de plata) */
+  function esNotaR(r){ return /^\s*\/nota/i.test((r && r.texto) || ""); }
+  /* si la nota llegó antes de que la venta esté aprobada, se vuelve a probar sola cuando aparece */
+  function reintentarNotas(){
+    if (!baseMin().length) return;
+    var nn = function(s){ return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+    ROWS.forEach(function(r){
+      if (!esNotaR(r) || r.estado !== "pendiente" || r._nt) return;
+      var rr = String(r.texto).replace(/^\s*\/nota\s*/i, ""), mm = /\b(web|whats(?:app)?|wa|insta(?:gram)?|ig)\s*[#n°º.:]*\s*(\d{2,6})\b/i.exec(rr); if (!mm) return;
+      var num = (/^web/i.test(mm[1]) ? "WEB" : /^(insta|ig)/i.test(mm[1]) ? "INSTA" : "WHATS") + " " + mm[2];
+      if (!baseMin().some(function(z){ return nn(z.num) === nn(num) || nn(z.venta) === nn(num); })) return;
+      r._nt = 1; aplicarNota(r, { num: num, texto: (rr.slice(0, mm.index) + rr.slice(mm.index + mm[0].length)).replace(/^[\s:·\-–]+/, "").trim() });
+    });
+  }
   function aplicarNota(x, nt){
     var nn = function(s){ return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); };
     var v = baseMin().find(function(z){ return nn(z.num) === nn(nt.num) || nn(z.venta) === nn(nt.num); });
@@ -183,7 +196,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
       b.onclick = function(e){ e.stopPropagation(); abrir(); };
       var ref = nav.querySelector("#tab-ven"); if (ref && ref.nextSibling) nav.insertBefore(b, ref.nextSibling); else nav.appendChild(b);
     }
-    var n = ROWS.filter(function(r){ return r.estado === "pendiente" || r.estado === "procesando"; }).length + ventasWeb().length;
+    var n = ROWS.filter(function(r){ return (r.estado === "pendiente" || r.estado === "procesando") && !esNotaR(r); }).length + ventasWeb().length;
     var c = b.querySelector(".nvmov-n"), t = n ? String(n) : "";
     if (c.textContent !== t) c.textContent = t;
     var on = document.body.classList.contains("nvmov-on");
@@ -229,7 +242,8 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     if (!document.body.classList.contains("nvmov-on")) return;
     var p = panel(); if (!p) return; var y = window.scrollY;
     p.replaceChildren();
-    var vivos = ROWS.filter(function(r){ return r.estado !== "descartado" && !esBorradorVenta(r); });
+    try { reintentarNotas(); } catch(e){}
+    var vivos = ROWS.filter(function(r){ return r.estado !== "descartado" && !esBorradorVenta(r) && !esNotaR(r); });
     var pend = vivos.filter(function(r){ return r.estado === "pendiente" || r.estado === "procesando"; });
     var apro = vivos.filter(function(r){ return r.estado === "aprobado"; });
     var cab = h("div", "nvmov-cab");
