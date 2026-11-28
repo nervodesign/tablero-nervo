@@ -2870,7 +2870,7 @@
     if (tr) tr.click();
   }, true);
   setInterval(function(){
-    var ta = document.getElementById("f-pcd"); if (!ta) return; var w = ta.closest(".rtw"); if (!w || w.querySelector(".gck-hint")) return;
+    var ta = document.getElementById("f-pcd"); if (!ta) return; var w = ta.closest(".rtw"); if (!w || w.dataset.gk) return; w.dataset.gk = "1";
     var h = document.createElement("div"); h.className = "gck-hint"; w.parentNode.insertBefore(h, w);
     var ay = w.querySelector(".rtay"); if (ay) ay.textContent = "Tocá el cuadradito de cada producto que ya llegó";
     var ed = w.querySelector(".rted"); if (ed){ pkNbInit(ed, ta, w); pkHojaEst(ed); }
