@@ -3555,7 +3555,7 @@
   function precioDesde(p){ var r = medidasDe(p).rows.filter(function(x){ return x.p; }); return r.length ? Math.min.apply(null, r.map(function(x){ return x.p; })) : num(p.precio); }
   function legado(p){
     var m = LEG_FOTOS[p.id], out = [], seen = {};
-    function add(n, et){ if (n && !seen[n]){ seen[n] = 1; out.push({ u: foto(n), et: et || "" }); } }
+    function add(n, et){ if (n && !seen[n]){ seen[n] = 1; out.push({ u: foto(n), et: et || "", tal: 1 }); } }
     if (m){ Object.keys(m).forEach(function(k){ add(m[k], k === "default" ? "" : (VARS[k] ? VARS[k][0] : k)); }); }
     add(p.foto, "");
     var base = (m && (m["default"] || m[Object.keys(m)[0]])) || p.foto;
@@ -3687,7 +3687,7 @@
   function abrir(id, dup){
     var base = id ? P[id] : null;
     ED = { nuevo: !base || !!dup, antes: base && !dup ? clon(base) : null, p: base ? clon(base) : { id: "", nombre: "", categoria: CF && CF !== "__oc" ? CF : "colgantes", precio: "", medida: "", medidas_precio: "", material: "", variantes: "", badge: "", stock: "SI", activo: "SI", foto: "", pvp: "", descuento: "", usos: "", stock_variantes: "" } };
-    if (dup){ ED.p.nombre = ED.p.nombre + " (copia)"; ED.p.id = ""; ED.p.galeria = galeriaDe(base).filter(function(x){ return !x.tal; }); }
+    if (dup){ ED.p.nombre = ED.p.nombre + " (copia)"; ED.p.id = ""; ED.p.galeria = galeriaDe(base); }
     ED.gal = galeriaDe(ED.p); ED.med = medidasDe(ED.p); ED.galTocada = !!(ED.p.galeria && ED.p.galeria.length);
     DIRTY = !!dup;
     var sh = document.createElement("div"); sh.id = "nmcSh"; sh.onclick = cerrar; document.body.appendChild(sh);
@@ -3738,7 +3738,7 @@
   function pintarDr(){
     var d = document.getElementById("nmcDr"); if (!d || !ED) return;
     var p = ED.p, est = estadoDe(p), vs = varsDe(p), sv = stockVar(p), por = ED.gal.filter(function(x){ return x.t !== "vid"; })[0];
-    var h = '<div class="dh"><b>' + esc(p.nombre || "Producto nuevo") + '</b>' + (!ED.nuevo ? '<a class="nmc-b mini" href="' + WEB + '" target="_blank" rel="noopener">Ver web</a>' : "") + '<button class="nmc-x" data-c="cerrar" title="Cerrar">✕</button></div><div class="db">';
+    var h = '<div class="dh"><b>' + esc(p.nombre || "Producto nuevo") + '</b>' + (!ED.nuevo ? '<a class="nmc-b mini" style="flex:none;width:auto;text-decoration:none" href="' + WEB + '" target="_blank" rel="noopener">Ver web</a>' : "") + '<button class="nmc-x" data-c="cerrar" title="Cerrar">✕</button></div><div class="db">';
     // fotos
     h += '<div class="sec">Fotos y videos</div><div class="mut" style="margin:-2px 0 8px">La primera foto es la portada. Subí todas las que quieras: fotos 1200×1500 (vertical), videos 1080×1920 de hasta 30 seg.</div><div class="nmc-fotos" id="nmcFotos">';
     ED.gal.forEach(function(g, i){
