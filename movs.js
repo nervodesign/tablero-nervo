@@ -1059,7 +1059,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
 /* ---------- Celu: menú "Más" nuevo (mismo orden y grupos que el menú de la compu, sin repetir lo que ya está abajo) ---------- */
 (function(){
   if (window.__nvMas) return; window.__nvMas = 1;
-  var NUNCA = { "tab-env": 1, "tab-ven": 1, "tab-tej": 1, "tab-promo": 1, "tab-mas": 1 };
+  var NUNCA = { "tab-env": 1, "tab-ven": 1, "tab-tej": 1, "tab-promo": 1, "tab-mas": 1, "tab-provcat": 1 };
   var TONO = { "Día a día": "cel", "Ventas": "ros", "Gestión": "ver", "Contenido": "are" };
   function h(t, c, x){ var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   var CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
@@ -1913,5 +1913,17 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     ".chmsg:has(.nvmovchip.ok):not(.nvfin) .chx::before{content:\"✓ \";color:#4E8A45;font-weight:800}" +
     ".nvmovchip.ok{background:#E3EEDF!important;color:#3E6B3A!important;font-weight:600}" +
     "html:not(#nv):not(#a) .chw .chlist .chmsg:has(.nvmovchip.ok):not(.nvfin)::after,html:not(#nv):not(#a) .chmsg:has(.nvmovchip.ok):not(.nvfin)::after{content:\"\u2713\"!important;display:flex!important;left:auto!important;right:-8px!important;top:-8px!important;bottom:auto!important;width:24px!important;height:24px!important}";
+  document.head.appendChild(st);
+})();
+
+/* ---------- Celu: tilde verde adentro del mensaje y la cruz de las hojas no queda debajo de la hora del celu ---------- */
+(function(){
+  if (window.__nvCeluFix1) return; window.__nvCeluFix1 = 1;
+  var st = document.createElement("style");
+  st.textContent = "@media (max-width:820px){" +
+    "html:not(#nv):not(#a) .chw .chlist .chmsg:has(.nvmovchip.ok):not(.nvfin)::after,html:not(#nv):not(#a) .chmsg:has(.nvmovchip.ok):not(.nvfin)::after,#nvmc .m:has(.chip.c-ok):not(.nvfin)::after{right:8px!important;left:auto!important;top:auto!important;bottom:8px!important}" +
+    ".chmsg:has(.nvmovchip.ok):not(.nvfin),#nvmc .m:has(.chip.c-ok):not(.nvfin){padding-right:40px!important}" +
+    "}" +
+    "@media (max-width:760px){.scrim .sheet{max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px))!important}}";
   document.head.appendChild(st);
 })();
