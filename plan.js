@@ -3702,7 +3702,13 @@
     }).join("") : '<div class="nmc-it" style="cursor:default;color:#ABA097">No hay productos con ese filtro.</div>') + '</div>';
     return h;
   }
-  function pintar(){ if (ROOT && ROOT.isConnected) ROOT.innerHTML = vLista(); }
+  var MODO = "prod";
+  function pintar(){
+    if (!ROOT || !ROOT.isConnected) return;
+    var sw = '<div class="nmc-chips" style="margin-bottom:14px"><button data-c="modo" data-v="prod" class="' + (MODO === "prod" ? "on" : "") + '">Productos</button><button data-c="modo" data-v="secc" class="' + (MODO === "secc" ? "on" : "") + '">Secciones de la portada</button></div>';
+    ROOT.innerHTML = sw + (MODO === "secc" && window.__nvSecc ? window.__nvSecc.html() : vLista());
+  }
+  window.__nvCatPintar = function(){ if (!ED) pintar(); };
 
   // ---- ficha de edición ----
   function abrir(id, dup){
@@ -3897,6 +3903,8 @@
     if (c === "cf"){ CF = el.dataset.v; pintar(); }
     if (c === "abrir") abrir(el.dataset.id);
     if (c === "nuevo") abrir(null);
+    if (c === "modo"){ MODO = el.dataset.v; pintar(); }
+    if (/^s-/.test(c) && window.__nvSecc) window.__nvSecc.click(el, pintar);
   }
   window.__nvCat = function(on, list0){
     ON = !!on;
@@ -4046,4 +4054,138 @@
       if (el.textContent !== tx) el.textContent = tx;
     } catch(e){}
   }, 1500);
+})();
+
+// ===== Catálogo web: secciones de la portada (las arma Nervo: título, descripción, grilla o carrusel) =====
+(function(){
+  if (window.__nvSecc) return;
+  var SEC = {}, CARG = false, ED = null, BUSY = false;
+  var TIPOS = [["manual", "Elijo yo los productos"], ["nuevas", "Las más nuevas · se arma sola"], ["elegidas", "Las más elegidas · se arma sola"], ["filtro", "Por material o palabra · se arma sola"]];
+  function sb(){ return window.__sb; }
+  function soy(){ try { return (window.__nv.S.soy || "").toLowerCase(); } catch(e){ return ""; } }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function toast(m){ var t = document.createElement("div"); t.className = "npl-toast"; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2200); }
+  function nz(s){ return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
+  function P(){ try { return window.__nvCatDatos().P || {}; } catch(e){ return {}; } }
+  function prodsActivos(){ var p = P(); return Object.keys(p).map(function(k){ return p[k]; }).filter(function(x){ return x.activo !== "NO"; }).sort(function(a, b){ return (Number(a.orden) || 9999) - (Number(b.orden) || 9999); }); }
+  function foto(p){ var g = (p.galeria || []).filter(function(x){ return x.t !== "vid"; })[0]; return g ? g.u : (p.foto ? "https://nervomayorista.com/" + p.foto + ".webp" : ""); }
+  function lista(){ return Object.keys(SEC).map(function(k){ return SEC[k]; }).sort(function(a, b){ return (Number(a.orden) || 0) - (Number(b.orden) || 0); }); }
+  function leer(){
+    if (!sb() || BUSY) return Promise.resolve(); BUSY = true;
+    return sb().from("registros").select("id,data,borrado").eq("tabla", "may_secc").limit(500).then(function(r){
+      BUSY = false; var o = {}; (r.data || []).forEach(function(x){ if (!x.borrado){ var d = x.data || {}; d.id = x.id; o[x.id] = d; } }); SEC = o; CARG = true; refrescarAuto();
+    }, function(){ BUSY = false; });
+  }
+  function guardar(o){
+    o.cambiado = Date.now(); o.cambiadoPor = soy();
+    return sb().from("registros").upsert({ tabla: "may_secc", id: o.id, data: o, borrado: false, actualizado: new Date().toISOString(), por: soy() || "nervo" }, { onConflict: "tabla,id" })
+      .then(function(r){ if (r.error){ toast("No se pudo guardar: " + r.error.message); return false; } SEC[o.id] = o; return true; });
+  }
+  /* las secciones automáticas se recalculan solas (una vez cada 12 h, o al guardarlas) */
+  function ventasItems(){
+    var L = window.__nvLocal; if (!L || !L.ventas) return Promise.resolve([]);
+    return L.ventas([]).then(function(r){ return (r && r.items) || []; }, function(){ return []; });
+  }
+  function calcular(s){
+    var ps = prodsActivos(), lim = Number(s.limite) || 12;
+    if (s.tipo === "nuevas"){
+      return Promise.resolve(ps.slice().sort(function(a, b){ var na = String(a.badge || "").toLowerCase() === "nuevo" ? 1 : 0, nb = String(b.badge || "").toLowerCase() === "nuevo" ? 1 : 0; if (na !== nb) return nb - na; return (Number(b.creado) || Number(b.orden) || 0) - (Number(a.creado) || Number(a.orden) || 0); }).slice(0, lim).map(function(p){ return p.id; }));
+    }
+    if (s.tipo === "filtro"){
+      var ws = nz(s.texto).split(" ").filter(Boolean);
+      return Promise.resolve(ps.filter(function(p){ var t = " " + nz([p.nombre, p.material, p.categoria, p.usos].join(" ")) + " "; return ws.length && ws.every(function(w){ return t.indexOf(w) >= 0; }); }).slice(0, lim).map(function(p){ return p.id; }));
+    }
+    if (s.tipo === "elegidas"){
+      return ventasItems().then(function(its){
+        var desde = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 7), cnt = {};
+        its.forEach(function(it){ if (String(it.m) < desde) return; var k = nz(it.p).replace(/^(colgante|aplique|velador( de pie)?) /, ""); cnt[k] = (cnt[k] || 0) + (Number(it.q) || 0); });
+        return ps.map(function(p){ var k = nz(p.nombre).replace(/^(colgante|aplique|velador( de pie)?) /, "").replace(/ set x2$/, ""); var n = 0; Object.keys(cnt).forEach(function(c){ if (c === k || c.indexOf(k + " ") === 0) n += cnt[c]; }); return [p.id, n]; })
+          .filter(function(x){ return x[1] > 0; }).sort(function(a, b){ return b[1] - a[1]; }).slice(0, lim).map(function(x){ return x[0]; });
+      });
+    }
+    return Promise.resolve((s.productos || []).filter(function(id){ return P()[id]; }));
+  }
+  var AUTO = false;
+  function refrescarAuto(){
+    if (AUTO) return; AUTO = true;
+    var pend = lista().filter(function(s){ return s.tipo && s.tipo !== "manual" && Date.now() - (Number(s.calc) || 0) > 12 * 3600e3; });
+    if (!pend.length || !Object.keys(P()).length){ AUTO = false; return; }
+    Promise.all(pend.map(function(s){ return calcular(s).then(function(ids){ if (JSON.stringify(ids) === JSON.stringify(s.productos || [])){ s.calc = Date.now(); } s.productos = ids; s.calc = Date.now(); return guardar(s); }); }))
+      .then(function(){ AUTO = false; if (window.__nvCatPintar) window.__nvCatPintar(); }, function(){ AUTO = false; });
+  }
+
+  /* ---------- lista ---------- */
+  function html(){
+    var h = '<div class="nmc-av">Estas son las <b>secciones de la portada</b> de la web: vos elegís el título, una descripción corta, si se ven en <b>grilla</b> o en <b>carrusel</b>, y qué productos van. Las que dicen "se arma sola" se actualizan con los datos del tablero.</div>';
+    h += '<div class="nmc-bar"><span style="flex:1;color:#7A6D64;font-size:13px">' + (CARG ? lista().length + " secciones" : "Cargando…") + '</span><button class="nmc-b pri" data-c="s-nueva">+ Sección nueva</button></div>';
+    if (!CARG){ leer().then(function(){ if (window.__nvCatPintar) window.__nvCatPintar(); }); return h; }
+    var ls = lista();
+    if (!ls.length) h += '<div class="nmc-list"><div class="nmc-it" style="cursor:default;color:#7A6D64;line-height:1.5">Todavía no hay secciones. Ideas: <b>Las más nuevas</b>, <b>Las más elegidas</b>, <b>Puro papel kraft</b>, <b>Hecho en Argentina</b>.</div></div>';
+    else h += '<div class="nmc-list">' + ls.map(function(s, i){
+      var ids = s.productos || [], p = P();
+      return '<div class="nmc-it" data-c="s-ed" data-id="' + esc(s.id) + '" style="align-items:flex-start' + (s.visible === false ? ';opacity:.5' : '') + '">' +
+        '<div class="bd"><b>' + esc(s.titulo || "Sin título") + '</b><small>' + esc(s.desc || "") + '</small>' +
+        '<div style="display:flex;gap:4px;margin-top:8px">' + ids.slice(0, 7).map(function(id){ var x = p[id]; return x ? '<span style="width:38px;height:46px;border-radius:4px;background:#F1EDE9 url(\'' + esc(foto(x)) + '\') center/cover"></span>' : ""; }).join("") + '</div>' +
+        '<div><span class="nmc-pill" style="background:#F1EDE9;color:#5A4334">' + (s.modo === "carrusel" ? "↔ Carrusel" : "▦ Grilla") + '</span><span class="nmc-pill" style="background:#ECE4DB;color:#5A4334">' + esc((TIPOS.filter(function(t){ return t[0] === (s.tipo || "manual"); })[0] || TIPOS[0])[1]) + '</span><span class="nmc-pill" style="background:#E2EBDB;color:#3F5E31">' + ids.length + ' productos</span>' + (s.visible === false ? '<span class="nmc-pill" style="background:#F5DDD3;color:#8A4A36">Oculta</span>' : "") + '</div></div>' +
+        '<div style="display:flex;flex-direction:column;gap:4px"><button class="nmc-b mini" data-c="s-up" data-id="' + esc(s.id) + '"' + (i ? "" : " disabled") + '>▲</button><button class="nmc-b mini" data-c="s-down" data-id="' + esc(s.id) + '"' + (i < ls.length - 1 ? "" : " disabled") + '>▼</button></div></div>';
+    }).join("") + '</div>';
+    return h;
+  }
+  function click(el, rep){
+    var c = el.dataset.c, id = el.dataset.id;
+    if (c === "s-nueva") abrir(null);
+    if (c === "s-ed") abrir(id);
+    if (c === "s-up" || c === "s-down"){
+      var ls = lista(), i = ls.findIndex(function(s){ return s.id === id; }), j = c === "s-up" ? i - 1 : i + 1; if (i < 0 || j < 0 || j >= ls.length) return;
+      ls.splice(j, 0, ls.splice(i, 1)[0]); Promise.all(ls.map(function(s, k){ if (s.orden === k + 1) return null; s.orden = k + 1; return guardar(s); })).then(rep); rep();
+    }
+  }
+
+  /* ---------- editor ---------- */
+  function abrir(id){
+    var s = id ? JSON.parse(JSON.stringify(SEC[id])) : { id: "", titulo: "", desc: "", modo: "carrusel", tipo: "manual", texto: "", limite: 12, productos: [], visible: true };
+    ED = { s: s, nuevo: !id, prev: [] };
+    var sh = document.createElement("div"); sh.id = "nmcSh"; sh.onclick = cerrar; document.body.appendChild(sh);
+    var d = document.createElement("div"); d.id = "nmcDr"; d.innerHTML = '<div id="nmcIn"></div>'; document.body.appendChild(d);
+    d.addEventListener("click", onDr); d.addEventListener("change", function(e){ leerForm(); if (e.target.id === "nms-tipo" || e.target.id === "nms-texto" || e.target.id === "nms-lim") prev(); });
+    prev();
+  }
+  function cerrar(){ ED = null; ["nmcSh", "nmcDr"].forEach(function(i){ var e = document.getElementById(i); if (e) e.remove(); }); if (window.__nvCatPintar) window.__nvCatPintar(); }
+  function val(i){ var e = document.getElementById(i); return e ? e.value : ""; }
+  function leerForm(){ if (!ED) return; var s = ED.s; if (document.getElementById("nms-tit")){ s.titulo = val("nms-tit").trim(); s.desc = val("nms-desc").trim(); s.tipo = val("nms-tipo") || "manual"; s.texto = val("nms-texto").trim(); s.limite = Number(val("nms-lim")) || 12; s.visible = !!(document.getElementById("nms-vis") || {}).checked; } }
+  function prev(){ if (!ED) return; if (ED.s.tipo === "manual"){ ED.prev = (ED.s.productos || []).slice(); pintarDr(); return; } calcular(ED.s).then(function(ids){ if (!ED) return; ED.prev = ids; pintarDr(); }); }
+  function pintarDr(){
+    var d = document.getElementById("nmcIn"); if (!d || !ED) return; var s = ED.s, p = P(), man = s.tipo === "manual";
+    var h = '<div class="dh"><b>' + esc(s.titulo || "Sección nueva") + '</b><button class="nmc-x" data-c="cerrar">✕</button></div><div class="db">';
+    h += '<div class="sec">Cómo se ve</div><label class="fl">Título<input class="in" id="nms-tit" value="' + esc(s.titulo) + '" placeholder="Ej: Puro papel kraft"></label>' +
+      '<label class="fl">Descripción corta (lo que va a encontrar)<input class="in" id="nms-desc" value="' + esc(s.desc) + '" placeholder="Ej: Tejidos a mano en Córdoba, en tostado o negro"></label>' +
+      '<div class="nmc-est" style="grid-template-columns:1fr 1fr">' + [["carrusel", "↔ Carrusel"], ["grilla", "▦ Grilla"]].map(function(m){ return '<button data-c="modo" data-v="' + m[0] + '" style="' + (s.modo === m[0] ? "background:#ECE4DB;border-color:#5A4334;font-weight:600" : "") + '">' + m[1] + '</button>'; }).join("") + '</div>' +
+      '<div class="mut" style="margin:6px 0 10px">Carrusel: una fila para deslizar. Grilla: todos los productos a la vista, onda catálogo.</div>' +
+      '<label class="nmc-sw"><input type="checkbox" id="nms-vis"' + (s.visible !== false ? " checked" : "") + '> Se muestra en la web</label>';
+    h += '<div class="sec">Qué productos van</div><label class="fl">Cómo se arma<select class="in" id="nms-tipo">' + TIPOS.map(function(t){ return '<option value="' + t[0] + '"' + ((s.tipo || "manual") === t[0] ? " selected" : "") + '>' + t[1] + '</option>'; }).join("") + '</select></label>' +
+      (s.tipo === "filtro" ? '<label class="fl">Material o palabra<input class="in" id="nms-texto" value="' + esc(s.texto) + '" placeholder="Ej: kraft · rattan · seagrass · tela"></label>' : '<input type="hidden" id="nms-texto" value="' + esc(s.texto) + '">') +
+      (!man ? '<label class="fl">Cuántos productos como máximo<input class="in" id="nms-lim" inputmode="numeric" value="' + (Number(s.limite) || 12) + '"></label>' : '<input type="hidden" id="nms-lim" value="' + (Number(s.limite) || 12) + '">');
+    if (man){
+      h += '<div class="mut" style="margin-bottom:8px">Tocá los productos para sumarlos o sacarlos. El número es el orden en que aparecen.</div><div class="nmc-fotos" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">' +
+        prodsActivos().map(function(x){ var i = (s.productos || []).indexOf(x.id); return '<div class="nmc-f" data-c="pick" data-id="' + esc(x.id) + '" style="cursor:pointer;background-image:url(\'' + esc(foto(x)) + '\');' + (i >= 0 ? "border-color:#5A4334" : "opacity:.75") + '"><span class="t">' + (i >= 0 ? "<b>" + (i + 1) + "</b> · " : "") + esc(x.nombre.replace(/^(Colgante|Aplique|Velador) /, "")) + '</span></div>'; }).join("") + '</div>';
+    } else {
+      h += '<div class="mut" style="margin-bottom:8px">Así queda hoy (se actualiza sola):</div><div class="nmc-fotos" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">' +
+        (ED.prev.length ? ED.prev.map(function(id){ var x = p[id]; return x ? '<div class="nmc-f" style="background-image:url(\'' + esc(foto(x)) + '\')"><span class="t">' + esc(x.nombre.replace(/^(Colgante|Aplique|Velador) /, "")) + '</span></div>' : ""; }).join("") : '<div class="mut">Ningún producto coincide todavía.</div>') + '</div>';
+    }
+    h += '</div><div class="df">' + (!ED.nuevo ? '<button class="nmc-b" data-c="borrar">Quitar sección</button>' : "") + '<span class="sp"></span><button class="nmc-b" data-c="cerrar">Cancelar</button><button class="nmc-b pri" data-c="ok">Guardar</button></div>';
+    var sc = d.querySelector(".db") ? d.querySelector(".db").scrollTop : 0; d.innerHTML = h; d.querySelector(".db").scrollTop = sc;
+  }
+  function onDr(e){
+    var el = e.target.closest("[data-c]"); if (!el || !ED) return; var c = el.dataset.c; leerForm();
+    if (c === "cerrar") return cerrar();
+    if (c === "modo"){ ED.s.modo = el.dataset.v; pintarDr(); }
+    if (c === "pick"){ var a = ED.s.productos = ED.s.productos || [], i = a.indexOf(el.dataset.id); if (i >= 0) a.splice(i, 1); else a.push(el.dataset.id); pintarDr(); }
+    if (c === "borrar"){ if (!confirm("¿Sacar esta sección de la web? (queda guardada, la podés volver a mostrar)")) return; ED.s.visible = false; guardar(ED.s).then(cerrar); }
+    if (c === "ok"){
+      var s = ED.s; if (!s.titulo){ toast("Poné un título"); return; }
+      if (!s.id){ s.id = "s" + Date.now().toString(36); s.orden = lista().length + 1; s.creado = Date.now(); }
+      (s.tipo === "manual" ? Promise.resolve(s.productos || []) : calcular(s)).then(function(ids){ s.productos = ids; s.calc = Date.now(); return guardar(s); }).then(function(ok){ if (ok){ toast("Guardado ✓"); cerrar(); } });
+    }
+  }
+  window.__nvSecc = { html: html, click: click, leer: leer };
 })();
