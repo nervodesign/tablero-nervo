@@ -639,9 +639,12 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     var v = it.row, pend = {};
     var cap = h("div", "nvvc-cap"), p = h("div", "nvvc nvvc-ed"); cap.append(p);
     var x = h("button", "nvvc-x", "✕"); x.type = "button";
-    function cerrar(){ cap.remove(); document.removeEventListener("keydown", esc); try { pintar(); } catch(e){} }
+    function cerrar(){ try { Array.prototype.forEach.call(cap.querySelectorAll("input,textarea"), function(e){ if (e.__nv0 !== undefined && e.value !== e.__nv0){ e.__nv0 = e.value; e.dispatchEvent(new Event("change", { bubbles: true })); } }); } catch(e){} cap.remove(); document.removeEventListener("keydown", esc); try { pintar(); } catch(e){} }
     function esc(e){ if (e.key === "Escape" && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) cerrar(); }
     x.onclick = cerrar; cap.onclick = function(e){ if (e.target === cap) cerrar(); }; document.addEventListener("keydown", esc);
+    /* iPhone: al tocar Listo el cuadro no pierde el foco y no se guardaba lo escrito; se recuerda el valor al entrar y al cerrar se guarda lo que cambió */
+    cap.addEventListener("focusin", function(e){ var z = e.target; if (z && /^(INPUT|TEXTAREA)$/.test(z.tagName) && z.__nv0 === undefined) z.__nv0 = z.value; }, true);
+    cap.addEventListener("change", function(e){ var z = e.target; if (z && /^(INPUT|TEXTAREA)$/.test(z.tagName)) z.__nv0 = z.value; });
     var titB = h("b", null, (v.num || "Venta") + " · " + (v.cliente || "—"));
     var tit = h("div", "nvvc-t"); tit.append(titB, h("small", null, (it.src === "web" ? "Tienda Nube" : "WhatsApp / IG") + " · los cambios se guardan solos"));
     p.append(x, tit);
