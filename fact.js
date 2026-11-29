@@ -58,8 +58,25 @@
     it.forEach(function(x, i){ x.p = i === it.length - 1 ? Math.round(((tot - acc) / x.c) * 100) / 100 : unit; acc += x.p * x.c; });
     return it;
   }
+  /* las ventas se leen siempre frescas de la base (entran solas las nuevas, sin tener que abrir Nervo 2026) */
+  var FRESCO = null, FRT = 0, FRSIG = "";
+  function bzP(d){
+    var A = function(v){ if (Array.isArray(v)) return v; if (v == null || v === "") return []; try { var x = JSON.parse(v); return Array.isArray(x) ? x : [String(v)]; } catch(e){ return [String(v)]; } }, N = function(v){ return Number(v) || 0; }, W = function(v){ return v === "1" || v === "true" || v === true; };
+    return { min: (d.base_min || []).map(function(r){ return Object.assign({}, r, { prods: A(r.prods), etq: A(r.etq), metodo: A(r.metodo), cobro: A(r.cobro), cobrado: N(r.cobrado), facturar: N(r.facturar), costoEnv: N(r.costoEnv), web: W(r.web) }); }),
+      may: (d.base_may || []).map(function(r){ return Object.assign({}, r, { estado: A(r.estado), pago: A(r.pago), cobrado: A(r.cobrado), sena: N(r.sena), saldo: N(r.saldo) }); }) };
+  }
+  function refrescarBase(){
+    var L = window.__nvLocal; if (!L || !L.baseLeer || Date.now() - FRT < 15000) return; FRT = Date.now();
+    L.baseLeer([]).then(function(d){
+      if (!d || !d.base_min) return;
+      var b = bzP(d), sig = b.min.length + "|" + b.may.length + "|" + b.min.concat(b.may).reduce(function(m, x){ var c = String(x.cambiado || ""); return c > m ? c : m; }, "");
+      var cambio = sig !== FRSIG; FRSIG = sig; FRESCO = b;
+      if (cambio && document.body.classList.contains("nvf-on")) pintar();
+    }, function(){});
+  }
+  setInterval(function(){ if (document.body.classList.contains("nvf-on") && !document.hidden) refrescarBase(); }, 20000);
   function ventas(){
-    var B = window.__nv && window.__nv.S && window.__nv.S.bzData; if (!B) return null;
+    refrescarBase(); var B = FRESCO || (window.__nv && window.__nv.S && window.__nv.S.bzData); if (!B) return null;
     var S = window.__nv.S, out = [];
     (B.min || []).forEach(function(v){
       if (!v.fecha || String(v.fecha).slice(0, 7) !== MES) return;
