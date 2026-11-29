@@ -3672,6 +3672,7 @@
     "#nmcIn{display:flex;flex-direction:column;height:100%;min-height:0}",
     "#nmcPv{display:none}#nmcPv iframe{width:100%;height:100%;border:0;background:#fff;display:block}",
     "#nmcPv .pvh{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #ECE7E2;font-size:13px;color:#7A6D64;background:#fff}#nmcPv .pvh b{flex:1;font-weight:600;color:#241C17}",
+    "#nmcPv .pvh button{width:auto!important;flex:none!important;display:inline-flex!important;margin:0!important}@media(max-width:700px){#nmcPv .pvh span{display:none}}",
     "#nmcPv.ab{display:flex;flex-direction:column;position:fixed;inset:0;z-index:10000;background:#fff}#nmcPv>div:last-child{flex:1;min-height:0}",
     ".nmc-pvb{display:inline-flex}",
     "@media (min-width:1100px){#nmcDr{width:min(1440px,97vw)}#nmcIn{width:620px;flex:none;border-right:1px solid #ECE7E2}#nmcDr{flex-direction:row}#nmcPv{display:flex;flex-direction:column;flex:1;min-width:0}#nmcPv .pvx{display:none}.nmc-pvb{display:none}}",
@@ -3984,23 +3985,64 @@
   function base(n){ return String(n || "").split(/\s+[·—–]\s+|\s+-\s+/)[0].replace(/\s+/g, " ").trim(); }
   function clave(n){ return base(n).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
   function lindo(n){ var b = base(n); if (b !== b.toUpperCase()) return b; return b.toLowerCase().replace(/(^|\s)(\S)/g, function(m, s, c){ return s + c.toUpperCase(); }); }
-  function norm(r){
+  function titulo(t){ return String(t || "").trim().toLowerCase().replace(/(^|\s)(\S)/g, function(m, s, c){ return s + c.toUpperCase(); }); }
+  var CATW = { colgante: 1, colgantes: 1, aplique: 1, apliques: 1, velador: 1, veladores: 1, de: 1, pie: 1, mesa: 1, set: 1, x2: 1, con: 1 };
+  /* pedidos mayoristas: "*3 Colgante Catania" / "[x] 2 PERUGIA KRAFT TOSTADO (embalado…)" → producto y cantidad */
+  function itemsMay(rows, conocidos){
+    var out = [];
+    (rows || []).forEach(function(r){
+      if (/CANCEL/i.test(String(r.estado || ""))) return;
+      var m = String(r.fecha || "").slice(0, 7); if (!m) return;
+      String(r.pedido || "").split(/\n|,(?=\s*\*)/).forEach(function(l){
+        if (/\$|total|seña|sena|saldo|envio|envío/i.test(l)) return;
+        var x = /^\s*(?:\[[ xX]?\]\s*)?\*?\s*(\d{1,3})\s*[x×]?\s+(.+)$/.exec(l); if (!x) return;
+        var q = Number(x[1]), txt = x[2].replace(/\(.*$/, "").trim(), t = " " + clave(txt) + " ";
+        if (!q || !t.trim()) return;
+        var mejor = null, mt = 0;
+        conocidos.forEach(function(c){ var ws = c.k.split(" ").filter(function(w){ return !CATW[w]; }); if (!ws.length) return; if (ws.every(function(w){ return t.indexOf(" " + w + " ") >= 0; }) && ws.length > mt){ mejor = c; mt = ws.length; } });
+        out.push({ p: mejor ? mejor.n : titulo(txt.replace(/\b(embala\w*|enviad\w*|emabald\w*)\b.*$/i, "").split(/\s+\d/)[0]), q: q, m: m, may: 1 });
+      });
+    });
+    return out;
+  }
+  function norm(r, b){
     if (!r || !Array.isArray(r.items)) return r;
     var agg = {}, out = [], nom = {};
     r.items.forEach(function(it){ var k = clave(it.p); if (!k) return; var l = lindo(it.p); if (!nom[k] || (nom[k] === nom[k].toUpperCase() && l !== l.toUpperCase())) nom[k] = l; });
-    r.items.forEach(function(it){
+    var conocidos = Object.keys(nom).map(function(k){ return { k: k, n: nom[k] }; });
+    var mayIts = b ? itemsMay(b.base_may, conocidos) : [];
+    r.items.concat(mayIts).forEach(function(it){
       var k = clave(it.p); if (!k){ out.push(it); return; }
+      if (!nom[k]) nom[k] = lindo(it.p);
       var kk = it.m + "|" + k;
-      if (!agg[kk]){ agg[kk] = { p: nom[k], q: 0, m: it.m }; out.push(agg[kk]); }
-      agg[kk].q += Number(it.q) || 0;
+      if (!agg[kk]){ agg[kk] = { p: nom[k], q: 0, m: it.m, qMin: 0, qMay: 0 }; out.push(agg[kk]); }
+      var q = Number(it.q) || 0; agg[kk].q += q; if (it.may) agg[kk].qMay += q; else agg[kk].qMin += q;
     });
     return Object.assign({}, r, { items: out });
   }
+  function conBase(r){ var L = window.__nvLocal; return (L && L.baseLeer ? L.baseLeer([]) : Promise.resolve(null)).then(function(b){ return norm(r, b); }, function(){ return norm(r, null); }); }
   function poner(){
     var L = window.__nvLocal; if (!L || !L.ventas) return false; if (L.ventas.__nvN) return true;
     var orig = L.ventas;
-    var f = function(a, otraVez){ return orig(a, otraVez ? function(r){ otraVez(norm(r)); } : otraVez).then(norm); };
+    var f = function(a, otraVez){ return orig(a, otraVez ? function(r){ conBase(r).then(otraVez); } : otraVez).then(conBase); };
     f.__nvN = 1; L.ventas = f; return true;
   }
   if (!poner()){ var t = setInterval(function(){ if (poner()) clearInterval(t); }, 300); }
+  /* tarjeta "Unidades": cuánto fue minorista y cuánto mayorista */
+  var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  setInterval(function(){
+    try {
+      var S = window.__nv && window.__nv.S; if (!S || S.tab !== "ventas" || !S.ven || !Array.isArray(S.ven.items)) return;
+      var lab = [].find.call(document.querySelectorAll("main *"), function(e){ return e.childElementCount === 0 && e.textContent.trim() === "Unidades"; }); if (!lab) return;
+      var card = lab.parentElement; if (!card) return;
+      var mt = (document.querySelector("main") || document.body).innerText.match(new RegExp("(" + MESES.join("|") + ")\\s+(20\\d\\d)", "i"));
+      var anioV = [].some.call(document.querySelectorAll("main button"), function(bt){ return bt.textContent.trim() === "Año" && (bt.classList.contains("on") || bt.getAttribute("aria-selected") === "true" || bt.classList.contains("active")); });
+      var pre = mt ? (anioV ? mt[2] : mt[2] + "-" + String(MESES.indexOf(mt[1].toLowerCase()) + 1).padStart(2, "0")) : "";
+      if (!pre) return;
+      var mi = 0, ma = 0; S.ven.items.forEach(function(it){ if (String(it.m).indexOf(pre) === 0){ mi += Number(it.qMin) || 0; ma += Number(it.qMay) || 0; } });
+      var tx = "Minorista " + mi + " · Mayorista " + ma, el = card.querySelector(".nv-umm");
+      if (!el){ el = document.createElement("div"); el.className = "nv-umm"; el.style.cssText = "font-size:11.5px;opacity:.8;margin-top:4px"; card.appendChild(el); }
+      if (el.textContent !== tx) el.textContent = tx;
+    } catch(e){}
+  }, 1500);
 })();
