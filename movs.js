@@ -137,11 +137,37 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     try { google.script.run.withFailureHandler(function(e){ guardar(x, { falta: ["No se pudo guardar la nota en " + nt.num] }); }).baseGuardarVarios("base_min", [{ id: v.id, obs: obs, cambiado: Date.now(), por: SOY }]); } catch(e){}
     guardar(x, { estado: "descartado", concepto: (esOjo ? "⚠️ OJO agregado a " : "📝 Nota agregada a ") + nt.num, falta: [] });
   }
+  /* /seña Pau Valeria Damonte (+ comprobante): se pega sola a la venta mayorista pendiente de esa clienta */
+  function nomN(s){ return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim(); }
+  function esSena(r){ return /^\s*\/\s*se(ñ|n)a\b/i.test((r && r.texto) || ""); }
+  function pegarSenas(){
+    ROWS.forEach(function(r){
+      if (r.estado !== "pendiente" || r._sn || !esSena(r) || !(Number(r.monto) > 0)) return;
+      var t = " " + nomN(String(r.texto).replace(/^\s*\/\s*se(ñ|n)a/i, "") + " " + (r.contraparte || "")) + " ";
+      var cand = ROWS.filter(function(v){
+        if (v === r || v.estado !== "pendiente") return false;
+        var c = v.cliente || {}; if (!(c.tipoV === "may" || v.tipo === "mayorista")) return false;
+        var ps = nomN((c.may && c.may.cliente) || v.contraparte || "").split(" ").filter(function(w){ return w.length > 2; });
+        return ps.length && ps.every(function(w){ return t.indexOf(" " + w + " ") >= 0; });
+      });
+      if (cand.length !== 1) return;
+      r._sn = 1;
+      var v = cand[0], c = Object.assign({}, v.cliente || {}), may = Object.assign({}, c.may || {});
+      may.sena = (Number(may.sena) || 0) + Number(r.monto);
+      var q = /\bpau\b/i.test(r.texto) ? "pau" : /\beuge\b/i.test(r.texto) ? "euge" : (r.autor === "pau" || r.autor === "euge") ? r.autor : (may.cobra || "");
+      if (q) may.cobra = q;
+      if (!may.cliente && v.contraparte) may.cliente = v.contraparte;
+      c.may = may; c.tipoV = "may";
+      guardar(v, { cliente: c });
+      guardar(r, { estado: "descartado", concepto: "💰 Seña sumada a la venta mayorista de " + (may.cliente || "la clienta"), falta: [] });
+    });
+  }
   /* ---------- en el chat: etiqueta debajo de cada mensaje ---------- */
   function etiqueta(r){
     if (/^\s*\/nota/i.test(r.texto || "")) return /^📝 Nota agregada/.test(r.concepto || "") ? ["📝 " + String(r.concepto).replace(/^📝\s*/, ""), "ok"] : ["📝 Nota · no encontré la venta", "pen"];
     if (esOjoVenta(r.texto)) return /^⚠️ OJO agregado/.test(r.concepto || "") ? [String(r.concepto), "ok"] : ["⚠️ Ojo · " + (((r.falta || [])[0]) || "buscando la venta…"), "pen"];
     if (/^\s*\/ojo/i.test(r.texto || "")) return (r.estado === "aprobado" || r.estado === "descartado") ? ["✓ Ojo resuelto", "ok"] : ["⚠ Ojo · para corregir", "pen"];
+    if (/^💰 Seña sumada/.test(r.concepto || "")) return [String(r.concepto), "ok"];
     if (/^web-/.test(r.msg_id || "")){ var wr = baseMin().find(function(x){ return "web-" + x.id === r.msg_id; }); return wr && !/REVISAR/i.test(wr.env || "") ? ["✓ Venta web revisada", "ok"] : ["● Venta web · para revisar en Movimientos", "pen"]; }
     if (r.estado === "procesando") return ["⏳ Leyendo…", "lee"];
     if (r.estado === "descartado") return ["✖ Descartado", "des"];
@@ -249,6 +275,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     var p = panel(); if (!p) return; var y = window.scrollY;
     p.replaceChildren();
     try { reintentarNotas(); } catch(e){}
+    try { pegarSenas(); } catch(e){}
     var vivos = ROWS.filter(function(r){ return r.estado !== "descartado" && !esBorradorVenta(r) && !esNotaR(r); });
     var pend = vivos.filter(function(r){ return r.estado === "pendiente" || r.estado === "procesando"; });
     var apro = vivos.filter(function(r){ return r.estado === "aprobado"; });
@@ -1349,7 +1376,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     { c: "/ojo", d: "Algo importante de una venta (ej: /ojo WEB 1599 cambió la dirección) · va a esa venta" },
     { c: "/cobro Euge", d: "Entró plata a la cuenta de Euge" },
     { c: "/cobro Pau", d: "Entró plata a la cuenta de Pau" },
-    { c: "/seña", d: "Un cliente dejó una seña" },
+    { c: "/seña", d: "Seña de un mayorista: /seña Pau Valeria Damonte + comprobante · se suma sola a su venta" },
     { c: "/mayorista", d: "Venta mayorista" },
     { c: "/sueldo", d: "Pago de sueldo (Damián, tejedoras…)" },
     { c: "/envío", d: "Pago de un envío o flete" }
@@ -1568,7 +1595,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     if (/^\s*\/ojo/i.test(m.texto || "")) return r && (r.estado === "aprobado" || r.estado === "descartado") ? ["✓ Ojo resuelto", "c-ok", "ok"] : ["⚠ Ojo · para corregir", "c-no", "rev"];
     if (!r) return Date.now() - m.creado < 60000 ? ["⏳ Leyendo…", "c-gr", "rev"] : ["⚠ Falta cargar", "c-no", "falta"];
     if (r.estado === "procesando") return ["⏳ Leyendo…", "c-gr", "rev"];
-    if (r.estado === "descartado") return ["✖ Descartado", "c-gr", "ok"];
+    if (r.estado === "descartado") return /^💰 Seña sumada/.test(r.concepto || "") ? [String(r.concepto), "c-ok", "ok"] : ["✖ Descartado", "c-gr", "ok"];
     var t = (r.monto ? " · " + plata(r.monto) : "") + (r.por ? " · " + (NOM[r.por] || r.por) : "");
     return r.estado === "aprobado" ? ["✓ Aprobado" + t, "c-ok", "ok"] : ["● Pendiente" + t, "c-pen", "rev"];
   }
