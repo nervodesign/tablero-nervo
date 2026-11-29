@@ -3422,12 +3422,12 @@
   function montar(){
     var s = ST(), list0 = document.getElementById("list");
     if (s.tab !== "mayoristas" || !list0){
-      document.body.classList.remove("nmw-on");
+      document.body.classList.remove("nmw-on"); try { window.__nvCat && window.__nvCat(false); } catch(x){}
       if (SEG && SEG.parentNode) SEG.remove(); if (ROOT && ROOT.parentNode) ROOT.remove(); return;
     }
     if (!SEG || !SEG.isConnected){
       SEG = document.createElement("div"); SEG.id = "nmwSeg";
-      SEG.innerHTML = '<button data-v="">Clientes y mails</button><button data-v="web">Web mayorista</button>';
+      SEG.innerHTML = '<button data-v="">Clientes y mails</button><button data-v="web">Web mayorista</button><button data-v="cat">Catálogo web</button>';
       SEG.addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; V.vista = b.dataset.v; try { localStorage.setItem(LSV, V.vista); } catch(x){} montar(); window.scrollTo(0,0); });
       list0.parentNode.insertBefore(SEG, list0);
     }
@@ -3442,10 +3442,425 @@
         pintar(); leer();
       }
     } else {
-      document.body.classList.remove("nmw-on"); if (ROOT && ROOT.parentNode) ROOT.remove();
+      document.body.classList.toggle("nmw-on", V.vista === "cat"); if (ROOT && ROOT.parentNode) ROOT.remove();
     }
+    try { window.__nvCat && window.__nvCat(V.vista === "cat", list0); } catch(x){ console.warn(x); }
   }
   setInterval(montar, 700); setTimeout(montar, 300);
   setInterval(function(){ if (!document.hidden && (V.vista === "web" || ST().tab === "mayoristas")) leer(); }, 60000);
   setTimeout(leer, 4000);
+})();
+
+
+// ===== Catálogo web mayorista: editor (registros may_cat / may_combo / may_conf) =====
+(function(){
+  if (window.__nvCatEd) return; window.__nvCatEd = 1;
+  var WEB = "https://nervomayorista.com/";
+  var CATS = [["colgantes", "Colgantes"], ["apliques", "Apliques"], ["veladores", "Veladores de mesa"], ["pie", "Veladores de pie"]];
+  var VARS = { PKT: ["Papel kraft tostado", "#9A6A43"], PKN: ["Papel kraft negro", "#2B2522"], CH: ["Cordón habano", "#A9784A"], CN: ["Cordón natural", "#D9C2A0"], CNG: ["Cordón negro", "#222"], CG: ["Cordón gris", "#9A9690"], Negro: ["Negro", "#222"], Blanco: ["Blanco", "#F4F1EC"] };
+  var ESTS = [["disp", "✓ Disponible", "#E2EBDB", "#3F5E31"], ["ped", "🧶 A pedido", "#ECE4DB", "#5A4334"], ["pre", "⏳ Preventa", "#E4ECF5", "#46618A"], ["ago", "✕ Agotado", "#F5DDD3", "#8A4A36"]];
+  var ESTX = { disp: "Se puede pedir ya.", ped: "Se fabrica cuando lo piden.", pre: "Todavía no llegó, pero se puede reservar.", ago: "Se ve en la web pero no se puede pedir." };
+  var LEG_FOTOS = {
+  // COLGANTES — color
+  'burano':       { PKN:'col_burano_pkn', PKT:'col_burano_pkt' },
+  'cagliari':     { PKN:'col_cagliari_pkn', PKT:'col_cagliari_pkt' },
+  'carmina':      { PKN:'col_carmina_pkn', PKT:'col_carmina_pkt' },
+  'ferrara':      { CG:'col_ferrara_cg', CN:'col_ferrara_cn' },
+  'firenze':      { CH:'col_firenze_50x30cm_ch' },
+  'firenze-xl':   { CG:'col_firenzexl_60x38cm_cg', CH:'col_firenzexl_60x38cm_ch', CN:'col_firenzexl_60x38cm_cn' },
+  'ferrara-xl':   { PKN:'col_ferraraxl_pkn' },
+  'mini-firenze': { CH:'col_firenze_mini_invertida_ch', CN:'col_minifirenzeinvertida_cn' },
+  'turin':        { CH:'col_turin_ch', CN:'col_turin_cn', CNG:'col_turin_cng' },
+  'mesina':       { PKN:'col_mesina_pkn', PKT:'col_mesina_pkt' },
+  'parma-jaula':  { CH:'col_parma_jaula_ch', PKN:'col_parma_jaula_pkn', PKT:'col_parma_jaula_pkt' },
+  'parma':        { CH:'col_parma_ch', CN:'col_parma_cn', PKN:'col_parma_pkn' },
+  'perugia':      { CN:'col_perugia_cn', PKN:'col_perugia_pkn', PKT:'col_perugia_pkt' },
+  'pompeya':      { PKN:'col_pompeya_pkn', PKT:'col_pompeya_pkt' },
+  'siena':        { PKN:'col_siena_pkn', PKT:'col_siena_pkt' },
+  'toscana':      { PKN:'col_toscana_pkn', PKT:'col_toscana_pkt' },
+  'trento':       { PKN:'col_trento_pkn', PKT:'col_trento_pkt' },
+  'lucca':        { PKN:'col_lucca_pkn', PKT:'col_lucca_pkt' },
+  'asti':         { PKT:'col_asti' },
+  'sicilia':      { 'Hilo de papel kraft tostado y yute tostado':'col_silicia_pht' },
+  'siracusa':     { PKN:'col_siracursa_pkn', PKT:'col_siracursa_pkt' },
+  'bolonia':      { CH:'col_bolonia_ch', CN:'col_bolonia_cn', CNG:'col_bolonia_cng' },
+  // COLGANTES — sin variante
+  'arauco':       { default:'col_arauco_bamboo' },
+  'amalfi':       { CH:'col_amalfi_ch', CN:'col_amalfi_cn' },
+  'bolzano':      { default:'col_bolzano_yute' },
+  'avellino':     { default:'col_avellino' },
+  'castellana':   { default:'col_castellana_seagrass' },
+  'calabria':     { default:'col_calabria_bamboo' },
+  'arezzo':       { 'Hierro oxidado · Arpillera tostada':'col_arezzo_tostado', 'Hierro blanco · Arpillera natural':'col_arezzo_natural' },
+  'cinque-terre': { default:'col_cinque_terre' },
+  'lombardia':    { default:'col_lombardia' },
+  'matera':       { default:'col_matera' },
+  'modena':       { default:'col_modena' },
+  'portofino':    { default:'col_portofino_seagrass' },
+  'praiano':      { default:'col_praiano' },
+  'puglia-bamboo':{ default:'col_puglia_bamboo' },
+  'puglia-rattan':{ default:'col_puglia_rattan' },
+  'ravenna':      { default:'col_ravenna' },
+  'roma':         { default:'col_roma' },
+  'taormina':     { default:'col_taormina' },
+  'varapodio':    { default:'col_varapodio' },
+  'vat':          { default:'col_vat' },
+  'veneto':       { default:'col_veneto' },
+  'viena':        { default:'col_viena_rattan' },
+  // COLGANTES — medida (Tipo B)
+  'vicenza':      { '16×65cm':'col_vicenza_16x65cm', '35×55cm':'col_vicenza_35x55cm', '50×80cm':'col_vicenza_50x80cm' },
+  'liguria':      { default:'col_liguria_20x30x50cm' },
+  'liguria-2':    { default:'col_liguria_RT_50x25cm' },
+  'liguria-3':    { default:'col_liguria_rn_40x40cm' },
+  'liguria-4':    { default:'col_liguria_40x40cm' },
+  'liguria-5':    { default:'col_liguria_60x45cm' },
+  'liguria-6':    { default:'col_liguria_40x45x60cm' },
+  // VELADORES
+  'capri':        { Negro:'vel_capri_negro', Blanco:'vel_capri_blanco', 'Simil madera clara con negro':'vel_capri_madera' },
+  'indi-mesa':    { PKT:'vel_indi_pkt' },
+  'cali':         { CH:'vel_cali_ch' },
+  'duomo':        { default:'vel_duomo' },
+  'ona':          { default:'vel_ona' },
+  // PIE
+  'amapola':      { PKN:'pie_amapola_pkn', PKT:'pie_amapola_pkt' },
+  'palermo':      { default:'pie_palermo' },
+  'indi-pie':     { PKN:'pie_indi_pkn', PKT:'pie_indi_pkt' },
+  // APLIQUES
+  'aplique-pisa':  { default:'apl_pisa' },
+  'aplique-prato': { default:'apl_prato' },
+};
+  var P = {}, K = {}, LOADED = false, ROOT = null, ON = false, Q = "", CF = "", ED = null, DIRTY = false, SUBIENDO = 0;
+
+  function N(){ return window.__nv || {}; }
+  function soy(){ return ((N().S || {}).soy || "").toLowerCase(); }
+  function sb(){ return window.__sb; }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function toast(m){ var t = document.createElement("div"); t.className = "npl-toast"; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2200); }
+  function plata(n){ return "$ " + Math.round(Number(n) || 0).toLocaleString("es-AR"); }
+  function num(v){ var d = String(v == null ? "" : v).replace(/[^\d]/g, ""); return d ? parseInt(d, 10) : 0; }
+  function clon(o){ return JSON.parse(JSON.stringify(o || {})); }
+  function foto(n){ return !n ? "" : /^https?:/.test(n) ? n : WEB + n + ".webp"; }
+  function lista(){ return Object.keys(P).map(function(k){ return P[k]; }).sort(function(a, b){ return (Number(a.orden) || 9999) - (Number(b.orden) || 9999); }); }
+
+  // ---- lectura / escritura de campos (mismo formato que el Sheet, así la web actual y la nueva leen igual) ----
+  function medidasDe(p){
+    var mp = String(p.medidas_precio || "").trim();
+    if (!mp) return { ok: true, rows: [{ m: p.medida || "", p: num(p.precio), no: false }], simple: true };
+    var ok = true, rows = mp.split("|").map(function(x){ var a = x.split(":"); if (a.length < 2 || !/^\s*\d+\s*$/.test(a[1])) ok = false; return { m: (a[0] || "").trim(), p: num(a[1]) || num(p.precio), no: (a[2] || "").trim() === "NO" }; });
+    return { ok: ok, rows: rows, simple: false };
+  }
+  function stockVar(p){ var o = {}; String(p.stock_variantes || "").split("|").forEach(function(x){ var a = x.split(":"); if (a.length === 2) o[a[0].trim()] = a[1].trim(); }); return o; }
+  function varsDe(p){ return String(p.variantes || "").split("|").map(function(v){ return v.trim(); }).filter(Boolean); }
+  function estadoDe(p){ return p.estado || (p.stock === "NO" ? "ago" : "disp"); }
+  function precioDesde(p){ var r = medidasDe(p).rows.filter(function(x){ return x.p; }); return r.length ? Math.min.apply(null, r.map(function(x){ return x.p; })) : num(p.precio); }
+  function legado(p){
+    var m = LEG_FOTOS[p.id], out = [], seen = {};
+    function add(n, et){ if (n && !seen[n]){ seen[n] = 1; out.push({ u: foto(n), et: et || "" }); } }
+    if (m){ Object.keys(m).forEach(function(k){ add(m[k], k === "default" ? "" : (VARS[k] ? VARS[k][0] : k)); }); }
+    add(p.foto, "");
+    var base = (m && (m["default"] || m[Object.keys(m)[0]])) || p.foto;
+    if (base) [1, 2, 3, 4, 5].forEach(function(n){ out.push({ u: WEB + base + n + ".webp", et: "", tal: 1 }); });
+    return out;
+  }
+  function galeriaDe(p){ return p.galeria && p.galeria.length ? p.galeria.slice() : legado(p); }
+  function portada(p){ var g = p.galeria && p.galeria.length ? p.galeria : null; return g ? (g.filter(function(x){ return x.t !== "vid"; })[0] || {}).u : foto((LEG_FOTOS[p.id] || {})["default"] || p.foto); }
+
+  function leer(){
+    if (!sb()) return Promise.resolve();
+    return sb().from("registros").select("tabla,id,data,borrado").in("tabla", ["may_cat", "may_combo"]).limit(5000).then(function(r){
+      if (r.error){ toast("No se pudo leer el catálogo: " + r.error.message); return; }
+      var p = {}, k = {};
+      (r.data || []).forEach(function(x){ if (x.borrado) return; var o = x.data || {}; o.id = x.id; (x.tabla === "may_cat" ? p : k)[x.id] = o; });
+      P = p; K = k; LOADED = true; if (!ED) pintar();
+    });
+  }
+  function guardarProd(o, antes){
+    o.cambiado = Date.now(); o.cambiadoPor = soy() || "";
+    var now = new Date().toISOString(), yo = soy() || "nervo";
+    var hist = { tabla: "may_cat_hist", id: o.id + "-" + Date.now(), data: { pid: o.id, at: Date.now(), por: yo, antes: antes || null, despues: o }, borrado: false, actualizado: now, por: yo };
+    return sb().from("registros").upsert(hist, { onConflict: "tabla,id" }).then(function(){
+      return sb().from("registros").upsert({ tabla: "may_cat", id: o.id, data: o, borrado: false, actualizado: now, por: yo }, { onConflict: "tabla,id" });
+    }).then(function(r){ if (r.error){ toast("No se pudo guardar: " + r.error.message); return false; } P[o.id] = o; return true; });
+  }
+
+  // ---- subir fotos y videos ----
+  function achicar(file){
+    return new Promise(function(ok){
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function(){
+        var M = 1600, w = img.naturalWidth, h = img.naturalHeight, f = Math.min(1, M / Math.max(w, h));
+        var c = document.createElement("canvas"); c.width = Math.round(w * f); c.height = Math.round(h * f);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        c.toBlob(function(b){
+          if (b && b.type === "image/webp") return ok(b);
+          c.toBlob(function(b2){ ok(b2 || file); }, "image/jpeg", 0.86);
+        }, "image/webp", 0.86);
+      };
+      img.onerror = function(){ URL.revokeObjectURL(url); ok(file); };
+      img.src = url;
+    });
+  }
+  function subir(file, pid){
+    var vid = /^video\//.test(file.type);
+    if (vid && file.size > 25 * 1048576){ toast("El video pesa más de 25 MB. Probá uno más corto."); return Promise.resolve(null); }
+    return (vid ? Promise.resolve(file) : achicar(file)).then(function(b){
+      var ext = vid ? (file.name.split(".").pop() || "mp4").toLowerCase() : (b.type === "image/webp" ? "webp" : "jpg");
+      var path = "p/" + String(pid).replace(/[^\w-]/g, "") + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 7) + "." + ext;
+      return sb().storage.from("catalogo").upload(path, b, { contentType: b.type || file.type, upsert: false }).then(function(r){
+        if (r.error){ toast("No se pudo subir: " + r.error.message); return null; }
+        return { u: sb().storage.from("catalogo").getPublicUrl(path).data.publicUrl, t: vid ? "vid" : "img", et: "" };
+      });
+    });
+  }
+
+  // ---- CSS ----
+  var CSS = [
+    "#nmcRoot{font-family:Outfit,system-ui,sans-serif;color:#241C17;max-width:1100px;padding-bottom:120px}",
+    "#nmcRoot *,#nmcDr *{box-sizing:border-box}",
+    ".nmc-av{background:#FBF3E4;border:1px solid #F0E2C6;color:#6B5320;border-radius:8px;padding:10px 14px;font-size:13px;line-height:1.5;margin-bottom:12px}",
+    ".nmc-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}",
+    ".nmc-bar input{flex:1;min-width:180px;border:1px solid #ECE7E2;border-radius:8px;padding:9px 12px;font:inherit;font-size:14px;background:#fff}",
+    ".nmc-b{border:1px solid #ECE7E2;background:#fff;border-radius:8px;font:inherit;font-size:13.5px;padding:8px 13px;color:#241C17;cursor:pointer;white-space:nowrap}",
+    ".nmc-b.pri{background:#5A4334;border-color:#5A4334;color:#fff}.nmc-b.mini{padding:5px 9px;font-size:12.5px}",
+    ".nmc-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}",
+    ".nmc-chips button{border:0;background:#F4F1EE;color:#7A6D64;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}.nmc-chips button.on{background:#5A4334;color:#fff}",
+    ".nmc-list{background:#fff;border:1px solid #ECE7E2;border-radius:8px}",
+    ".nmc-it{display:flex;gap:12px;align-items:center;padding:10px 12px;border-top:1px solid #F3EFEB;cursor:pointer}.nmc-it:first-child{border-top:0}.nmc-it:hover{background:#FBF9F7}",
+    ".nmc-it.off{opacity:.55}",
+    ".nmc-ph{width:52px;height:64px;border-radius:6px;background:#F1EDE9 center/cover;flex:none}",
+    ".nmc-it .bd{flex:1;min-width:0}.nmc-it b{font-size:14.5px;font-weight:600;display:block}.nmc-it small{font-size:12.5px;color:#7A6D64;display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".nmc-it .pr{font-size:14.5px;font-weight:600;white-space:nowrap;text-align:right}",
+    ".nmc-pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:4px;white-space:nowrap;margin:4px 4px 0 0}",
+    "#nmcSh{position:fixed;inset:0;background:rgba(36,28,23,.35);z-index:9998}",
+    "#nmcDr{position:fixed;top:0;right:0;bottom:0;width:min(620px,100%);background:#FAF7F3;z-index:9999;display:flex;flex-direction:column;font-family:Outfit,system-ui,sans-serif;color:#241C17;box-shadow:-10px 0 30px rgba(0,0,0,.12)}",
+    "#nmcDr .dh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #ECE7E2;background:#fff}#nmcDr .dh b{flex:1;font-size:17px;font-weight:600}",
+    "#nmcDr .db{flex:1;overflow:auto;padding:6px 18px 30px;-webkit-overflow-scrolling:touch}",
+    "#nmcDr .df{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid #ECE7E2;background:#fff;padding-bottom:max(12px,env(safe-area-inset-bottom))}#nmcDr .df .sp{flex:1}",
+    "#nmcDr .sec{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#7A6D64;margin:20px 0 8px;display:flex;align-items:center;gap:8px}#nmcDr .sec .nmc-b{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400}",
+    "#nmcDr .mut{font-size:12.5px;color:#7A6D64;line-height:1.45}",
+    "#nmcDr label.fl{display:block;font-size:12.5px;color:#7A6D64;margin-bottom:10px}",
+    "#nmcDr .in{display:block;width:100%;border:1px solid #E5DED8;border-radius:8px;padding:9px 11px;font:inherit;font-size:15px;background:#fff;color:#241C17;margin-top:4px}",
+    "#nmcDr textarea.in{resize:vertical;min-height:90px;line-height:1.45}",
+    "#nmcDr .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}",
+    ".nmc-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}",
+    ".nmc-f{position:relative;aspect-ratio:4/5;border-radius:8px;background:#EEE9E4 center/cover;overflow:hidden;border:2px solid transparent}",
+    ".nmc-f.por{border-color:#5A4334}.nmc-f video{width:100%;height:100%;object-fit:cover;display:block}",
+    ".nmc-f .t{position:absolute;left:4px;top:4px;font-size:10.5px;background:rgba(255,255,255,.92);border-radius:4px;padding:1px 6px}",
+    ".nmc-f .bs{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:4px;background:linear-gradient(transparent,rgba(0,0,0,.45))}",
+    ".nmc-f .bs button{border:0;background:rgba(255,255,255,.95);border-radius:5px;width:26px;height:26px;font-size:13px;cursor:pointer;padding:0}",
+    ".nmc-add{aspect-ratio:4/5;border:1.5px dashed #CFC4BA;border-radius:8px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;color:#7A6D64;cursor:pointer;background:#fff;padding:6px}",
+    ".nmc-est{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.nmc-est button{border:1px solid #E5DED8;background:#fff;border-radius:8px;padding:10px 4px;font:inherit;font-size:13px;cursor:pointer}",
+    ".nmc-mrow{display:grid;grid-template-columns:1.3fr 1fr 1fr 32px;gap:6px;align-items:center;margin-bottom:6px}.nmc-mrow .in{margin-top:0}",
+    ".nmc-x{border:0;background:none;color:#9A8F87;font-size:16px;cursor:pointer;padding:4px}",
+    ".nmc-v{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #E5DED8;border-radius:8px;padding:7px 10px;margin-bottom:6px;font-size:14px}.nmc-v i{width:16px;height:16px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.1)}.nmc-v span{flex:1}",
+    ".nmc-v select{border:1px solid #E5DED8;border-radius:6px;font:inherit;font-size:12.5px;padding:4px 6px;background:#fff}",
+    ".nmc-tag{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #E5DED8;border-radius:999px;padding:5px 6px 5px 12px;margin:0 6px 6px 0;font-size:13.5px}",
+    ".nmc-sw{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #E5DED8;border-radius:8px;padding:10px 12px;font-size:14px;cursor:pointer}.nmc-sw input{width:18px;height:18px}",
+    "@media (max-width:640px){#nmcDr .g2{grid-template-columns:1fr}.nmc-est{grid-template-columns:1fr 1fr}.nmc-mrow{grid-template-columns:1fr 1fr 1fr 28px}}"
+  ].join("");
+  var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+
+  // ---- lista ----
+  function vLista(){
+    var ps = lista(), q = Q.toLowerCase();
+    var h = '<div class="nmc-av"><b>Esto es el catálogo de nervomayorista.com, copiado tal cual está hoy.</b> Lo que cambien acá se guarda al toque, y se va a ver en la web apenas activemos la web nueva (hasta entonces la web sigue leyendo el Sheet, así no se rompe nada).</div>';
+    h += '<div class="nmc-bar"><input id="nmcQ" placeholder="Buscar producto…" value="' + esc(Q) + '"><button class="nmc-b pri" data-c="nuevo">+ Producto nuevo</button></div>';
+    h += '<div class="nmc-chips"><button data-c="cf" data-v="" class="' + (!CF ? "on" : "") + '">Todos · ' + ps.length + '</button>' + CATS.map(function(c){ var n = ps.filter(function(p){ return p.categoria === c[0]; }).length; return '<button data-c="cf" data-v="' + c[0] + '" class="' + (CF === c[0] ? "on" : "") + '">' + c[1] + ' · ' + n + '</button>'; }).join("") +
+      '<button data-c="cf" data-v="__oc" class="' + (CF === "__oc" ? "on" : "") + '">Ocultos · ' + ps.filter(function(p){ return p.activo === "NO"; }).length + '</button></div>';
+    if (!LOADED) return h + '<div class="nmc-list"><div class="nmc-it">Cargando…</div></div>';
+    var f = ps.filter(function(p){ return (CF === "__oc" ? p.activo === "NO" : (!CF || p.categoria === CF)) && (!q || (p.nombre + " " + p.material + " " + p.id).toLowerCase().indexOf(q) >= 0); });
+    h += '<div class="nmc-list">' + (f.length ? f.map(function(p){
+      var e = ESTS.filter(function(x){ return x[0] === estadoDe(p); })[0], md = medidasDe(p).rows.map(function(r){ return r.m; }).filter(Boolean).join(" · ");
+      return '<div class="nmc-it' + (p.activo === "NO" ? " off" : "") + '" data-c="abrir" data-id="' + esc(p.id) + '"><div class="nmc-ph" style="background-image:url(\'' + esc(portada(p)) + '\')"></div>' +
+        '<div class="bd"><b>' + esc(p.nombre) + '</b><small>' + esc([md, p.material].filter(Boolean).join(" · ")) + '</small><div>' +
+        '<span class="nmc-pill" style="background:' + e[2] + ';color:' + e[3] + '">' + e[1] + '</span>' +
+        (p.activo === "NO" ? '<span class="nmc-pill" style="background:#F1EDE9;color:#7A6D64">Oculto en la web</span>' : "") +
+        (p.badge ? '<span class="nmc-pill" style="background:#F3E4EA;color:#8A4F65">' + (String(p.badge).toLowerCase() === "best" ? "Más vendido" : "Nuevo") + '</span>' : "") +
+        (num(p.descuento) ? '<span class="nmc-pill" style="background:#FBF3E4;color:#6B5320">' + num(p.descuento) + '% OFF</span>' : "") + '</div></div>' +
+        '<div class="pr">' + (medidasDe(p).rows.length > 1 ? '<small style="font-weight:400;color:#7A6D64;font-size:11.5px">desde</small>' : "") + plata(precioDesde(p)) + '</div></div>';
+    }).join("") : '<div class="nmc-it" style="cursor:default;color:#ABA097">No hay productos con ese filtro.</div>') + '</div>';
+    return h;
+  }
+  function pintar(){ if (ROOT && ROOT.isConnected) ROOT.innerHTML = vLista(); }
+
+  // ---- ficha de edición ----
+  function abrir(id, dup){
+    var base = id ? P[id] : null;
+    ED = { nuevo: !base || !!dup, antes: base && !dup ? clon(base) : null, p: base ? clon(base) : { id: "", nombre: "", categoria: CF && CF !== "__oc" ? CF : "colgantes", precio: "", medida: "", medidas_precio: "", material: "", variantes: "", badge: "", stock: "SI", activo: "SI", foto: "", pvp: "", descuento: "", usos: "", stock_variantes: "" } };
+    if (dup){ ED.p.nombre = ED.p.nombre + " (copia)"; ED.p.id = ""; ED.p.galeria = galeriaDe(base).filter(function(x){ return !x.tal; }); }
+    ED.gal = galeriaDe(ED.p); ED.med = medidasDe(ED.p); ED.galTocada = !!(ED.p.galeria && ED.p.galeria.length);
+    DIRTY = !!dup;
+    var sh = document.createElement("div"); sh.id = "nmcSh"; sh.onclick = cerrar; document.body.appendChild(sh);
+    var d = document.createElement("div"); d.id = "nmcDr"; document.body.appendChild(d);
+    d.addEventListener("click", onDr); d.addEventListener("input", function(){ DIRTY = true; }); d.addEventListener("change", onDrCh);
+    pintarDr();
+  }
+  function cerrar(){
+    if (!ED) return;
+    if (SUBIENDO){ toast("Esperá que terminen de subir las fotos…"); return; }
+    if (DIRTY && !confirm("Tenés cambios sin guardar. ¿Salir igual sin guardarlos?")) return;
+    ED = null; ["nmcSh", "nmcDr"].forEach(function(i){ var e = document.getElementById(i); if (e) e.remove(); }); pintar();
+  }
+  function val(id){ var e = document.getElementById(id); return e ? e.value : ""; }
+  function leerForm(){
+    if (!ED || !document.getElementById("nmcDr")) return;
+    var p = ED.p;
+    ["nombre", "material", "usos", "desc", "estadoNota"].forEach(function(k){ var e = document.getElementById("nmc-" + k); if (e) p[k] = e.value.trim(); });
+    p.categoria = val("nmc-categoria") || p.categoria; p.badge = val("nmc-badge");
+    p.pvp = num(val("nmc-pvp")) ? String(num(val("nmc-pvp"))) : "";
+    p.descuento = num(val("nmc-descuento")) ? String(num(val("nmc-descuento"))) : "";
+    p.descHasta = val("nmc-descHasta") || "";
+    var cq = num(val("nmc-cq")), cp = num(val("nmc-cp")); if (cq && cp) p.cantDesc = { q: cq, pct: cp }; else delete p.cantDesc;
+    if (ED.med.ok){
+      ED.med.rows = [].map.call(document.querySelectorAll("#nmcDr .nmc-mrow[data-i]"), function(r){ return { m: r.querySelector(".m").value.trim(), p: num(r.querySelector(".p").value), no: !!(r.querySelector(".e") && r.querySelector(".e").value === "NO") }; });
+    } else { var raw = document.getElementById("nmc-mraw"); if (raw) p.medidas_precio = raw.value.trim(); }
+    p.ficha = [].map.call(document.querySelectorAll("#nmcDr .nmc-frow"), function(r){ return [r.querySelector(".k").value.trim(), r.querySelector(".v").value.trim()]; }).filter(function(x){ return x[0] || x[1]; });
+    var sv = stockVar(p), vs = varsDe(p);
+    [].forEach.call(document.querySelectorAll("#nmcDr select[data-vst]"), function(s){ var c = s.dataset.vst; if (s.value === "NO") sv[c] = "NO"; else delete sv[c]; });
+    p.stock_variantes = Object.keys(sv).filter(function(c){ return vs.indexOf(c) >= 0 || sv[c] !== "NO"; }).map(function(c){ return c + ":" + sv[c]; }).join("|");
+  }
+  function volcarMedidas(){
+    var p = ED.p, rows = ED.med.rows.filter(function(r){ return r.m || r.p; });
+    if (!ED.med.ok) return;
+    if (ED.med.simple && rows.length <= 1){
+      var r = rows[0] || { m: "", p: 0, no: false };
+      p.medida = r.m; p.precio = r.p ? String(r.p) : "";
+    } else {
+      var nuevo = rows.map(function(r){ return r.m + ":" + (r.p || "") + (r.no ? ":NO" : ""); }).join("|");
+      var viejo = medidasDe(ED.antes || {}).rows.map(function(r){ return r.m + ":" + (r.p || "") + (r.no ? ":NO" : ""); }).join("|");
+      if (!ED.antes || nuevo !== viejo){
+        p.medidas_precio = nuevo;
+        p.medida = rows.map(function(r){ return r.m; }).join(" / ");
+        if (rows.length && !num(p.precio)) p.precio = String(rows[0].p || "");
+      }
+    }
+  }
+  function pintarDr(){
+    var d = document.getElementById("nmcDr"); if (!d || !ED) return;
+    var p = ED.p, est = estadoDe(p), vs = varsDe(p), sv = stockVar(p), por = ED.gal.filter(function(x){ return x.t !== "vid"; })[0];
+    var h = '<div class="dh"><b>' + esc(p.nombre || "Producto nuevo") + '</b>' + (!ED.nuevo ? '<a class="nmc-b mini" href="' + WEB + '" target="_blank" rel="noopener">Ver web</a>' : "") + '<button class="nmc-x" data-c="cerrar" title="Cerrar">✕</button></div><div class="db">';
+    // fotos
+    h += '<div class="sec">Fotos y videos</div><div class="mut" style="margin:-2px 0 8px">La primera foto es la portada. Subí todas las que quieras: fotos 1200×1500 (vertical), videos 1080×1920 de hasta 30 seg.</div><div class="nmc-fotos" id="nmcFotos">';
+    ED.gal.forEach(function(g, i){
+      h += '<div class="nmc-f' + (g === por ? " por" : "") + '" data-gi="' + i + '"' + (g.t === "vid" ? "" : ' style="background-image:url(\'' + esc(g.u) + '\')"') + '>' + (g.t === "vid" ? '<video src="' + esc(g.u) + '" muted playsinline preload="metadata"></video>' : '<img src="' + esc(g.u) + '" alt="" style="display:none" data-c0="' + i + '">') +
+        '<span class="t">' + (g === por ? "Portada" : g.t === "vid" ? "🎬 Video" : esc(g.et || "Foto")) + '</span>' +
+        '<div class="bs"><button data-c="gizq" data-i="' + i + '" title="Mover antes">◀</button><button data-c="gpor" data-i="' + i + '" title="Poner de portada">★</button><button data-c="gsac" data-i="' + i + '" title="Sacar de la web">✕</button><button data-c="gder" data-i="' + i + '" title="Mover después">▶</button></div></div>';
+    });
+    h += '<label class="nmc-add">' + (SUBIENDO ? "Subiendo " + SUBIENDO + "…" : "+ Subir fotos<br>o videos") + '<input type="file" id="nmcUp" accept="image/*,video/mp4,video/quicktime,video/webm" multiple style="display:none"></label></div>';
+    // estado
+    h += '<div class="sec">Estado en la web</div><div class="nmc-est">' + ESTS.map(function(e){ return '<button data-c="est" data-v="' + e[0] + '" style="' + (est === e[0] ? "background:" + e[2] + ";border-color:" + e[3] + ";color:" + e[3] + ";font-weight:600" : "") + '">' + e[1] + '</button>'; }).join("") + '</div>' +
+      '<div class="mut" style="margin:6px 0 8px">' + ESTX[est] + ' Sin números de stock.</div>' +
+      (est === "pre" || est === "ped" ? '<label class="fl">Aclaración que se ve en la web (opcional)<input class="in" id="nmc-estadoNota" value="' + esc(p.estadoNota || "") + '" placeholder="' + (est === "pre" ? "Ej: llega aprox. el 20/12" : "Ej: se fabrica en 7 a 10 días") + '"></label>' : "") +
+      '<label class="nmc-sw"><input type="checkbox" id="nmc-activo"' + (p.activo !== "NO" ? " checked" : "") + '> Se muestra en la web <span class="mut" style="margin-left:auto">si lo destildás se oculta, no se borra</span></label>';
+    // datos
+    h += '<div class="sec">Datos</div><label class="fl">Nombre<input class="in" id="nmc-nombre" value="' + esc(p.nombre) + '"></label>' +
+      '<div class="g2"><label class="fl">Categoría<select class="in" id="nmc-categoria">' + CATS.map(function(c){ return '<option value="' + c[0] + '"' + (p.categoria === c[0] ? " selected" : "") + '>' + c[1] + '</option>'; }).join("") + '</select></label>' +
+      '<label class="fl">Etiqueta<select class="in" id="nmc-badge">' + [["", "Sin etiqueta"], ["nuevo", "Nuevo"], ["Best", "Más vendido"]].map(function(b){ return '<option value="' + b[0] + '"' + (String(p.badge || "").toLowerCase() === b[0].toLowerCase() ? " selected" : "") + '>' + b[1] + '</option>'; }).join("") + '</select></label></div>' +
+      '<label class="fl">Material<input class="in" id="nmc-material" value="' + esc(p.material) + '"></label>' +
+      '<label class="fl">Ideal para (uso sugerido)<input class="in" id="nmc-usos" value="' + esc(p.usos) + '"></label>';
+    // medidas
+    h += '<div class="sec">Medidas y precio mayorista' + (ED.med.ok ? '<button class="nmc-b mini" data-c="madd">+ Medida</button>' : "") + '</div>';
+    if (ED.med.ok){
+      h += '<div class="nmc-mrow mut" style="font-size:11.5px;margin-bottom:2px"><span>Medida</span><span>Precio</span><span>Estado</span><span></span></div>' + ED.med.rows.map(function(r, i){
+        return '<div class="nmc-mrow" data-i="' + i + '"><input class="in m" value="' + esc(r.m) + '" placeholder="Ej: 50×30cm"><input class="in p" inputmode="numeric" value="' + (r.p ? plata(r.p) : "") + '" placeholder="$">' + (ED.med.simple && ED.med.rows.length === 1 ? '<span class="mut">usa el estado de arriba</span>' : '<select class="in e"><option value="">Disponible</option><option value="NO"' + (r.no ? " selected" : "") + '>Agotada</option></select>') + (ED.med.rows.length > 1 ? '<button class="nmc-x" data-c="mdel" data-i="' + i + '" title="Sacar medida">✕</button>' : "<span></span>") + '</div>';
+      }).join("");
+    } else {
+      h += '<div class="mut" style="margin-bottom:6px">Este producto tiene las medidas escritas de otra forma. Formato: medida:precio separado por | (ej: 40×25cm:109900|50×30cm:119900).</div><textarea class="in" id="nmc-mraw">' + esc(p.medidas_precio) + '</textarea>';
+    }
+    // colores
+    h += '<div class="sec">Colores / terminaciones<button class="nmc-b mini" data-c="vadd">+ Agregar</button></div>';
+    h += vs.length ? vs.map(function(c){ var v = VARS[c] || [c, "#D8CFC6"]; return '<div class="nmc-v"><i style="background:' + v[1] + '"></i><span>' + esc(v[0]) + '</span><select data-vst="' + esc(c) + '"><option value="">Disponible</option><option value="NO"' + (sv[c] === "NO" ? " selected" : "") + '>Agotado</option></select><button class="nmc-x" data-c="vdel" data-v="' + esc(c) + '" title="Sacar color">✕</button></div>'; }).join("") : '<div class="mut">Sin opciones de color.</div>';
+    // precio / descuentos
+    h += '<div class="sec">Descuentos y precio al público</div><div class="g2">' +
+      '<label class="fl">Descuento (%)<input class="in" id="nmc-descuento" inputmode="numeric" value="' + (num(p.descuento) || "") + '" placeholder="Ej: 10"></label>' +
+      '<label class="fl">Hasta (opcional)<input class="in" id="nmc-descHasta" type="date" value="' + esc(p.descHasta || "") + '"></label></div>' +
+      '<div class="mut" style="margin:-4px 0 10px">En la web se ve el precio tachado y el % OFF. Si ponés fecha, se saca solo ese día.</div>' +
+      '<div class="g2"><label class="fl">Precio sugerido al público<input class="in" id="nmc-pvp" inputmode="numeric" value="' + (num(p.pvp) ? plata(p.pvp) : "") + '" placeholder="$"></label>' +
+      '<label class="fl">Descuento por cantidad<span style="display:flex;gap:6px;align-items:center"><input class="in" id="nmc-cp" inputmode="numeric" value="' + ((p.cantDesc || {}).pct || "") + '" placeholder="%" style="width:70px">% llevando<input class="in" id="nmc-cq" inputmode="numeric" value="' + ((p.cantDesc || {}).q || "") + '" placeholder="6" style="width:70px">o más</span></label></div>';
+    // destacados
+    h += '<div class="sec">Destacados<button class="nmc-b mini" data-c="dadd">+ Agregar</button></div>' + ((p.dest || []).length ? (p.dest || []).map(function(t, i){ return '<span class="nmc-tag">' + esc(t) + '<button class="nmc-x" data-c="ddel" data-i="' + i + '">✕</button></span>'; }).join("") : '<div class="mut">Ej: 🔥 Alta rotación · 🧶 Tejido a mano · 🎁 Ideal para regalar</div>');
+    // descripción + ficha
+    h += '<div class="sec">Descripción</div><textarea class="in" id="nmc-desc" placeholder="Contá cómo es, qué luz da, dónde queda lindo…">' + esc(p.desc || "") + '</textarea>';
+    h += '<div class="sec">Ficha técnica<button class="nmc-b mini" data-c="fadd">+ Fila</button></div><div class="mut" style="margin:-2px 0 8px">Como en Mercado Libre. La web ya muestra sola el material, el kit eléctrico y el origen.</div>' +
+      (p.ficha || []).map(function(r, i){ return '<div class="nmc-mrow nmc-frow" style="grid-template-columns:1fr 1.4fr 32px"><input class="in k" value="' + esc(r[0]) + '" placeholder="Ej: Peso"><input class="in v" value="' + esc(r[1]) + '" placeholder="Ej: 450 g"><button class="nmc-x" data-c="fdel" data-i="' + i + '">✕</button></div>'; }).join("");
+    if (p.cambiado) h += '<div class="mut" style="margin-top:22px">Último cambio: ' + new Date(p.cambiado).toLocaleString("es-AR") + (p.cambiadoPor ? " · " + esc(p.cambiadoPor) : "") + '</div>';
+    h += '</div><div class="df">' + (!ED.nuevo ? '<button class="nmc-b" data-c="dup">Duplicar</button>' : "") + '<span class="sp"></span><button class="nmc-b" data-c="cerrar">Cancelar</button><button class="nmc-b pri" data-c="ok">Guardar</button></div>';
+    var sc = d.querySelector(".db") ? d.querySelector(".db").scrollTop : 0;
+    d.innerHTML = h; d.querySelector(".db").scrollTop = sc;
+    [].forEach.call(d.querySelectorAll("img[data-c0]"), function(im){ var g = ED.gal[+im.dataset.c0]; im.onerror = function(){ if (g && g.tal){ g.falta = 1; var c = im.closest(".nmc-f"); if (c) c.style.display = "none"; } }; im.onload = function(){ if (g) delete g.falta; }; });
+  }
+  function repintar(){ leerForm(); pintarDr(); }
+  function onDrCh(e){
+    var t = e.target; DIRTY = true;
+    if (t.id === "nmcUp"){ var fs = [].slice.call(t.files || []); t.value = ""; leerForm(); fs.forEach(function(f){ SUBIENDO++; pintarDr(); subir(f, ED.p.id || "nuevo").then(function(g){ SUBIENDO--; if (ED && g){ ED.gal.push(g); ED.galTocada = true; } if (ED){ leerForm(); pintarDr(); } }); }); return; }
+    if (t.id === "nmc-activo"){ ED.p.activo = t.checked ? "SI" : "NO"; }
+  }
+  function onDr(e){
+    var el = e.target.closest("[data-c]"); if (!el) return;
+    var c = el.dataset.c, i = +el.dataset.i;
+    if (c === "cerrar") return cerrar();
+    if (c === "ok") return ok();
+    if (c === "dup"){ if (DIRTY && !confirm("Hay cambios sin guardar en este producto. ¿Duplicar igual (los cambios no se guardan)?")) return; var id = ED.antes.id; DIRTY = false; cerrar(); abrir(id, true); return; }
+    e.preventDefault(); leerForm(); DIRTY = true;
+    var g = ED.gal;
+    if (c === "gizq" && i > 0){ g.splice(i - 1, 0, g.splice(i, 1)[0]); ED.galTocada = true; }
+    if (c === "gder" && i < g.length - 1){ g.splice(i + 1, 0, g.splice(i, 1)[0]); ED.galTocada = true; }
+    if (c === "gpor"){ g.unshift(g.splice(i, 1)[0]); ED.galTocada = true; }
+    if (c === "gsac"){ if (!confirm("¿Sacar esta foto de la web? (el archivo no se borra)")) return; g.splice(i, 1); ED.galTocada = true; }
+    if (c === "est"){ ED.p.estado = el.dataset.v; ED.p.stock = el.dataset.v === "ago" ? "NO" : "SI"; }
+    if (c === "madd"){ ED.med.rows.push({ m: "", p: 0, no: false }); ED.med.simple = false; }
+    if (c === "mdel"){ ED.med.rows.splice(i, 1); }
+    if (c === "vadd"){
+      var vs = varsDe(ED.p), op = Object.keys(VARS).filter(function(k){ return vs.indexOf(k) < 0; });
+      var r = prompt("¿Qué color agregás?\n\nEscribí el número o un nombre nuevo:\n" + op.map(function(k, n){ return (n + 1) + ". " + VARS[k][0]; }).join("\n"), "");
+      if (!r) return; r = r.trim(); var k = /^\d+$/.test(r) ? op[+r - 1] : r; if (!k) return;
+      if (vs.indexOf(k) < 0) vs.push(k); ED.p.variantes = vs.join("|");
+    }
+    if (c === "vdel"){ var v = el.dataset.v; ED.p.variantes = varsDe(ED.p).filter(function(x){ return x !== v; }).join("|"); }
+    if (c === "dadd"){ var t = prompt("Destacado (ej: 🔥 Alta rotación)", ""); if (!t || !t.trim()) return; ED.p.dest = (ED.p.dest || []).concat([t.trim()]); }
+    if (c === "ddel"){ ED.p.dest.splice(i, 1); }
+    if (c === "fadd"){ ED.p.ficha = (ED.p.ficha || []).concat([["", ""]]); }
+    if (c === "fdel"){ ED.p.ficha.splice(i, 1); }
+    pintarDr();
+  }
+  function slug(s){ return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "producto"; }
+  function ok(){
+    if (SUBIENDO){ toast("Esperá que terminen de subir las fotos…"); return; }
+    leerForm(); volcarMedidas();
+    var p = ED.p;
+    if (!p.nombre){ toast("Falta el nombre"); return; }
+    if (!num(p.precio) && !medidasDe(p).rows.some(function(r){ return r.p; })){ toast("Falta el precio"); return; }
+    if (ED.galTocada) p.galeria = ED.gal.filter(function(g){ return !g.falta; }).map(function(g){ var o = { u: g.u, t: g.t || "img" }; if (g.et) o.et = g.et; return o; });
+    if (ED.nuevo){
+      var b = slug(p.nombre), id = b, n = 2; while (P[id]) id = b + "-" + (n++); p.id = id;
+      p.orden = lista().reduce(function(m, x){ return Math.max(m, Number(x.orden) || 0); }, 0) + 1; p.creado = Date.now(); p.creadoPor = soy() || "";
+      if (!p.foto && p.galeria && p.galeria[0]) p.foto = "";
+    }
+    var btn = document.querySelector('#nmcDr [data-c="ok"]'); if (btn){ btn.disabled = true; btn.textContent = "Guardando…"; }
+    guardarProd(p, ED.antes).then(function(okk){
+      if (!okk){ if (btn){ btn.disabled = false; btn.textContent = "Guardar"; } return; }
+      toast("Guardado ✓"); DIRTY = false; cerrar();
+    });
+  }
+
+  // ---- montaje (lo llama el módulo Web mayorista) ----
+  function onClick(e){
+    var el = e.target.closest("[data-c]"); if (!el || !ROOT.contains(el)) return;
+    var c = el.dataset.c;
+    if (c === "cf"){ CF = el.dataset.v; pintar(); }
+    if (c === "abrir") abrir(el.dataset.id);
+    if (c === "nuevo") abrir(null);
+  }
+  window.__nvCat = function(on, list0){
+    ON = !!on;
+    if (!ON){ if (ROOT && ROOT.parentNode) ROOT.remove(); return; }
+    if (!ROOT || !ROOT.isConnected){
+      ROOT = document.createElement("div"); ROOT.id = "nmcRoot"; list0.parentNode.insertBefore(ROOT, list0.nextSibling);
+      ROOT.addEventListener("click", onClick);
+      ROOT.addEventListener("input", function(e){ if (e.target.id === "nmcQ"){ Q = e.target.value; var pos = e.target.selectionStart; pintar(); var q = document.getElementById("nmcQ"); if (q){ q.focus(); try { q.setSelectionRange(pos, pos); } catch(x){} } } });
+      pintar(); leer();
+    }
+  };
+  window.__nvCatDatos = function(){ return { P: P, K: K }; };
+  setInterval(function(){ if (ON && !ED && !document.hidden) leer(); }, 90000);
 })();
