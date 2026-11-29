@@ -3956,7 +3956,7 @@
   function poner(){
     var L = window.__nvLocal; if (!L) return false;
     L.pedidosGanancia = function(){ return pedidosGanancia(); };
-    L.resenasAT = function(){ return resenas(); };
+    /* reseñas: sigue con lo guardado (la función de pedir reseñas está apagada y no se tocan datos) */
     return true;
   }
   if (!poner()){ var t = setInterval(function(){ if (poner()) clearInterval(t); }, 300); }
