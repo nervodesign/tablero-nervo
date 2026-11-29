@@ -3562,6 +3562,19 @@
     if (base) [1, 2, 3, 4, 5].forEach(function(n){ out.push({ u: WEB + base + n + ".webp", et: "", tal: 1 }); });
     return out;
   }
+  function fichaWeb(p){
+    var mat = p.material || "", imp = /Rattan|Seagrass|Bamboo|Yute|banano|Fibra/.test(mat);
+    var kit = p.categoria === "veladores" || p.categoria === "pie" ? "Kit eléctrico incluido (negro) · Cable · Portalámparas · Interruptor"
+      : p.categoria === "apliques" ? (p.id === "aplique_taormina" ? "Incluye kit y portalámparas de yute · Interruptor on/off y enchufe de plástico transparente" : "")
+      : "Kit eléctrico incluido (blanco o negro) · 1m de cable · florón · portalámparas";
+    var r = [];
+    if (mat) r.push(["Material", mat]);
+    r.push(["Origen", imp ? "Importado · Distribución exclusiva Nervo Design" : "Fabricación propia · Córdoba, Argentina"]);
+    r.push(["Lámpara recomendada", "LED E27 · 8W a 12W · Luz cálida (2700K)"]);
+    if (kit) r.push(["Incluye", kit]);
+    r.push(["Embalaje", "Sin costo — pluribol, cartón corrugado y film de protección" + (/Rattan/.test(mat) ? " + Caja" : "")]);
+    return r;
+  }
   function galeriaDe(p){ return p.galeria && p.galeria.length ? p.galeria.slice() : legado(p); }
   function portada(p){ var g = p.galeria && p.galeria.length ? p.galeria : null; return g ? (g.filter(function(x){ return x.t !== "vid"; })[0] || {}).u : foto((LEG_FOTOS[p.id] || {})["default"] || p.foto); }
 
@@ -3656,6 +3669,13 @@
     ".nmc-v select{border:1px solid #E5DED8;border-radius:6px;font:inherit;font-size:12.5px;padding:4px 6px;background:#fff}",
     ".nmc-tag{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #E5DED8;border-radius:999px;padding:5px 6px 5px 12px;margin:0 6px 6px 0;font-size:13.5px}",
     ".nmc-sw{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #E5DED8;border-radius:8px;padding:10px 12px;font-size:14px;cursor:pointer}.nmc-sw input{width:18px;height:18px}",
+    "#nmcIn{display:flex;flex-direction:column;height:100%;min-height:0}",
+    "#nmcPv{display:none}#nmcPv iframe{width:100%;height:100%;border:0;background:#fff;display:block}",
+    "#nmcPv .pvh{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #ECE7E2;font-size:13px;color:#7A6D64;background:#fff}#nmcPv .pvh b{flex:1;font-weight:600;color:#241C17}",
+    "#nmcPv.ab{display:flex;flex-direction:column;position:fixed;inset:0;z-index:10000;background:#fff}#nmcPv>div:last-child{flex:1;min-height:0}",
+    ".nmc-pvb{display:inline-flex}",
+    "@media (min-width:1100px){#nmcDr{width:min(1440px,97vw)}#nmcIn{width:620px;flex:none;border-right:1px solid #ECE7E2}#nmcDr{flex-direction:row}#nmcPv{display:flex;flex-direction:column;flex:1;min-width:0}#nmcPv .pvx{display:none}.nmc-pvb{display:none}}",
+    ".nmc-dst{display:grid;grid-template-columns:1fr 32px;gap:6px;margin-bottom:6px}.nmc-dst .in{margin-top:0}",
     "@media (max-width:640px){#nmcDr .g2{grid-template-columns:1fr}.nmc-est{grid-template-columns:1fr 1fr}.nmc-mrow{grid-template-columns:1fr 1fr 1fr 28px}}"
   ].join("");
   var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
@@ -3688,11 +3708,15 @@
     var base = id ? P[id] : null;
     ED = { nuevo: !base || !!dup, antes: base && !dup ? clon(base) : null, p: base ? clon(base) : { id: "", nombre: "", categoria: CF && CF !== "__oc" ? CF : "colgantes", precio: "", medida: "", medidas_precio: "", material: "", variantes: "", badge: "", stock: "SI", activo: "SI", foto: "", pvp: "", descuento: "", usos: "", stock_variantes: "" } };
     if (dup){ ED.p.nombre = ED.p.nombre + " (copia)"; ED.p.id = ""; ED.p.galeria = galeriaDe(base); }
+    if (!Array.isArray(ED.p.ficha)) ED.p.ficha = fichaWeb(ED.p);
     ED.gal = galeriaDe(ED.p); ED.med = medidasDe(ED.p); ED.galTocada = !!(ED.p.galeria && ED.p.galeria.length);
     DIRTY = !!dup;
     var sh = document.createElement("div"); sh.id = "nmcSh"; sh.onclick = cerrar; document.body.appendChild(sh);
     var d = document.createElement("div"); d.id = "nmcDr"; document.body.appendChild(d);
-    d.addEventListener("click", onDr); d.addEventListener("input", function(){ DIRTY = true; }); d.addEventListener("change", onDrCh);
+    d.innerHTML = '<div id="nmcIn"></div><div id="nmcPv"><div class="pvh"><b>Vista previa en la web</b><span>se actualiza sola, todavía no está guardado</span><button class="nmc-b mini pvx" data-c="pvx">Cerrar</button></div><div><iframe id="nmcIf" src="' + WEB + '?preview=1"></iframe></div></div>';
+    document.getElementById("nmcIf").addEventListener("load", function(){ PVLISTO = true; previa(); });
+    PVLISTO = false;
+    d.addEventListener("click", onDr); d.addEventListener("input", function(){ DIRTY = true; previa(); }); d.addEventListener("change", function(e){ onDrCh(e); previa(); });
     pintarDr();
   }
   function cerrar(){
@@ -3714,6 +3738,7 @@
     if (ED.med.ok){
       ED.med.rows = [].map.call(document.querySelectorAll("#nmcDr .nmc-mrow[data-i]"), function(r){ return { m: r.querySelector(".m").value.trim(), p: num(r.querySelector(".p").value), no: !!(r.querySelector(".e") && r.querySelector(".e").value === "NO") }; });
     } else { var raw = document.getElementById("nmc-mraw"); if (raw) p.medidas_precio = raw.value.trim(); }
+    p.dest = [].map.call(document.querySelectorAll("#nmcDr .dst"), function(x){ return x.value; });
     p.ficha = [].map.call(document.querySelectorAll("#nmcDr .nmc-frow"), function(r){ return [r.querySelector(".k").value, r.querySelector(".v").value]; });
     var sv = stockVar(p), vs = varsDe(p);
     [].forEach.call(document.querySelectorAll("#nmcDr select[data-vst]"), function(s){ var c = s.dataset.vst; if (s.value === "NO") sv[c] = "NO"; else delete sv[c]; });
@@ -3736,9 +3761,9 @@
     }
   }
   function pintarDr(){
-    var d = document.getElementById("nmcDr"); if (!d || !ED) return;
+    var dr = document.getElementById("nmcDr"), d = document.getElementById("nmcIn"); if (!d || !ED) return;
     var p = ED.p, est = estadoDe(p), vs = varsDe(p), sv = stockVar(p), por = ED.gal.filter(function(x){ return x.t !== "vid"; })[0];
-    var h = '<div class="dh"><b>' + esc(p.nombre || "Producto nuevo") + '</b>' + (!ED.nuevo ? '<a class="nmc-b mini" style="flex:none;width:auto;text-decoration:none" href="' + WEB + '" target="_blank" rel="noopener">Ver web</a>' : "") + '<button class="nmc-x" data-c="cerrar" title="Cerrar">✕</button></div><div class="db">';
+    var h = '<div class="dh"><b>' + esc(p.nombre || "Producto nuevo") + '</b>' + '<button class="nmc-b mini nmc-pvb" data-c="pv">👁 Vista previa</button>' + '<button class="nmc-x" data-c="cerrar" title="Cerrar">✕</button></div><div class="db">';
     // fotos
     h += '<div class="sec">Fotos y videos</div><div class="mut" style="margin:-2px 0 8px">La primera foto es la portada. Subí todas las que quieras: fotos 1200×1500 (vertical), videos 1080×1920 de hasta 30 seg.</div><div class="nmc-fotos" id="nmcFotos">';
     ED.gal.forEach(function(g, i){
@@ -3778,14 +3803,14 @@
       '<div class="g2"><label class="fl">Precio sugerido al público<input class="in" id="nmc-pvp" inputmode="numeric" value="' + (num(p.pvp) ? plata(p.pvp) : "") + '" placeholder="$"></label>' +
       '<label class="fl">Descuento por cantidad<span style="display:flex;gap:6px;align-items:center"><input class="in" id="nmc-cp" inputmode="numeric" value="' + ((p.cantDesc || {}).pct || "") + '" placeholder="%" style="width:70px">% llevando<input class="in" id="nmc-cq" inputmode="numeric" value="' + ((p.cantDesc || {}).q || "") + '" placeholder="6" style="width:70px">o más</span></label></div>';
     // destacados
-    h += '<div class="sec">Destacados<button class="nmc-b mini" data-c="dadd">+ Agregar</button></div>' + ((p.dest || []).length ? (p.dest || []).map(function(t, i){ return '<span class="nmc-tag">' + esc(t) + '<button class="nmc-x" data-c="ddel" data-i="' + i + '">✕</button></span>'; }).join("") : '<div class="mut">Ej: 🔥 Alta rotación · 🧶 Tejido a mano · 🎁 Ideal para regalar</div>');
+    h += '<div class="sec">Destacados<button class="nmc-b mini" data-c="dadd">+ Agregar</button></div>' + ((p.dest || []).length ? (p.dest || []).map(function(t, i){ return '<div class="nmc-dst"><input class="in dst" value="' + esc(t) + '" placeholder="Ej: 🔥 Alta rotación"><button class="nmc-x" data-c="ddel" data-i="' + i + '" title="Borrar">✕</button></div>'; }).join("") : '<div class="mut">Ej: 🔥 Alta rotación · 🧶 Tejido a mano · 🎁 Ideal para regalar</div>');
     // descripción + ficha
     h += '<div class="sec">Descripción</div><textarea class="in" id="nmc-desc" placeholder="Contá cómo es, qué luz da, dónde queda lindo…">' + esc(p.desc || "") + '</textarea>';
-    h += '<div class="sec">Ficha técnica<button class="nmc-b mini" data-c="fadd">+ Fila</button></div><div class="mut" style="margin:-2px 0 8px">Como en Mercado Libre. La web ya muestra sola el material, el kit eléctrico y el origen.</div>' +
+    h += '<div class="sec">Ficha técnica<button class="nmc-b mini" data-c="fadd">+ Fila</button></div><div class="mut" style="margin:-2px 0 8px">Así se ve hoy en la web. Podés cambiar el texto, borrar filas con ✕ o sumar con + Fila.</div>' +
       (p.ficha || []).map(function(r, i){ return '<div class="nmc-mrow nmc-frow" style="grid-template-columns:1fr 1.4fr 32px"><input class="in k" value="' + esc(r[0]) + '" placeholder="Ej: Peso"><input class="in v" value="' + esc(r[1]) + '" placeholder="Ej: 450 g"><button class="nmc-x" data-c="fdel" data-i="' + i + '">✕</button></div>'; }).join("");
     if (p.cambiado) h += '<div class="mut" style="margin-top:22px">Último cambio: ' + new Date(p.cambiado).toLocaleString("es-AR") + (p.cambiadoPor ? " · " + esc(p.cambiadoPor) : "") + '</div>';
     h += '</div><div class="df">' + (!ED.nuevo ? '<button class="nmc-b" data-c="dup">Duplicar</button>' : "") + '<span class="sp"></span><button class="nmc-b" data-c="cerrar">Cancelar</button><button class="nmc-b pri" data-c="ok">Guardar</button></div>';
-    var sc = d.querySelector(".db") ? d.querySelector(".db").scrollTop : 0;
+    var sc = d.querySelector(".db") ? d.querySelector(".db").scrollTop : 0; void dr;
     d.innerHTML = h; d.querySelector(".db").scrollTop = sc;
     [].forEach.call(d.querySelectorAll("img[data-c0]"), function(im){ var g = ED.gal[+im.dataset.c0]; im.onerror = function(){ if (g && g.tal){ g.falta = 1; var c = im.closest(".nmc-f"); if (c) c.style.display = "none"; } }; im.onload = function(){ if (g) delete g.falta; }; });
   }
@@ -3799,6 +3824,8 @@
     var el = e.target.closest("[data-c]"); if (!el) return;
     var c = el.dataset.c, i = +el.dataset.i;
     if (c === "cerrar") return cerrar();
+    if (c === "pv"){ document.getElementById("nmcPv").classList.add("ab"); previa(); return; }
+    if (c === "pvx"){ document.getElementById("nmcPv").classList.remove("ab"); return; }
     if (c === "ok") return ok();
     if (c === "dup"){ if (DIRTY && !confirm("Hay cambios sin guardar en este producto. ¿Duplicar igual (los cambios no se guardan)?")) return; var id = ED.antes.id; DIRTY = false; cerrar(); abrir(id, true); return; }
     e.preventDefault(); leerForm(); DIRTY = true;
@@ -3817,13 +3844,28 @@
       if (vs.indexOf(k) < 0) vs.push(k); ED.p.variantes = vs.join("|");
     }
     if (c === "vdel"){ var v = el.dataset.v; ED.p.variantes = varsDe(ED.p).filter(function(x){ return x !== v; }).join("|"); }
-    if (c === "dadd"){ var t = prompt("Destacado (ej: 🔥 Alta rotación)", ""); if (!t || !t.trim()) return; ED.p.dest = (ED.p.dest || []).concat([t.trim()]); }
+    if (c === "dadd"){ ED.p.dest = (ED.p.dest || []).concat([""]); }
     if (c === "ddel"){ ED.p.dest.splice(i, 1); }
     if (c === "fadd"){ ED.p.ficha = (ED.p.ficha || []).concat([["", ""]]); }
     if (c === "fdel"){ ED.p.ficha.splice(i, 1); }
-    pintarDr();
-    var fo = c === "fadd" ? "#nmcDr .nmc-frow:last-of-type .k" : c === "madd" ? "#nmcDr .nmc-mrow[data-i]:last-of-type .m" : "";
+    pintarDr(); previa();
+    var fo = c === "fadd" ? "#nmcDr .nmc-frow:last-of-type .k" : c === "dadd" ? "#nmcDr .dst:last-of-type" : c === "madd" ? "#nmcDr .nmc-mrow[data-i]:last-of-type .m" : "";
     if (fo){ var q = document.querySelectorAll(fo.replace(":last-of-type", "")); q = q[q.length - 1]; if (q){ q.scrollIntoView({ block: "center", behavior: "smooth" }); q.focus(); } }
+  }
+  var PVLISTO = false, PVT = 0;
+  function previa(){
+    clearTimeout(PVT);
+    PVT = setTimeout(function(){
+      if (!ED || !PVLISTO) return;
+      var f = document.getElementById("nmcIf"); if (!f || !f.contentWindow) return;
+      leerForm();
+      var keep = ED.p, p = clon(ED.p); ED.p = p; try { volcarMedidas(); } catch(e){} ED.p = keep;
+      if (ED.galTocada) p.galeria = ED.gal.filter(function(g){ return !g.falta; }).map(function(g){ return { u: g.u, t: g.t || "img" }; });
+      p.dest = (p.dest || []).map(function(x){ return String(x).trim(); }).filter(Boolean);
+      p.ficha = (p.ficha || []).filter(function(x){ return String(x[0] || "").trim() || String(x[1] || "").trim(); });
+      if (!p.id) p.id = "__nuevo"; if (!p.nombre) p.nombre = "Producto nuevo";
+      try { f.contentWindow.postMessage({ nvPrev: p }, "https://nervomayorista.com"); } catch(e){}
+    }, 700);
   }
   function slug(s){ return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "producto"; }
   function ok(){
@@ -3832,6 +3874,7 @@
     var p = ED.p;
     if (!p.nombre){ toast("Falta el nombre"); return; }
     if (!num(p.precio) && !medidasDe(p).rows.some(function(r){ return r.p; })){ toast("Falta el precio"); return; }
+    p.dest = (p.dest || []).map(function(x){ return String(x).trim(); }).filter(Boolean);
     p.ficha = (p.ficha || []).map(function(x){ return [String(x[0] || "").trim(), String(x[1] || "").trim()]; }).filter(function(x){ return x[0] || x[1]; });
     if (ED.galTocada) p.galeria = ED.gal.filter(function(g){ return !g.falta; }).map(function(g){ var o = { u: g.u, t: g.t || "img" }; if (g.et) o.et = g.et; return o; });
     if (ED.nuevo){
