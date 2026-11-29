@@ -110,31 +110,35 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   }
 
   /* /nota WEB 1583 … → se suma a las observaciones de esa venta (no es un movimiento de plata) */
-  function esNotaR(r){ return /^\s*\/nota/i.test((r && r.texto) || ""); }
+  var RX_VTA = /\b(web|whats(?:app)?|wa|insta(?:gram)?|ig)\s*[#n°º.:]*\s*(\d{2,6})\b/i;
+  function esOjoVenta(t){ t = String(t || ""); return /^\s*\/ojo/i.test(t) && RX_VTA.test(t.replace(/^\s*\/ojo\s*/i, "")); }
+  /* /ojo WEB 1599 … también va a la venta (no es un movimiento de plata) */
+  function esNotaR(r){ var t = (r && r.texto) || ""; return /^\s*\/nota/i.test(t) || esOjoVenta(t); }
   /* si la nota llegó antes de que la venta esté aprobada, se vuelve a probar sola cuando aparece */
   function reintentarNotas(){
     if (!baseMin().length) return;
     var nn = function(s){ return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); };
     ROWS.forEach(function(r){
       if (!esNotaR(r) || r.estado !== "pendiente" || r._nt) return;
-      var rr = String(r.texto).replace(/^\s*\/nota\s*/i, ""), mm = /\b(web|whats(?:app)?|wa|insta(?:gram)?|ig)\s*[#n°º.:]*\s*(\d{2,6})\b/i.exec(rr); if (!mm) return;
+      var ojo = esOjoVenta(r.texto), rr = String(r.texto).replace(/^\s*\/(nota|ojo)\s*/i, ""), mm = RX_VTA.exec(rr); if (!mm) return;
       var num = (/^web/i.test(mm[1]) ? "WEB" : /^(insta|ig)/i.test(mm[1]) ? "INSTA" : "WHATS") + " " + mm[2];
       if (!baseMin().some(function(z){ return nn(z.num) === nn(num) || nn(z.venta) === nn(num); })) return;
-      r._nt = 1; aplicarNota(r, { num: num, texto: (rr.slice(0, mm.index) + rr.slice(mm.index + mm[0].length)).replace(/^[\s:·\-–]+/, "").trim() });
+      r._nt = 1; aplicarNota(r, { num: num, texto: (ojo ? "⚠️ OJO: " : "") + (rr.slice(0, mm.index) + rr.slice(mm.index + mm[0].length)).replace(/^[\s:·\-–]+/, "").trim() });
     });
   }
   function aplicarNota(x, nt){
     var nn = function(s){ return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); };
     var v = baseMin().find(function(z){ return nn(z.num) === nn(nt.num) || nn(z.venta) === nn(nt.num); });
     if (!v){ guardar(x, { falta: ["No encontré la venta " + nt.num + ": revisá el número"] }); return; }
-    var obs = (v.obs ? String(v.obs).trim() + "\n\n" : "") + "📝 " + nt.texto;
+    var esOjo = /^⚠️/.test(nt.texto), obs = (v.obs ? String(v.obs).trim() + "\n\n" : "") + (esOjo ? "" : "📝 ") + nt.texto;
     v.obs = obs;
     try { google.script.run.withFailureHandler(function(e){ guardar(x, { falta: ["No se pudo guardar la nota en " + nt.num] }); }).baseGuardarVarios("base_min", [{ id: v.id, obs: obs, cambiado: Date.now(), por: SOY }]); } catch(e){}
-    guardar(x, { estado: "descartado", concepto: "📝 Nota agregada a " + nt.num, falta: [] });
+    guardar(x, { estado: "descartado", concepto: (esOjo ? "⚠️ OJO agregado a " : "📝 Nota agregada a ") + nt.num, falta: [] });
   }
   /* ---------- en el chat: etiqueta debajo de cada mensaje ---------- */
   function etiqueta(r){
     if (/^\s*\/nota/i.test(r.texto || "")) return /^📝 Nota agregada/.test(r.concepto || "") ? ["📝 " + String(r.concepto).replace(/^📝\s*/, ""), "ok"] : ["📝 Nota · no encontré la venta", "pen"];
+    if (esOjoVenta(r.texto)) return /^⚠️ OJO agregado/.test(r.concepto || "") ? [String(r.concepto), "ok"] : ["⚠️ Ojo · " + (((r.falta || [])[0]) || "buscando la venta…"), "pen"];
     if (/^\s*\/ojo/i.test(r.texto || "")) return (r.estado === "aprobado" || r.estado === "descartado") ? ["✓ Ojo resuelto", "ok"] : ["⚠ Ojo · para corregir", "pen"];
     if (/^web-/.test(r.msg_id || "")){ var wr = baseMin().find(function(x){ return "web-" + x.id === r.msg_id; }); return wr && !/REVISAR/i.test(wr.env || "") ? ["✓ Venta web revisada", "ok"] : ["● Venta web · para revisar en Movimientos", "pen"]; }
     if (r.estado === "procesando") return ["⏳ Leyendo…", "lee"];
@@ -277,7 +281,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     if (!LISTO){ p.append(h("div", "nvmov-vacio", "Cargando…")); return; }
     var lista = ROWS.filter(function(r){
       if (esBorradorVenta(r)) return false;
-      if (/^\s*\/nota/i.test(r.texto || "")) return false; /* las notas van a la venta, no son movimientos */
+      if (esNotaR(r)) return false; /* las notas y los /ojo de una venta van a la venta, no son movimientos */
       if (FILTRO === "pend") return r.estado === "pendiente" || r.estado === "procesando" || RECIEN[r.id];
       if (FILTRO === "apro") return r.estado === "aprobado";
       if (FILTRO === "desc") return r.estado === "descartado";
@@ -1340,7 +1344,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     { c: "/pago Pau", d: "Pau pagó algo (transferencia o efectivo)", top: 1 },
     { c: "/nueva venta", d: "Pasar una venta minorista", top: 1 },
     { c: "/nota", d: "Agregar un dato a una venta (ej: /nota WEB 1583 …) · no va a Movimientos", top: 1 },
-    { c: "/ojo", d: "Hay que corregir un dato de una venta o compra" },
+    { c: "/ojo", d: "Algo importante de una venta (ej: /ojo WEB 1599 cambió la dirección) · va a esa venta" },
     { c: "/cobro Euge", d: "Entró plata a la cuenta de Euge" },
     { c: "/cobro Pau", d: "Entró plata a la cuenta de Pau" },
     { c: "/seña", d: "Un cliente dejó una seña" },
@@ -1372,6 +1376,11 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
         var pre = /^web/i.test(mm[1]) ? "WEB" : /^(insta|ig)/i.test(mm[1]) ? "INSTA" : "WHATS";
         var txt = (rr.slice(0, mm.index) + rr.slice(mm.index + mm[0].length)).replace(/^[\s:·\-–]+/, "").trim();
         return Promise.resolve({ tipo: "otro", concepto: "📝 Nota para " + pre + " " + mm[2], falta: [], leido: "comando /nota", nota: { num: pre + " " + mm[2], texto: txt } });
+      }
+      if (c.k === "ojo" && RX_VTA.test(c.resto || "")){
+        var ro = c.resto, mo = RX_VTA.exec(ro), po = /^web/i.test(mo[1]) ? "WEB" : /^(insta|ig)/i.test(mo[1]) ? "INSTA" : "WHATS";
+        var to = (ro.slice(0, mo.index) + ro.slice(mo.index + mo[0].length)).replace(/^[\s:·\-–]+/, "").trim();
+        return Promise.resolve({ tipo: "otro", concepto: "⚠️ OJO para " + po + " " + mo[2], falta: [], leido: "comando /ojo", nota: { num: po + " " + mo[2], texto: "⚠️ OJO: " + to } });
       }
       if (c.k === "ojo") return Promise.resolve({ tipo: "otro", signo: null, monto: null, por: null, cuenta: null, concepto: "⚠ OJO: " + c.resto.trim(), falta: ["corregir lo que dice el mensaje"], leido: "comando /ojo" });
       var m2 = Object.assign({}, m, { texto: c.resto });
@@ -1553,6 +1562,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     var r = ROWS[m.id];
     if (/^web-/.test(m.id)){ var w = ((window.__nv && window.__nv.S && window.__nv.S.bzData && window.__nv.S.bzData.min) || []).find(function(x){ return "web-" + x.id === m.id; }); return w && !/REVISAR/i.test(w.env || "") ? ["✓ Venta web revisada", "c-ok", "ok"] : ["● Venta web · para revisar", "c-pen", "rev"]; }
     if (/^\s*\/nota/i.test(m.texto || "")){ if (!r || r.estado === "procesando") return ["⏳ Agregando a la venta…", "c-gr", "rev"]; if (r.estado === "descartado" && !(r.falta || []).length) return ["📝 " + (/^📝 Nota agregada/.test(r.concepto || "") ? String(r.concepto).replace(/^📝\s*/, "") : "Nota agregada a la venta"), "c-ok", "ok"]; return ["📝 Nota · " + (((r.falta || [])[0]) || "no encontré la venta"), "c-no", "rev"]; }
+    if (esOjoVenta(m.texto)){ if (!r || r.estado === "procesando") return ["⏳ Agregando a la venta…", "c-gr", "rev"]; if (r.estado === "descartado" && /^⚠️ OJO agregado/.test(r.concepto || "")) return [String(r.concepto), "c-ok", "ok"]; return ["⚠️ Ojo · " + (((r.falta || [])[0]) || "buscando la venta…"), "c-no", "rev"]; }
     if (/^\s*\/ojo/i.test(m.texto || "")) return r && (r.estado === "aprobado" || r.estado === "descartado") ? ["✓ Ojo resuelto", "c-ok", "ok"] : ["⚠ Ojo · para corregir", "c-no", "rev"];
     if (!r) return Date.now() - m.creado < 60000 ? ["⏳ Leyendo…", "c-gr", "rev"] : ["⚠ Falta cargar", "c-no", "falta"];
     if (r.estado === "procesando") return ["⏳ Leyendo…", "c-gr", "rev"];
