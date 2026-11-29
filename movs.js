@@ -111,7 +111,9 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
 
   /* /nota WEB 1583 … → se suma a las observaciones de esa venta (no es un movimiento de plata) */
   var RX_VTA = /\b(web|whats(?:app)?|wa|insta(?:gram)?|ig)\s*[#n°º.:]*\s*(\d{2,6})\b/i;
+  window.__nvRxVta = RX_VTA;
   function esOjoVenta(t){ t = String(t || ""); return /^\s*\/ojo/i.test(t) && RX_VTA.test(t.replace(/^\s*\/ojo\s*/i, "")); }
+  window.__nvEsOjoVenta = esOjoVenta;
   /* /ojo WEB 1599 … también va a la venta (no es un movimiento de plata) */
   function esNotaR(r){ var t = (r && r.texto) || ""; return /^\s*\/nota/i.test(t) || esOjoVenta(t); }
   /* si la nota llegó antes de que la venta esté aprobada, se vuelve a probar sola cuando aparece */
@@ -1377,8 +1379,8 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
         var txt = (rr.slice(0, mm.index) + rr.slice(mm.index + mm[0].length)).replace(/^[\s:·\-–]+/, "").trim();
         return Promise.resolve({ tipo: "otro", concepto: "📝 Nota para " + pre + " " + mm[2], falta: [], leido: "comando /nota", nota: { num: pre + " " + mm[2], texto: txt } });
       }
-      if (c.k === "ojo" && RX_VTA.test(c.resto || "")){
-        var ro = c.resto, mo = RX_VTA.exec(ro), po = /^web/i.test(mo[1]) ? "WEB" : /^(insta|ig)/i.test(mo[1]) ? "INSTA" : "WHATS";
+      if (c.k === "ojo" && window.__nvRxVta.test(c.resto || "")){
+        var ro = c.resto, mo = window.__nvRxVta.exec(ro), po = /^web/i.test(mo[1]) ? "WEB" : /^(insta|ig)/i.test(mo[1]) ? "INSTA" : "WHATS";
         var to = (ro.slice(0, mo.index) + ro.slice(mo.index + mo[0].length)).replace(/^[\s:·\-–]+/, "").trim();
         return Promise.resolve({ tipo: "otro", concepto: "⚠️ OJO para " + po + " " + mo[2], falta: [], leido: "comando /ojo", nota: { num: po + " " + mo[2], texto: "⚠️ OJO: " + to } });
       }
@@ -1562,7 +1564,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     var r = ROWS[m.id];
     if (/^web-/.test(m.id)){ var w = ((window.__nv && window.__nv.S && window.__nv.S.bzData && window.__nv.S.bzData.min) || []).find(function(x){ return "web-" + x.id === m.id; }); return w && !/REVISAR/i.test(w.env || "") ? ["✓ Venta web revisada", "c-ok", "ok"] : ["● Venta web · para revisar", "c-pen", "rev"]; }
     if (/^\s*\/nota/i.test(m.texto || "")){ if (!r || r.estado === "procesando") return ["⏳ Agregando a la venta…", "c-gr", "rev"]; if (r.estado === "descartado" && !(r.falta || []).length) return ["📝 " + (/^📝 Nota agregada/.test(r.concepto || "") ? String(r.concepto).replace(/^📝\s*/, "") : "Nota agregada a la venta"), "c-ok", "ok"]; return ["📝 Nota · " + (((r.falta || [])[0]) || "no encontré la venta"), "c-no", "rev"]; }
-    if (esOjoVenta(m.texto)){ if (!r || r.estado === "procesando") return ["⏳ Agregando a la venta…", "c-gr", "rev"]; if (r.estado === "descartado" && /^⚠️ OJO agregado/.test(r.concepto || "")) return [String(r.concepto), "c-ok", "ok"]; return ["⚠️ Ojo · " + (((r.falta || [])[0]) || "buscando la venta…"), "c-no", "rev"]; }
+    if (window.__nvEsOjoVenta && window.__nvEsOjoVenta(m.texto)){ if (!r || r.estado === "procesando") return ["⏳ Agregando a la venta…", "c-gr", "rev"]; if (r.estado === "descartado" && /^⚠️ OJO agregado/.test(r.concepto || "")) return [String(r.concepto), "c-ok", "ok"]; return ["⚠️ Ojo · " + (((r.falta || [])[0]) || "buscando la venta…"), "c-no", "rev"]; }
     if (/^\s*\/ojo/i.test(m.texto || "")) return r && (r.estado === "aprobado" || r.estado === "descartado") ? ["✓ Ojo resuelto", "c-ok", "ok"] : ["⚠ Ojo · para corregir", "c-no", "rev"];
     if (!r) return Date.now() - m.creado < 60000 ? ["⏳ Leyendo…", "c-gr", "rev"] : ["⚠ Falta cargar", "c-no", "falta"];
     if (r.estado === "procesando") return ["⏳ Leyendo…", "c-gr", "rev"];
