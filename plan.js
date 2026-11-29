@@ -4006,7 +4006,7 @@
     return out;
   }
   function norm(r, b){
-    if (!r || !Array.isArray(r.items)) return r;
+    if (!r || !Array.isArray(r.items) || r.__nvN) return r;
     var agg = {}, out = [], nom = {};
     r.items.forEach(function(it){ var k = clave(it.p); if (!k) return; var l = lindo(it.p); if (!nom[k] || (nom[k] === nom[k].toUpperCase() && l !== l.toUpperCase())) nom[k] = l; });
     var conocidos = Object.keys(nom).map(function(k){ return { k: k, n: nom[k] }; });
@@ -4018,7 +4018,7 @@
       if (!agg[kk]){ agg[kk] = { p: nom[k], q: 0, m: it.m, qMin: 0, qMay: 0 }; out.push(agg[kk]); }
       var q = Number(it.q) || 0; agg[kk].q += q; if (it.may) agg[kk].qMay += q; else agg[kk].qMin += q;
     });
-    return Object.assign({}, r, { items: out });
+    return Object.assign({}, r, { items: out, __nvN: 1 });
   }
   function conBase(r){ var L = window.__nvLocal; return (L && L.baseLeer ? L.baseLeer([]) : Promise.resolve(null)).then(function(b){ return norm(r, b); }, function(){ return norm(r, null); }); }
   function poner(){
@@ -4032,7 +4032,8 @@
   var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
   setInterval(function(){
     try {
-      var S = window.__nv && window.__nv.S; if (!S || S.tab !== "ventas" || !S.ven || !Array.isArray(S.ven.items)) return;
+      var S = window.__nv && window.__nv.S; if (!S || !S.ven || !Array.isArray(S.ven.items)) return;
+      if (!S.ven.__nvN){ if (!S.__nvNB){ S.__nvNB = 1; conBase(S.ven).then(function(r){ S.__nvNB = 0; if (S.ven && !S.ven.__nvN){ S.ven = r; try { window.__nv.render(); } catch(e){} } }, function(){ S.__nvNB = 0; }); } return; }
       var lab = [].find.call(document.querySelectorAll("main *"), function(e){ return e.childElementCount === 0 && e.textContent.trim() === "Unidades"; }); if (!lab) return;
       var card = lab.parentElement; if (!card) return;
       var mt = (document.querySelector("main") || document.body).innerText.match(new RegExp("(" + MESES.join("|") + ")\\s+(20\\d\\d)", "i"));
