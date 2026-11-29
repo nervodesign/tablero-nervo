@@ -3714,7 +3714,7 @@
     if (ED.med.ok){
       ED.med.rows = [].map.call(document.querySelectorAll("#nmcDr .nmc-mrow[data-i]"), function(r){ return { m: r.querySelector(".m").value.trim(), p: num(r.querySelector(".p").value), no: !!(r.querySelector(".e") && r.querySelector(".e").value === "NO") }; });
     } else { var raw = document.getElementById("nmc-mraw"); if (raw) p.medidas_precio = raw.value.trim(); }
-    p.ficha = [].map.call(document.querySelectorAll("#nmcDr .nmc-frow"), function(r){ return [r.querySelector(".k").value.trim(), r.querySelector(".v").value.trim()]; }).filter(function(x){ return x[0] || x[1]; });
+    p.ficha = [].map.call(document.querySelectorAll("#nmcDr .nmc-frow"), function(r){ return [r.querySelector(".k").value, r.querySelector(".v").value]; });
     var sv = stockVar(p), vs = varsDe(p);
     [].forEach.call(document.querySelectorAll("#nmcDr select[data-vst]"), function(s){ var c = s.dataset.vst; if (s.value === "NO") sv[c] = "NO"; else delete sv[c]; });
     p.stock_variantes = Object.keys(sv).filter(function(c){ return vs.indexOf(c) >= 0 || sv[c] !== "NO"; }).map(function(c){ return c + ":" + sv[c]; }).join("|");
@@ -3822,6 +3822,8 @@
     if (c === "fadd"){ ED.p.ficha = (ED.p.ficha || []).concat([["", ""]]); }
     if (c === "fdel"){ ED.p.ficha.splice(i, 1); }
     pintarDr();
+    var fo = c === "fadd" ? "#nmcDr .nmc-frow:last-of-type .k" : c === "madd" ? "#nmcDr .nmc-mrow[data-i]:last-of-type .m" : "";
+    if (fo){ var q = document.querySelectorAll(fo.replace(":last-of-type", "")); q = q[q.length - 1]; if (q){ q.scrollIntoView({ block: "center", behavior: "smooth" }); q.focus(); } }
   }
   function slug(s){ return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "producto"; }
   function ok(){
@@ -3830,6 +3832,7 @@
     var p = ED.p;
     if (!p.nombre){ toast("Falta el nombre"); return; }
     if (!num(p.precio) && !medidasDe(p).rows.some(function(r){ return r.p; })){ toast("Falta el precio"); return; }
+    p.ficha = (p.ficha || []).map(function(x){ return [String(x[0] || "").trim(), String(x[1] || "").trim()]; }).filter(function(x){ return x[0] || x[1]; });
     if (ED.galTocada) p.galeria = ED.gal.filter(function(g){ return !g.falta; }).map(function(g){ var o = { u: g.u, t: g.t || "img" }; if (g.et) o.et = g.et; return o; });
     if (ED.nuevo){
       var b = slug(p.nombre), id = b, n = 2; while (P[id]) id = b + "-" + (n++); p.id = id;
