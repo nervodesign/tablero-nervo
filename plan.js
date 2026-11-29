@@ -3910,3 +3910,70 @@
   window.__nvCatDatos = function(){ return { P: P, K: K }; };
   setInterval(function(){ if (ON && !ED && !document.hidden) leer(); }, 90000);
 })();
+
+// ===== Sin Airtable: Costos y Reseñas salen del tablero (lo de Airtable queda guardado como historial) =====
+(function(){
+  if (window.__nvSinAT) return; window.__nvSinAT = 1;
+  function sb(){ return window.__sb; }
+  function J(v){ if (Array.isArray(v)) return v; try { var x = JSON.parse(v || "[]"); return Array.isArray(x) ? x : []; } catch(e){ return v ? [String(v)] : []; } }
+  function nz(s){ return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+  function copia(n){
+    return sb().from("registros").select("data").eq("tabla", "at_copia").eq("id", n).then(function(q){
+      var d = (q.data || [])[0]; return d && d.data && d.data.r != null ? d.data.r : null;
+    });
+  }
+  function baseMin(){
+    return sb().from("registros").select("id,data").eq("tabla", "base_min").eq("borrado", false).limit(20000).then(function(r){
+      if (r.error) throw new Error(r.error.message);
+      return (r.data || []).map(function(x){ var o = Object.assign({}, x.data || {}); o.id = x.id; return o; });
+    });
+  }
+  function cancelada(v){ return /CANCELAD|ARCHIVAD/i.test(String(v.env || "")); }
+  /* Costos · ganancia por pedido: los pedidos de Airtable (1 al 22/10) tal cual estaban + todos los del tablero */
+  function pedidosGanancia(){
+    return Promise.all([copia("pedidosGanancia"), baseMin()]).then(function(rs){
+      var at = rs[0] || [], ya = {};
+      at.forEach(function(p){ ya[nz(p.venta)] = 1; });
+      var nuevos = rs[1].filter(function(v){ return v.fecha >= "2026-10-01" && !cancelada(v) && !(/\d/.test(nz(v.num || v.venta)) && ya[nz(v.num || v.venta)]); }).map(function(v){
+        var ps = J(v.prods), cs = String(v.cant || "").split("\n").filter(function(l){ return l.trim(); });
+        var items = ps.map(function(n, i){ var m = /(\d+)/.exec(String(cs[i] || "").replace(/^\s*\[[ xX]\]\s*/, "")); return { p: String(n).toUpperCase(), q: m ? Number(m[1]) : 1 }; });
+        return { id: v.id, venta: v.num || v.venta, fecha: v.fecha, total: Number(v.facturar) || Number(v.cobrado) || 0, envio: Number(v.costoEnv) || 0, medio: J(v.metodo).join(" / "), items: items };
+      });
+      return at.concat(nuevos).sort(function(a, b){ return a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0; });
+    });
+  }
+  /* Reseñas: pedidos minoristas enviados (los de Airtable que ya estaban + los del tablero) */
+  function resenas(){
+    return Promise.all([copia("resenasAT"), baseMin()]).then(function(rs){
+      var at = rs[0] || [], ya = {}, lim = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+      at.forEach(function(p){ ya[nz(p.venta)] = 1; });
+      var nuevos = rs[1].filter(function(v){ return /ENVIAD|RETIRAD|ENTREGAD/i.test(String(v.env || "")) && v.fecha >= lim && !(/\d/.test(nz(v.num || v.venta)) && ya[nz(v.num || v.venta)]); }).map(function(v){
+        return { id: v.id, datos: v.datos || "", fecha: v.fecha, venta: v.num || v.venta, cliente: v.cliente || "" };
+      });
+      return at.concat(nuevos);
+    });
+  }
+  function poner(){
+    var L = window.__nvLocal; if (!L) return false;
+    L.pedidosGanancia = function(){ return pedidosGanancia(); };
+    L.resenasAT = function(){ return resenas(); };
+    return true;
+  }
+  if (!poner()){ var t = setInterval(function(){ if (poner()) clearInterval(t); }, 300); }
+  /* textos: ya no dice Airtable donde ahora lee el tablero */
+  var TX = [
+    [/Leyendo pedidos de Airtable…/, "Leyendo pedidos…"],
+    [/No pude leer los pedidos de Airtable\./, "No pude leer los pedidos."],
+    [/Cada pedido minorista de Airtable \(desde el 1 de octubre\)/, "Cada pedido minorista (desde el 1 de octubre)"],
+    [/Buscando pedidos enviados en Airtable…/, "Buscando pedidos enviados…"],
+    [/Cuando en Airtable un pedido minorista pase a ENVIADO o PAQUETE RETIRADO/, "Cuando un pedido minorista pase a ENVIADO"],
+    [/Desde Airtable \(última base\) · solo lectura/, "Guardados en el tablero"],
+    [/Falta el token de Airtable\.|No pude leer Airtable\. Probá de nuevo\./, "No pude leer los datos. Probá de nuevo."]
+  ];
+  function textos(){
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, k = 0;
+    while ((n = w.nextNode()) && k < 4000){ k++; var v = n.nodeValue; if (!v || v.indexOf("Airtable") < 0) continue;
+      for (var i = 0; i < TX.length; i++){ if (TX[i][0].test(v)){ n.nodeValue = v.replace(TX[i][0], TX[i][1]); break; } } }
+  }
+  setInterval(function(){ if (!document.hidden) try { textos(); } catch(e){} }, 1200);
+})();
