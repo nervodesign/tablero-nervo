@@ -3977,3 +3977,30 @@
   }
   setInterval(function(){ if (!document.hidden) try { textos(); } catch(e){} }, 1200);
 })();
+
+// ===== Resultados: el mismo producto escrito distinto (APLIQUE PISA, Aplique Pisa - Rafia…) se cuenta junto =====
+(function(){
+  if (window.__nvVenNorm) return; window.__nvVenNorm = 1;
+  function base(n){ return String(n || "").split(/\s+[·—–]\s+|\s+-\s+/)[0].replace(/\s+/g, " ").trim(); }
+  function clave(n){ return base(n).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
+  function lindo(n){ var b = base(n); if (b !== b.toUpperCase()) return b; return b.toLowerCase().replace(/(^|\s)(\S)/g, function(m, s, c){ return s + c.toUpperCase(); }); }
+  function norm(r){
+    if (!r || !Array.isArray(r.items)) return r;
+    var agg = {}, out = [], nom = {};
+    r.items.forEach(function(it){ var k = clave(it.p); if (!k) return; var l = lindo(it.p); if (!nom[k] || (nom[k] === nom[k].toUpperCase() && l !== l.toUpperCase())) nom[k] = l; });
+    r.items.forEach(function(it){
+      var k = clave(it.p); if (!k){ out.push(it); return; }
+      var kk = it.m + "|" + k;
+      if (!agg[kk]){ agg[kk] = { p: nom[k], q: 0, m: it.m }; out.push(agg[kk]); }
+      agg[kk].q += Number(it.q) || 0;
+    });
+    return Object.assign({}, r, { items: out });
+  }
+  function poner(){
+    var L = window.__nvLocal; if (!L || !L.ventas) return false; if (L.ventas.__nvN) return true;
+    var orig = L.ventas;
+    var f = function(a, otraVez){ return orig(a, otraVez ? function(r){ otraVez(norm(r)); } : otraVez).then(norm); };
+    f.__nvN = 1; L.ventas = f; return true;
+  }
+  if (!poner()){ var t = setInterval(function(){ if (poner()) clearInterval(t); }, 300); }
+})();
