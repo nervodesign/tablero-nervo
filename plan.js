@@ -4678,7 +4678,7 @@
       p.num = max + 1; guardar("may_pedidos", p);
     }
     var doc = { num: p.num, titulo: "PEDIDO WEB", archivo: "pedido-web", tipo: "mayorista", fecha: dia(p.fecha),
-      cliente: { nombre: p.nombre || "", tel: p.tel || "", email: p.mail || "", dir: p.dir || "", cuit: p.cuit || "" },
+      cliente: (function(){ var c0 = { nombre: p.nombre || "", tel: p.tel || "", email: p.mail || "", dir: p.dir || "", cuit: p.cuit || "" }; try { if (/•/.test(c0.email)){ var t8 = String(p.tel || "").replace(/\D/g, "").slice(-8), mc = t8.length === 8 && (window.__nv.S.mayclientes || []).find(function(x){ return String(x.tel || "").replace(/\D/g, "").slice(-8) === t8; }); c0.email = mc && mc.email ? mc.email : ""; } } catch(e){} return c0; })(),
       items: (p.items || []).map(function(it){ return { n: String(it.n || "") + (it.v && it.v !== "—" ? " · " + it.v : ""), p: Number(it.p) || 0, c: Number(it.q) || 0, d: 0 }; }),
       conds: { dg: 0, senia: 0, dt: 0, cuotas: 0, validez: "", notas: p.nota || "", entrega: "" } };
     window.__nvPzPDF(doc);
