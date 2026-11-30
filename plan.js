@@ -4703,6 +4703,8 @@
     ".nms2-link{font-size:12.5px;color:#8E3C5E;word-break:break-all;background:#FBF3F6;border-radius:8px;padding:7px 9px;margin-top:8px}",
     ".nms2-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.nms2-row a,.nms2-row button{border:1px solid #EEE6E2;background:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;color:#241C17;text-decoration:none}",
     ".nms2-row .wa{border-color:#BFDCC3;color:#2F6A3A;background:#F1F8F2}",
+    ".nms2-row .pri{background:#3A2419;border-color:#3A2419;color:#fff}",
+    ".nms2-pv{position:relative;margin-top:10px;background:#F6F1EC;border-radius:12px;min-height:80px;display:grid;place-items:center;overflow:hidden}.nms2-pv img{width:100%;display:block}.nms2-pv img:not([src]){display:none}.nms2-pvt{font-size:12.5px;color:#8D827C;padding:20px}",
     ".nms2-mini{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.nms2-mini i{width:30px;height:36px;border-radius:5px;background:#F3ECEA center/cover}",
     "@media (max-width:760px){.nms2-g{grid-template-columns:1fr}}"
   ].join("");
@@ -4745,14 +4747,51 @@
       '<div class="nms2-ch">' + MOT.map(function(m){ return '<button data-nms="mot" data-v="' + m[0] + '" class="' + (E.mot === m[0] ? "on" : "") + '">' + m[1] + '</button>'; }).join("") + '</div>' +
       '<label class="nms2-l">Para (opcional)</label><select class="nms2-in" data-nms="cli"><option value="">Cualquier mayorista (sin nombre)</option>' + cl.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === E.cli ? " selected" : "") + '>' + esc(x.nombre) + (x.tel ? "" : " · sin celu") + '</option>'; }).join("") + '</select>' +
       '<label class="nms2-l">Mensaje</label><textarea class="nms2-ta" data-nms="msg">' + esc(E.msg != null ? E.msg : plantilla()) + '</textarea>' +
-      '<div class="nms2-mini">' + E.sel.slice(0, 10).map(function(id){ return '<i style="background-image:url(\'' + esc(foto(CAT[id])) + '\')"></i>'; }).join("") + '</div>' +
+      (E.sel.length ? '<div class="nms2-pv"><img id="nms2Img" alt=""><div class="nms2-pvt" id="nms2Pvt">Armando la imagen…</div></div><div class="nms2-row"><button class="pri" data-nms="share">Compartir imagen y mensaje</button><button data-nms="copimg">Copiar imagen</button><button data-nms="dlimg">Descargar imagen</button></div><p class="s" style="margin:6px 0 0;font-size:11.5px;color:#8D827C">En el celu: "Compartir" y elegís WhatsApp, va la foto con el mensaje abajo. En la compu: "Copiar imagen", la pegás en el chat y después pegás el mensaje.</p>' : "") +
       (E.sel.length ? '<div class="nms2-link">' + esc(link()) + '</div>' : '<div class="nmr-vac">Elegí al menos una lámpara para armar el link.</div>') +
       (E.sel.length ? '<div class="nms2-row"><a class="wa" target="_blank" rel="noopener" href="https://wa.me/' + (wa || "") + '?text=' + encodeURIComponent(texto()) + '">' + (wa ? "Enviar por WhatsApp a " + esc(nombre1()) : "Abrir WhatsApp") + '</a><button data-nms="copiar">Copiar mensaje y link</button>' + (c && c.email ? '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent(titulo() + " · Nervo Design") + '&body=' + encodeURIComponent(texto()) + '">Mandar por mail</a>' : "") + '<a target="_blank" rel="noopener" href="' + esc(link()) + '">Ver cómo se ve</a></div>' : "") +
       '</div></div>';
+    setTimeout(armar, 0);
     return h;
   };
+  var COL = { k: "", blob: null, url: "", cv: null };
+  function cargarImg(u){ return new Promise(function(res){ if (!u) return res(null); var i = new Image(); i.crossOrigin = "anonymous"; i.onload = function(){ res(i); }; i.onerror = function(){ res(null); }; i.src = u + (u.indexOf("?") >= 0 ? "&" : "?") + "nvcx=1"; }); }
+  function rr(x, a, b, w, h, r){ x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+  function grilla(n){ return n <= 1 ? [1, 1] : n === 2 ? [2, 1] : n === 3 ? [3, 1] : n === 4 ? [2, 2] : n <= 6 ? [3, 2] : [3, 3]; }
+  function pvTxt(t){ var e = document.getElementById("nms2Pvt"); if (e){ e.textContent = t || ""; e.style.display = t ? "" : "none"; } }
+  function armar(){
+    var img = document.getElementById("nms2Img"); if (!img || !CAT) return;
+    var ids = E.sel.slice(0, 9), k = ids.join(".");
+    if (COL.k === k && COL.url){ img.src = COL.url; pvTxt(""); return; }
+    var g = grilla(ids.length), C = g[0], Rw = g[1], W = 1080, gap = 10, cw = Math.floor((W - gap * (C + 1)) / C), ch = Math.round(cw * 5 / 4), H = ch * Rw + gap * (Rw + 1);
+    Promise.all(ids.map(function(id){ return cargarImg(foto(CAT[id])); })).then(function(ims){
+      if (E.sel.slice(0, 9).join(".") !== k) return;
+      var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var x = cv.getContext("2d"); x.fillStyle = "#F6F1EC"; x.fillRect(0, 0, W, H);
+      ims.forEach(function(im, i){
+        var fila = Math.floor(i / C), enFila = Math.min(C, ims.length - fila * C), off = (C - enFila) * (cw + gap) / 2;
+        var cx = gap + off + (i % C) * (cw + gap), cy = gap + fila * (ch + gap);
+        x.save(); rr(x, cx, cy, cw, ch, 16); x.clip();
+        if (im){ var s = Math.max(cw / im.width, ch / im.height), w = im.width * s, h = im.height * s; x.drawImage(im, cx + (cw - w) / 2, cy + (ch - h) / 2, w, h); } else { x.fillStyle = "#EDE4DE"; x.fillRect(cx, cy, cw, ch); }
+        x.restore();
+      });
+      try {
+        cv.toBlob(function(b){ if (!b){ pvTxt("No se pudo armar la imagen"); return; } if (COL.url) URL.revokeObjectURL(COL.url); COL = { k: k, blob: b, url: URL.createObjectURL(b), cv: cv }; var im2 = document.getElementById("nms2Img"); if (im2){ im2.src = COL.url; pvTxt(""); } }, "image/jpeg", 0.9);
+      } catch(er){ pvTxt("No se pudo armar la imagen con estas fotos"); }
+    });
+  }
+  function bajar(){ if (!COL.url) return; var a = document.createElement("a"); a.href = COL.url; a.download = "nervo-seleccion.jpg"; document.body.appendChild(a); a.click(); a.remove(); }
   document.addEventListener("click", function(e){
     var el = e.target.closest && e.target.closest("[data-nms]"); if (!el) return; var a = el.dataset.nms;
+    if ((a === "share" || a === "copimg" || a === "dlimg") && !COL.blob){ el.textContent = "Esperá, se está armando…"; return; }
+    if (a === "dlimg"){ bajar(); el.textContent = "Descargada ✓"; }
+    if (a === "share"){
+      var f = new File([COL.blob], "nervo-seleccion.jpg", { type: "image/jpeg" });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], text: texto() }).catch(function(){});
+      else { bajar(); try { navigator.clipboard.writeText(texto()); } catch(x){} el.textContent = "Imagen descargada y mensaje copiado ✓"; }
+    }
+    if (a === "copimg"){
+      try { COL.cv.toBlob(function(pb){ navigator.clipboard.write([new ClipboardItem({ "image/png": pb })]).then(function(){ el.textContent = "Imagen copiada ✓ pegala en el chat"; }, function(){ bajar(); el.textContent = "No se pudo copiar, la descargué"; }); }, "image/png"); } catch(x){ bajar(); el.textContent = "No se pudo copiar, la descargué"; }
+    }
     if (a === "pick"){ var id = el.dataset.id, i = E.sel.indexOf(id); if (i >= 0) E.sel.splice(i, 1); else E.sel.push(id); repintar(); }
     if (a === "mot"){ E.mot = el.dataset.v; E.msg = null; repintar(); }
     if (a === "copiar"){ var t = texto(); try { navigator.clipboard.writeText(t).then(function(){ el.textContent = "Copiado ✓"; }, function(){ el.textContent = "No se pudo copiar"; }); } catch(x){ el.textContent = "No se pudo copiar"; } }
