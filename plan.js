@@ -4675,7 +4675,7 @@
   function dia(ts){ var d = new Date(Number(ts) || Date.now()); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   window.__nvPedPDF = function(PED, id, guardar){
     var p = PED[id]; if (!p) return;
-    if (!window.__nvPzPDF){ alert("Recargá la página para usar esta función."); return; }
+    var GEN = window.__nvPzPDF || window.__nvPzPDF2; if (!GEN){ alert("Recargá la página para usar esta función."); return; }
     if (!p.num){
       var max = 2697; Object.keys(PED).forEach(function(k){ var n = Number(PED[k].num) || 0; if (n > max) max = n; });
       p.num = max + 1; guardar("may_pedidos", p);
@@ -4684,7 +4684,7 @@
       cliente: (function(){ var c0 = { nombre: p.nombre || "", tel: p.tel || "", email: p.mail || "", dir: p.dir || "", cuit: p.cuit || "" }; try { if (/•/.test(c0.email)){ var t8 = String(p.tel || "").replace(/\D/g, "").slice(-8), mc = t8.length === 8 && (window.__nv.S.mayclientes || []).find(function(x){ return String(x.tel || "").replace(/\D/g, "").slice(-8) === t8; }); c0.email = mc && mc.email ? mc.email : ""; } } catch(e){} return c0; })(),
       items: (p.items || []).map(function(it){ return { n: String(it.n || "") + (it.v && it.v !== "—" ? " · " + it.v : ""), p: Number(it.p) || 0, c: Number(it.q) || 0, d: 0 }; }),
       conds: { dg: 0, senia: 0, dt: 0, cuotas: 0, validez: "", notas: p.nota || "", entrega: "" } };
-    window.__nvPzPDF(doc);
+    GEN(doc);
   };
 })();
 
@@ -4833,4 +4833,108 @@
     if (el.dataset.nms === "msg"){ E.msg = el.value; var lk = document.querySelector(".nms2-row a.wa"); if (lk){ var c = clientes().find(function(x){ return x.id === E.cli; }), wa = c ? waNum(c.tel) : ""; lk.href = "https://wa.me/" + (wa || "") + "?text=" + encodeURIComponent(texto()); } }
     if (el.dataset.nms === "q"){ E.q = el.value; clearTimeout(window.__nmsT); window.__nmsT = setTimeout(function(){ repintar(); setTimeout(function(){ var q = document.querySelector('[data-nms="q"]'); if (q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 30); }, 250); }
   });
+})();
+
+/* ===== PDF con formato de presupuesto, disponible siempre (para Pedidos web) ===== */
+(function(){
+  var S = { get config(){ try { return (window.__nv && window.__nv.S && window.__nv.S.config) || []; } catch(e){ return []; } } };
+  function toast(m){ try { if (window.toast) return window.toast(m); } catch(e){} alert(m); }
+  const todayStr = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+  const fmtAR = n => (n===""||n==null||isNaN(Number(n))) ? "" : Number(n).toLocaleString("es-AR",{minimumFractionDigits:(Math.round(Number(n)*100)%100)?2:0,maximumFractionDigits:2});
+  function pzEmp(){ const r=(S.config||[]).find(x=>x.id==="empresa"); return (r&&r.datos)||{}; }
+  const pzR = n => Math.round(Number(n)||0);
+  const pzM = n => "$ "+(pzR(n).toLocaleString("es-AR"));
+  function pzCalc(p){
+    const sub=p.items.reduce((a,it)=>a+(Number(it.p)||0)*(Number(it.c)||0)*(1-(Number(it.d)||0)/100),0);
+    const dg=Number(p.conds.dg)||0, dm=sub*dg/100, total=sub-dm;
+    const senia=Number(p.conds.senia)||0, dt=Number(p.conds.dt)||0, transf=total*(1-dt/100), cu=Number(p.conds.cuotas)||0;
+    return {sub, dg, dm, total, senia, saldo:Math.max(0,total-senia), dt, transf, cu, unid:p.items.reduce((a,it)=>a+(Number(it.c)||0),0)};
+  }
+  const pzSubIt = it => (Number(it.p)||0)*(Number(it.c)||0)*(1-(Number(it.d)||0)/100);
+  const PZ_LOGO="M432 411C439 410 447 409 450 408C460 406 491 390 491 387C491 385 490 386 485 389C466 400 438 404 415 401C368 393 329 357 315 308C307 280 306 269 305 199C304 140 304 129 300 112C290 57 254 18 208 12C166 7 129 24 105 59C98 69 98 69 98 48C97 24 95 11 92 13C88 15 54 30 53 30C52 30 48 31 43 33C35 35 22 38 15 38C11 38 9 40 10 42C11 42 14 43 17 43C37 45 46 58 49 86C50 98 50 274 49 298C47 327 41 339 27 342C24 342 23 343 23 344C24 346 34 347 65 347C78 347 89 348 89 348C90 348 93 348 96 348C99 347 106 347 110 346C115 346 120 346 121 345C123 345 122 342 118 341C108 339 102 331 99 316C98 307 97 115 99 101C101 85 108 64 113 59C116 56 117 54 116 54C115 54 124 45 132 39C138 34 143 31 148 30C152 29 158 27 161 26C166 25 187 26 193 28C202 31 212 37 216 41C219 43 221 45 223 46C230 52 239 68 245 86C253 109 254 121 255 190C256 220 256 247 256 248C257 250 257 255 258 260C261 286 269 310 281 332C289 347 290 348 292 351C294 352 297 356 299 359C316 382 358 407 385 410C387 410 390 410 391 410C392 411 395 411 398 412C402 412 405 412 405 412C405 413 424 412 432 411ZM469 300C489 290 489 261 469 251C448 241 425 266 436 288C443 300 457 306 469 300Z";
+  function pzLib(){ return window.jspdf ? Promise.resolve() : new Promise((res,rej)=>{ const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"; s.onload=res; s.onerror=rej; document.head.append(s); }); }
+  let PZ_FONTS=null;
+  async function pzFonts(){
+    if(PZ_FONTS) return PZ_FONTS;
+    const b64=buf=>{ let s=""; const u=new Uint8Array(buf); for(let i=0;i<u.length;i+=8192) s+=String.fromCharCode.apply(null,u.subarray(i,i+8192)); return btoa(s); };
+    try{ const out={}; for(const w of [300,400,600]){ const r=await fetch("https://cdn.jsdelivr.net/fontsource/fonts/outfit@latest/latin-"+w+"-normal.ttf"); if(!r.ok) throw 0; out[w]=b64(await r.arrayBuffer()); } PZ_FONTS=out; }
+    catch(e){ PZ_FONTS={}; }
+    return PZ_FONTS;
+  }
+  function pzLogoPNG(bg,fg){ const c=document.createElement("canvas"); c.width=501; c.height=425; const x=c.getContext("2d"); x.fillStyle=bg||"#F3ECE3"; x.fillRect(0,0,501,425); x.fillStyle=fg||"#684F3A"; x.fill(new Path2D(PZ_LOGO)); return c.toDataURL("image/jpeg",0.92); }
+  async function pzPDF(p){
+    if(!p.items.length){ toast("Agregá al menos un producto."); return; }
+    try{ await pzLib(); }catch(e){ toast("No pude cargar el generador de PDF. Revisá la conexión."); return; }
+    const FN=await pzFonts();
+    const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:"mm",format:"a4"});
+    const hasO=!!FN[400]; if(hasO){ [[300,"light"],[400,"normal"],[600,"bold"]].forEach(([w,st])=>{ doc.addFileToVFS("Outfit-"+w+".ttf",FN[w]); doc.addFont("Outfit-"+w+".ttf","Outfit",st); }); }
+    const E=Object.assign({nombre:"Nervo Design"},pzEmp()), t=pzCalc(p), W=210, H=297, M=16, RX=W-M;
+    const INK=[67,54,48], MUT=[148,133,122], LINE=[234,224,212], SIDE=[243,236,227], BTN=[168,132,104], BG=[252,250,246], WHITE=[255,255,255], LOGO=[104,79,58], ARENA=[229,217,201];
+    const tc=c=>doc.setTextColor(...c), fc=c=>doc.setFillColor(...c), dc=c=>doc.setDrawColor(...c);
+    const f=(s,w)=>{ if(hasO) doc.setFont("Outfit", w==="b"?"bold":w==="l"?"light":"normal"); else doc.setFont("helvetica", w==="b"?"bold":"normal"); doc.setFontSize(s); };
+    const tr=(txt,x,y,cs)=>{ const w=doc.getTextWidth(txt)+(cs||0)*Math.max(0,txt.length-1); doc.text(txt,x-w,y,cs?{charSpace:cs}:undefined); };
+    const num=p.num?String(p.num):"(borrador)", fecha=(p.fecha||todayStr()).split("-").reverse().join("/");
+    
+    fc(SIDE); doc.rect(0,0,W,44,"F");
+    try{ doc.addImage(pzLogoPNG(),"JPEG",M,11,20.6,17.5); }catch(e){}
+    f(15,"l"); tc(LOGO); doc.text(String(E.nombre||"Nervo Design").toUpperCase(),M+27,19,{charSpace:1.6});
+    f(6.8); tc(MUT); doc.text("ILUMINACIÓN & DECO",M+27,24,{charSpace:1.4});
+    f(7.8); tc(MUT); let hy=31; [[E.tel,E.email].filter(Boolean).join("   ·   "), [E.web,E.dir,E.cuit?"CUIT "+E.cuit:""].filter(Boolean).join("   ·   ")].filter(Boolean).forEach(l=>{ doc.text(l,M+27,hy); hy+=4.2; });
+    f(7.5,"b"); tc(BTN); tr(p.titulo||"PRESUPUESTO",RX,16,1.2);
+    f(21,"b"); tc(INK); tr("N° "+num,RX,25.5);
+    f(8); tc(MUT); tr("Fecha "+fecha,RX,31.5); if(p.conds.validez) tr("Válido por "+p.conds.validez,RX,35.7);
+    let y=54;
+    
+    const bw=(W-2*M-6)/2;
+    const box=(x,title,lines)=>{ dc(LINE); doc.setLineWidth(0.3); fc(WHITE); const h=Math.max(10+lines.length*4.8,26); doc.roundedRect(x,y,bw,h,2,2,"FD");
+      f(7,"b"); tc(BTN); doc.text(title,x+5,y+6.5,{charSpace:0.9}); let ly=y+12.5; lines.forEach((l,i)=>{ f(i===0?10:8.5,i===0?"b":null); tc(i===0?INK:MUT); doc.text(doc.splitTextToSize(l,bw-10)[0],x+5,ly); ly+=4.8; }); return h; };
+    const c=p.cliente||{};
+    const h1=box(M,"CLIENTE",[c.nombre||"—", c.tel, c.email, c.dir, c.cuit?"CUIT/DNI "+c.cuit:""].filter(Boolean));
+    const h2=box(M+bw+6,"DETALLE",["Cliente "+(p.tipo==="minorista"?"minorista":"mayorista"), "Fecha: "+fecha, p.conds.validez?"Validez: "+p.conds.validez:"", (p.cliente||{}).envio?"Envío: "+p.cliente.envio:"", p.conds.entrega?"Entrega: "+p.conds.entrega:"", t.unid+" unidades"].filter(Boolean));
+    y+=Math.max(h1,h2)+9;
+    
+    const X={n:M+4, pr:M+118, c:M+132, d:M+150, s:RX-3};
+    const head=()=>{ fc(ARENA); doc.roundedRect(M,y,W-2*M,8,1.5,1.5,"F"); f(7,"b"); tc(INK);
+      doc.text("PRODUCTO",X.n,y+5.3,{charSpace:0.5}); tr("PRECIO UNIT.",X.pr,y+5.3,0.5); tr("CANT.",X.c,y+5.3,0.5); tr("DESC.",X.d,y+5.3,0.5); tr("SUBTOTAL",X.s,y+5.3,0.5); y+=10; };
+    head();
+    p.items.forEach((it,i)=>{ f(9); const lines=doc.splitTextToSize(String(it.n||""),X.pr-X.n-24); const h=Math.max(8,4+lines.length*4.3);
+      if(y+h>H-28){ doc.addPage(); y=M; head(); }
+      if(i%2===0){ fc(BG); doc.rect(M,y-1,W-2*M,h,"F"); }
+      tc(INK); f(9); doc.text(lines,X.n,y+4); f(9); tc(MUT);
+      tr(pzM(it.p),X.pr,y+4); tr(String(it.c),X.c,y+4); tr(Number(it.d)?fmtAR(it.d)+"%":"—",X.d,y+4);
+      f(9,"b"); tc(INK); tr(pzM(pzSubIt(it)),X.s,y+4); y+=h; });
+    dc(LINE); doc.line(M,y+1,RX,y+1); y+=8;
+    
+    if(y+50>H-24){ doc.addPage(); y=M; }
+    const tx=RX-80; let ty=y;
+    const lin=(a,b,col)=>{ f(9); tc(MUT); doc.text(a,tx,ty); tc(col||INK); tr(b,RX-2,ty); ty+=6; };
+    lin("Subtotal",pzM(t.sub)); if(t.dg) lin("Descuento "+fmtAR(t.dg)+"%","- "+pzM(t.dm));
+    ty+=4;
+    const band=(a,b,col)=>{ fc(col); doc.roundedRect(tx-4,ty-5,84,9.5,1.8,1.8,"F"); f(10,"b"); tc(col===INK?WHITE:INK); doc.text(a,tx,ty+1,{charSpace:0.4}); tr(b,RX-2,ty+1); ty+=13; };
+    if(p.tipo==="mayorista"){ band("TOTAL",pzM(t.total),INK); if(t.senia){ lin("Seña",pzM(t.senia)); ty+=3; band("SALDO A PAGAR",pzM(t.saldo),ARENA); } }
+    else { band("LISTA / TARJETA",pzM(t.total),INK); band("TRANSFERENCIA -"+fmtAR(t.dt)+"%",pzM(t.transf),ARENA);
+      if(t.cu){ f(8.5); tc(MUT); [3,6,9].filter(n=>n<=t.cu).forEach(n=>{ doc.text(n+" cuotas sin interés de "+pzM(t.total/n),tx,ty); ty+=4.8; }); ty+=1.2; } }
+    y=ty+4;
+    
+    if(p.conds.notas){ const ls=doc.splitTextToSize(p.conds.notas,W-2*M); if(y+10+ls.length*4.3>H-24){ doc.addPage(); y=M; }
+      dc(LINE); doc.line(M,y,RX,y); y+=7; f(7,"b"); tc(BTN); doc.text("CONDICIONES Y NOTAS",M,y,{charSpace:0.9}); y+=5.5; f(8.8); tc(MUT); ls.forEach(l=>{ doc.text(l,M,y); y+=4.4; }); y+=4; }
+    
+    const pay=[]; if(E.alias) pay.push(["Alias",E.alias]); if(E.cbu) pay.push(["CBU / CVU",E.cbu]); if(E.titular) pay.push(["Titular",E.titular]);
+    const extra=[]; if(p.tipo==="minorista"){ if(t.dt) extra.push("Transferencia: "+fmtAR(t.dt)+"% de descuento"); if(t.cu) extra.push("Tarjeta: hasta "+t.cu+" cuotas sin interés"); } else if(t.senia) extra.push("Seña: "+pzM(t.senia)+"  ·  Saldo: "+pzM(t.saldo));
+    if(pay.length||extra.length){
+      const bh=14+Math.max(pay.length,extra.length,1)*5.2; let by=H-18-bh;
+      if(by<y){ doc.addPage(); by=H-18-bh; }
+      fc(SIDE); doc.roundedRect(M,by,W-2*M,bh,2.5,2.5,"F");
+      f(7,"b"); tc(BTN); doc.text("FORMAS DE PAGO",M+6,by+8,{charSpace:0.9});
+      let py=by+14.5; pay.forEach(([k,v])=>{ f(8.5); tc(MUT); doc.text(k,M+6,py); f(9.5,"b"); tc(INK); doc.text(String(v),M+32,py); py+=5.2; });
+      let ey=by+14.5; extra.forEach(l=>{ f(8.8); tc(INK); doc.text(l,pay.length?M+108:M+6,ey); ey+=5.2; });
+    }
+    
+    const pages=doc.getNumberOfPages();
+    for(let i=1;i<=pages;i++){ doc.setPage(i); dc(LINE); doc.setLineWidth(0.3); doc.line(M,H-12,RX,H-12); f(7.3); tc(MUT);
+      doc.text([E.nombre,E.tel,E.email,E.web].filter(Boolean).join("  ·  "),M,H-7.5); tr("Página "+i+" de "+pages,RX,H-7.5); }
+    const fn=(p.archivo||"presupuesto")+"-"+(p.num||"borrador")+"-"+(String(c.nombre||"cliente").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/gi,"-").toLowerCase())+".pdf";
+    try{ doc.save(fn); }catch(e){ window.open(doc.output("bloburl"),"_blank"); }
+  }
+  window.__nvPzPDF2 = function(p){ return pzPDF(p); };
 })();
