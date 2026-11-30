@@ -4079,7 +4079,9 @@
   function guardar(o){
     o.cambiado = Date.now(); o.cambiadoPor = soy();
     return sb().from("registros").upsert({ tabla: "may_secc", id: o.id, data: o, borrado: false, actualizado: new Date().toISOString(), por: soy() || "nervo" }, { onConflict: "tabla,id" })
-      .then(function(r){ if (r.error){ toast("No se pudo guardar: " + r.error.message); return false; } SEC[o.id] = o; return true; });
+      .then(function(r){ if (r.error){ avisoDr("No se pudo guardar: " + r.error.message); return false; } SEC[o.id] = o; return true; });
+  }
+  function avisoDr(m){ toast(m); var f = document.querySelector("#nmcDr .df"); if (!f) return; var v = document.getElementById("nms-err"); if (!v){ v = document.createElement("div"); v.id = "nms-err"; v.style.cssText = "flex-basis:100%;order:-1;color:#B23A3A;font-size:13px;line-height:1.4;margin-bottom:6px"; f.style.flexWrap = "wrap"; f.insertBefore(v, f.firstChild); } v.textContent = m;
   }
   /* las secciones automáticas se recalculan solas (una vez cada 12 h, o al guardarlas) */
   function ventasItems(){
@@ -4182,9 +4184,11 @@
     if (c === "pick"){ var a = ED.s.productos = ED.s.productos || [], i = a.indexOf(el.dataset.id); if (i >= 0) a.splice(i, 1); else a.push(el.dataset.id); pintarDr(); }
     if (c === "borrar"){ if (!confirm("¿Sacar esta sección de la web? (queda guardada, la podés volver a mostrar)")) return; ED.s.visible = false; guardar(ED.s).then(cerrar); }
     if (c === "ok"){
-      var s = ED.s; if (!s.titulo){ toast("Poné un título"); return; }
+      var s = ED.s; if (!s.titulo){ toast("Poné un título"); var ti = document.getElementById("nms-tit"); if (ti){ ti.style.borderColor = "#C0392B"; ti.focus(); } return; }
       if (!s.id){ s.id = "s" + Date.now().toString(36); s.orden = lista().length + 1; s.creado = Date.now(); }
-      (s.tipo === "manual" ? Promise.resolve(s.productos || []) : calcular(s)).then(function(ids){ s.productos = ids; s.calc = Date.now(); return guardar(s); }).then(function(ok){ if (ok){ toast("Guardado ✓"); cerrar(); } });
+      var bt = el, pv = (ED.prev || []).slice(), volver = function(){ bt.disabled = false; bt.textContent = "Guardar"; }; bt.disabled = true; bt.textContent = "Guardando…";
+      (s.tipo === "manual" ? Promise.resolve(s.productos || []) : Promise.race([calcular(s), new Promise(function(r){ setTimeout(function(){ r(pv.length ? pv : (s.productos || [])); }, 8000); })])).then(function(ids){ s.productos = ids; s.calc = Date.now(); return guardar(s); })
+        .then(function(ok){ if (ok){ toast("Guardado ✓"); cerrar(); } else volver(); }, function(e){ avisoDr("No se pudo guardar: " + (e && e.message || e)); volver(); });
     }
   }
   window.__nvSecc = { html: html, click: click, leer: leer };
@@ -4318,3 +4322,6 @@
   }
   if (!envolver()){ var t = setInterval(function(){ if (envolver()) clearInterval(t); }, 500); }
 })();
+
+/* ===== los avisos (Guardado ✓ / errores) se ven por encima de las ventanas del catálogo ===== */
+(function(){ if (window.__nvToastTop) return; window.__nvToastTop = 1; var st = document.createElement("style"); st.textContent = ".npl-toast{z-index:100000!important}"; document.head.appendChild(st); })();
