@@ -4590,7 +4590,7 @@ function renderPres(list){
     [["nuevo",S.presu&&S.presu.id?"Editando #"+S.presu.num:"Nuevo"],["hist","Historial"],["cat","Catálogo"],["datos","Mis datos"]].forEach(([k,l])=>{
       const b=el("button",null,l); b.type="button"; b.setAttribute("aria-pressed",v===k); b.onclick=()=>{ S.presView=k; S.anim=true; render(); }; sw.append(b); });
     top.append(sw);
-    const nb=el("button","p3-new","+ Nuevo presupuesto"); nb.type="button"; nb.onclick=()=>{ const cur=S.presu; if(cur&&!cur.id&&(cur.items||[]).length&&!window.confirm("Este presupuesto todavía no está guardado. ¿Empezar uno nuevo igual?")) return; S.presu=pzEmpty(); pzSave(); S.presView="nuevo"; S.anim=true; render(); toast("Listo, presupuesto nuevo."); };
+    const nb=el("button","p3-new","+ Nuevo presupuesto"); nb.type="button"; nb.onclick=()=>{ const cur=S.presu; if(cur&&!cur.id&&(cur.items||[]).length&&!(nb.dataset.ok&&Date.now()-Number(nb.dataset.ok)<6000)){ nb.dataset.ok=String(Date.now()); nb.textContent="¿Seguro? Tocá de nuevo"; toast("Este presupuesto no está guardado. Para empezar uno nuevo igual, tocá el botón otra vez."); setTimeout(()=>{ if(nb.isConnected){ nb.textContent="+ Nuevo presupuesto"; delete nb.dataset.ok; } },6000); return; } S.presu=pzEmpty(); pzSave(); S.presView="nuevo"; S.anim=true; render(); toast("Listo, presupuesto nuevo."); };
     top.append(nb); list.append(top);
     if(v==="hist") return pzHist(list);
     if(v==="cat") return pzCatView(list);
