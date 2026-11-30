@@ -526,7 +526,7 @@
   function tabBtn(){
     var nav = document.querySelector("nav.tabs"); if (!nav || document.getElementById("tab-fact")) return;
     var b = h("button", "tab desk nvf-tab"); b.type = "button"; b.id = "tab-fact";
-    b.innerHTML = '<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"></path><path d="M14 3v5h5"></path><path d="M9 12h6M9 15.5h6M9 19h4"></path></svg></span><span class="lb">Facturación</span>';
+    b.innerHTML = '<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z"></path><path d="M9 8h6M9 11.5h6M9 15h3.5"></path></svg></span><span class="lb">Facturación</span>';
     b.onclick = function(e){ e.stopPropagation(); abrir(); };
     var ref = document.getElementById("tab-mov"); if (ref && ref.nextSibling) nav.insertBefore(b, ref.nextSibling); else nav.appendChild(b);
   }
