@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796054482415"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796055774073"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -4590,7 +4590,7 @@ function renderPres(list){
     [["nuevo",S.presu&&S.presu.id?"Editando #"+S.presu.num:"Nuevo"],["hist","Historial"],["cat","Catálogo"],["datos","Mis datos"]].forEach(([k,l])=>{
       const b=el("button",null,l); b.type="button"; b.setAttribute("aria-pressed",v===k); b.onclick=()=>{ S.presView=k; S.anim=true; render(); }; sw.append(b); });
     top.append(sw);
-    const nb=el("button","p3-new","+ Nuevo presupuesto"); nb.type="button"; nb.onclick=()=>{ const cur=S.presu; if(cur&&!cur.id&&(cur.items||[]).length&&!(nb.dataset.ok&&Date.now()-Number(nb.dataset.ok)<6000)){ nb.dataset.ok=String(Date.now()); nb.textContent="¿Seguro? Tocá de nuevo"; toast("Este presupuesto no está guardado. Para empezar uno nuevo igual, tocá el botón otra vez."); setTimeout(()=>{ if(nb.isConnected){ nb.textContent="+ Nuevo presupuesto"; delete nb.dataset.ok; } },6000); return; } S.presu=pzEmpty(); pzSave(); S.presView="nuevo"; S.anim=true; render(); toast("Listo, presupuesto nuevo."); };
+    const nb=el("button","p3-new","+ Nuevo presupuesto"); nb.type="button"; nb.onclick=()=>{ const cur=S.presu; if(cur&&!cur.id&&(cur.items||[]).length&&!window.confirm("Este presupuesto todavía no está guardado. ¿Empezar uno nuevo igual?")) return; S.presu=pzEmpty(); pzSave(); S.presView="nuevo"; S.anim=true; render(); toast("Listo, presupuesto nuevo."); };
     top.append(nb); list.append(top);
     if(v==="hist") return pzHist(list);
     if(v==="cat") return pzCatView(list);
