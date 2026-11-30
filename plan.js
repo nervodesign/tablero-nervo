@@ -4653,3 +4653,13 @@
   }
   window.__nvCombos = { html: html, click: click, leer: leer };
 })();
+
+/* ===== Mayoristas: las solapas (Productos/Secciones/Combos y Resumen/Pedidos/...) en la misma fila que Clientes / Web / Catálogo ===== */
+(function(){
+  if (window.__nvUnaFila) return; window.__nvUnaFila = 1;
+  var st = document.createElement("style");
+  st.textContent = '@media (min-width:900px){#nmcRoot,#nmwRoot{position:relative}#nmcRoot>.nmc-chips:first-child,#nmwRoot>.nmr-tabs:first-child{position:absolute;top:-50px;left:var(--nvSegW,420px);margin:0!important;height:36px;align-items:center;display:flex}#nmcRoot>.nmc-chips:first-child:before,#nmwRoot>.nmr-tabs:first-child:before{content:"";width:1px;height:22px;background:#E5DDD8;margin-right:6px}}';
+  document.head.appendChild(st);
+  function med(){ var s = document.getElementById("nmwSeg"); if (!s || !s.lastElementChild) return; var w = s.lastElementChild.getBoundingClientRect().right - s.getBoundingClientRect().left + 14; if (w > 20) document.documentElement.style.setProperty("--nvSegW", Math.round(w) + "px"); }
+  setInterval(med, 800); setTimeout(med, 300);
+})();
