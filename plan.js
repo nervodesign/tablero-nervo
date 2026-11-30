@@ -4730,7 +4730,7 @@
     if (E.mot === "novedades") return h + "Te muestro las novedades que sumamos al catálogo. Las ves acá con precio:";
     return h;
   }
-  function link(){ return "https://nervomayorista.com/?sel=" + E.sel.map(encodeURIComponent).join(",") + "&t=" + encodeURIComponent(titulo()); }
+  function link(){ return "https://nervomayorista.com/?sel=" + E.sel.map(encodeURIComponent).join(".") + "&m=" + ({ nuevas: "n", vendido: "v", novedades: "d", libre: "l" }[E.mot] || "l"); }
   function texto(){ return (E.msg != null ? E.msg : plantilla()) + "\n" + link(); }
   window.__nvMaySel = function(){
     cargar();
