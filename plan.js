@@ -4285,8 +4285,8 @@
     document.querySelectorAll(".bz-host").forEach(function(h){ var sr = h.shadowRoot; if (!sr || (vistos && vistos.has(sr))) return; if (vistos) vistos.add(sr);
       new MutationObserver(pedir).observe(sr, { childList: true, subtree: true }); pedir(); });
   }
-  new MutationObserver(engancharTodo).observe(document.body, { childList: true, subtree: true });
-  engancharTodo();
+  function iniBz(){ try { new MutationObserver(engancharTodo).observe(document.body, { childList: true, subtree: true }); engancharTodo(); } catch(e){} }
+  if (document.body) iniBz(); else document.addEventListener("DOMContentLoaded", iniBz);
 })();
 
 /* ===== Presupuestos en el celu: "Descargar PDF" comparte solo el PDF (sin el link blob: que no abre nada) ===== */
@@ -4550,11 +4550,10 @@
       .then(function(r){ if (r.error){ toast("No se pudo guardar: " + r.error.message); return false; } if (borrar) delete K[o.id]; else K[o.id] = o; return true; });
   }
   function collage(c, tam){
-    var p = P(), fs = (c.productos || []).map(function(x){ return foto(p[x.id]); }).filter(Boolean);
-    if (!fs.length && c.foto) return '<span style="width:' + tam + 'px;height:' + tam + 'px;border-radius:10px;background:#F3ECEA url(\'https://nervomayorista.com/' + esc(c.foto) + '.webp\') center/cover;flex:none"></span>';
-    while (fs.length && fs.length < 4) fs = fs.concat(fs);
-    fs = fs.slice(0, 4);
-    return '<span style="width:' + tam + 'px;height:' + tam + 'px;border-radius:10px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:2px;flex:none;background:#F3ECEA">' + fs.map(function(u){ return '<i style="background:url(\'' + esc(u) + '\') center/cover"></i>'; }).join("") + '</span>';
+    var p = P(), it = (c.productos || []).map(function(x){ return { u: foto(p[x.id]), q: Number(x.q) || 1 }; }).filter(function(x){ return x.u; });
+    if (!it.length && c.foto) return '<span style="width:' + tam + 'px;height:' + tam + 'px;border-radius:10px;background:#F3ECEA url(\'https://nervomayorista.com/' + esc(c.foto) + '.webp\') center/cover;flex:none"></span>';
+    it = it.slice(0, 4); var n = it.length, bs = Math.max(14, Math.round(tam / 7));
+    return '<span style="width:' + tam + 'px;height:' + tam + 'px;border-radius:10px;overflow:hidden;display:grid;grid-template-columns:' + (n <= 1 ? "1fr" : "1fr 1fr") + ';grid-template-rows:' + (n <= 2 ? "1fr" : "1fr 1fr") + ';gap:2px;flex:none;background:#F3ECEA">' + it.map(function(x, k){ return '<i style="position:relative;background:url(\'' + esc(x.u) + '\') center/cover;' + (n === 3 && k === 0 ? "grid-row:span 2;" : "") + '">' + (x.q > 1 ? '<b style="position:absolute;top:' + Math.round(bs / 3) + 'px;right:' + Math.round(bs / 3) + 'px;background:#3A2419;color:#fff;border-radius:99px;font:600 ' + Math.round(bs * 0.75) + 'px/1 Outfit,sans-serif;padding:' + Math.round(bs / 4) + 'px ' + Math.round(bs / 2.5) + 'px">×' + x.q + '</b>' : "") + '</i>'; }).join("") + '</span>';
   }
   function html(){
     if (!CARG){ leer().then(function(){ var b = document.querySelector('.nmc-chips [data-v="comb"].on'); if (b) b.click(); }); return '<div class="nmc-av">Cargando combos…</div>'; }
@@ -4597,7 +4596,7 @@
       '<label class="fl">Nota<input class="in" id="nk-nota" value="' + esc(c.nota) + '"></label>' +
       '<label class="nmc-sw" style="margin-top:6px"><input type="checkbox" id="nk-small"' + (c.small === "SI" ? " checked" : "") + '> Tarjeta chica (combos de un solo modelo)</label>';
     h += '<div class="sec">Qué productos lleva</div><div class="mut" style="margin-bottom:8px">Tocá un producto para sumarlo. Con − y + cambiás cuántas unidades.</div>' +
-      (function(){ var pp = P(), sl = (c.productos || []).filter(function(x){ return pp[x.id]; }); if (!sl.length) return ""; return '<div style="border:1px solid #EFE7E1;border-radius:12px;padding:6px 10px;margin-bottom:10px">' + sl.map(function(x){ var pr = pp[x.id], ms = medsDe(pr); return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #F5EFEA;font-size:13px"><span style="flex:1">' + esc(pr.nombre) + ' <b>×' + (Number(x.q) || 1) + '</b></span>' + (ms.length > 1 ? '<select class="in" data-c="k-med" data-id="' + esc(x.id) + '" style="width:auto;max-width:55%;padding:5px 8px;font-size:12.5px"><option value="">Elegí la medida…</option>' + ms.map(function(r){ return '<option value="' + esc(r.m) + '"' + (x.m === r.m ? " selected" : "") + '>' + esc(r.m) + (r.p ? " · " + plata(r.p) : "") + '</option>'; }).join("") + '</select>' : '<span style="color:#8D827C;font-size:12px">' + esc((ms[0] && ms[0].m) || pr.medida || "") + '</span>') + '</div>'; }).join("") + '</div>'; })() +
+      (function(){ var pp = P(), sl = (c.productos || []).filter(function(x){ return pp[x.id]; }); if (!sl.length) return ""; return '<div style="border:1px solid #EFE7E1;border-radius:12px;padding:6px 10px;margin-bottom:10px">' + sl.map(function(x){ var pr = pp[x.id], ms = medsDe(pr); return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #F5EFEA;font-size:13px"><span style="flex:1">' + esc(pr.nombre) + '</span><span style="display:flex;align-items:center;gap:6px"><button data-c="k-menos" data-id="' + esc(x.id) + '" style="width:26px;height:26px;border-radius:50%;border:1px solid #E6DCD5;background:#fff;cursor:pointer">−</button><b style="min-width:22px;text-align:center">×' + (Number(x.q) || 1) + '</b><button data-c="k-mas" data-id="' + esc(x.id) + '" style="width:26px;height:26px;border-radius:50%;border:1px solid #E6DCD5;background:#fff;cursor:pointer">+</button></span>' + (ms.length > 1 ? '<select class="in" data-c="k-med" data-id="' + esc(x.id) + '" style="width:auto;max-width:55%;padding:5px 8px;font-size:12.5px"><option value="">Elegí la medida…</option>' + ms.map(function(r){ return '<option value="' + esc(r.m) + '"' + (x.m === r.m ? " selected" : "") + '>' + esc(r.m) + (r.p ? " · " + plata(r.p) : "") + '</option>'; }).join("") + '</select>' : '<span style="color:#8D827C;font-size:12px">' + esc((ms[0] && ms[0].m) || pr.medida || "") + '</span>') + '</div>'; }).join("") + '</div>'; })() +
       '<input class="in" id="nk-q" placeholder="Buscar producto…" value="' + esc(ED.q) + '" style="margin-bottom:8px">' +
       '<div class="nmc-fotos" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">' +
       prods().filter(function(x){ return !ED.q || x.nombre.toLowerCase().indexOf(ED.q.toLowerCase()) >= 0 || sel[x.id]; }).map(function(x){
