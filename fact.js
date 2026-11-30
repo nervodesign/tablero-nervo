@@ -39,24 +39,50 @@
     if (!dir && !Object.keys(o).length){ dir = s.split(/\n/).map(function(l){ return l.trim(); }).filter(function(l){ return l && /[a-záéíóúñ]/i.test(l) && !/@/.test(l) && !/^[\d\s+().-]+$/.test(l); }).join(", "); }
     return { nombre: o.nombre || "", doc: String(dni || "").replace(/\D/g, ""), email: String(mail || "").toLowerCase(), dir: dir, tel: o.celular || o.tel || o["teléfono"] || "" };
   }
+  /* cantidad: el primer número del renglón ("[x] 1 · Rafia (30x26cm)" es 1, no 13026) */
+  function cantDe(x){ var m = String(x == null ? "" : x).replace(/\[.?\]/g, " ").match(/\d+/); var n = m ? Number(m[0]) : 1; return n > 0 && n < 1000 ? n : 1; }
+  var CATP = null, CATL = false;
+  function cargarCat(){ if (CATP || CATL || typeof SB === "undefined" || !SB) return; CATL = true;
+    SB.from("registros").select("id,data,borrado").eq("tabla", "may_cat").limit(5000).then(function(r){ var p = {}; (r.data || []).forEach(function(x){ if (!x.borrado && x.data) p[x.id] = x.data; }); CATP = p; if (document.body.classList.contains("nvf-on")) pintar(); }, function(){ CATL = false; }); }
+  function nzP(s){ return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); }
+  /* precio de lista de cada producto (catálogo del tablero), solo para repartir el total en proporción */
+  function pesosDe(ps){
+    var P = CATP || {}; if (!Object.keys(P).length){ try { P = (window.__nvCatDatos && window.__nvCatDatos().P) || {}; } catch(e){ P = {}; } } cargarCat();
+    var cat = Object.keys(P).map(function(k){ return P[k]; }).filter(function(x){ return x && x.nombre; }); if (!cat.length) return null;
+    var out = [];
+    for (var i = 0; i < ps.length; i++){
+      var b = nzP(String(ps[i]).split("·")[0]), mejor = null;
+      cat.forEach(function(x){ var n = nzP(x.nombre); if ((b === n || b.indexOf(n + " ") === 0) && (!mejor || n.length > nzP(mejor.nombre).length)) mejor = x; });
+      var pr = mejor ? (num(mejor.precio) || num(mejor.pvp)) : 0; if (!(pr > 0)) return null; out.push(pr);
+    }
+    return out;
+  }
+  /* reparte el total entre los productos: según el precio de lista si están todos en el catálogo; si no, en partes iguales. El total siempre da exacto. */
+  function repartir(it, tot){
+    var ws = it.length > 1 ? pesosDe(it.map(function(x){ return x.d; })) : null;
+    var base = ws ? it.reduce(function(a, x, i){ return a + ws[i] * x.c; }, 0) : 0;
+    var u = it.reduce(function(a, x){ return a + x.c; }, 0) || 1, acc = 0;
+    it.forEach(function(x, i){
+      if (i === it.length - 1) x.p = Math.round(((tot - acc) / x.c) * 100) / 100;
+      else x.p = ws && base ? Math.round((tot * ws[i] / base) * 100) / 100 : Math.floor((tot / u) * 100) / 100;
+      acc += x.p * x.c;
+    });
+    return it;
+  }
   function itemsMin(v){
     var ps = (Array.isArray(v.prods) ? v.prods : String(v.prods || "").split(/\n/)).map(function(x){ return String(x).replace(/\s*·\s*/, " · "); }).map(function(x){ return x.trim(); }).filter(Boolean);
-    var cs = (Array.isArray(v.cant) ? v.cant : String(v.cant || "").split(/\n/)).map(function(x){ return num(String(x).replace(/\[.?\]/g, "")) || 1; });
+    var cs = (Array.isArray(v.cant) ? v.cant : String(v.cant || "").split(/\n/)).map(cantDe);
     if (!ps.length) ps = ["Productos Nervo Design"];
     /* el envío ya está sumado en el monto a facturar: se descuenta de los productos y va en su propia línea */
     var tot = (num(v.facturar) || num(v.cobrado) || 0) - (num(v.costoEnv) > 0 ? num(v.costoEnv) : 0);
-    var u = ps.reduce(function(a, _, i){ return a + (cs[i] || 1); }, 0) || 1;
-    var unit = Math.floor((tot / u) * 100) / 100, acc = 0;
-    return ps.map(function(p, i){ var c = cs[i] || 1; var pr = i === ps.length - 1 ? Math.round(((tot - acc) / c) * 100) / 100 : unit; acc += pr * c; return { d: p, c: c, p: pr }; });
+    return repartir(ps.map(function(p, i){ return { d: p, c: cs[i] || 1, p: 0 }; }), tot);
   }
   function itemsMay(v){
     var ls = (Array.isArray(v.pedido) ? v.pedido : String(v.pedido || "").split(/\n|,(?=\s*\*)/)).map(function(x){ return x.trim(); }).filter(Boolean);
     var tot = num(v.sena) + num(v.saldo);
-    var it = ls.map(function(l){ var m = l.match(/^\*?\s*(\d+)\s*[x×]?\s*(.+)$/i); return m ? { d: m[2].trim(), c: Number(m[1]), p: 0 } : { d: l.replace(/^\*\s*/, ""), c: 1, p: 0 }; });
+    var it = ls.map(function(l){ var m = l.match(/^\*?\s*(\d+)\s*[x×]?\s*(.+)$/i); return m ? { d: m[2].trim(), c: Number(m[1]) || 1, p: 0 } : { d: l.replace(/^\*\s*/, ""), c: 1, p: 0 }; });
     if (!it.length) it = [{ d: "Pedido mayorista", c: 1, p: 0 }];
-    var u = it.reduce(function(a, x){ return a + x.c; }, 0) || 1, unit = Math.floor((tot / u) * 100) / 100, acc = 0;
-    it.forEach(function(x, i){ x.p = i === it.length - 1 ? Math.round(((tot - acc) / x.c) * 100) / 100 : unit; acc += x.p * x.c; });
-    return it;
+    return repartir(it, tot);
   }
   /* las ventas se leen siempre frescas de la base (entran solas las nuevas, sin tener que abrir Nervo 2026) */
   var FRESCO = null, FRT = 0, FRSIG = "";
