@@ -102,7 +102,7 @@
   }
   setInterval(function(){ if (document.body.classList.contains("nvf-on") && !document.hidden) refrescarBase(); }, 20000);
   function ventas(){
-    refrescarBase(); var B = FRESCO || (window.__nv && window.__nv.S && window.__nv.S.bzData); if (!B) return null;
+    refrescarBase(); cargarCat(); var B = FRESCO || (window.__nv && window.__nv.S && window.__nv.S.bzData); if (!B) return null;
     var S = window.__nv.S, out = [];
     (B.min || []).forEach(function(v){
       if (!v.fecha || String(v.fecha).slice(0, 7) !== MES) return;
