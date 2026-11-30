@@ -4684,7 +4684,7 @@
     var doc = { num: p.num, titulo: "PEDIDO WEB", archivo: "pedido-web", tipo: "mayorista", fecha: dia(p.fecha),
       cliente: (function(){ var c0 = { nombre: p.nombre || "", tel: p.tel || "", email: p.mail || "", dir: p.dir || "", cuit: p.cuit || "" }; try { if (/•/.test(c0.email)){ var t8 = String(p.tel || "").replace(/\D/g, "").slice(-8), mc = t8.length === 8 && (window.__nv.S.mayclientes || []).find(function(x){ return String(x.tel || "").replace(/\D/g, "").slice(-8) === t8; }); c0.email = mc && mc.email ? mc.email : ""; } } catch(e){} return c0; })(),
       items: (p.items || []).map(function(it){ return { n: String(it.n || "") + (it.v && it.v !== "—" ? " · " + it.v : ""), p: Number(it.p) || 0, c: Number(it.q) || 0, d: 0 }; }),
-      conds: { dg: 0, senia: 0, dt: 0, cuotas: 0, validez: "", notas: p.nota || "", entrega: "" } };
+      conds: { dg: 0, senia: Math.round((p.items || []).reduce(function(a, it){ return a + (Number(it.p) || 0) * (Number(it.q) || 0); }, 0) * 0.6), dt: 0, cuotas: 0, validez: "", notas: p.nota || "", entrega: "" } };
     GEN(doc);
   };
 })();
@@ -4891,7 +4891,7 @@
       f(7,"b"); tc(BTN); doc.text(title,x+5,y+6.5,{charSpace:0.9}); let ly=y+12.5; lines.forEach((l,i)=>{ f(i===0?10:8.5,i===0?"b":null); tc(i===0?INK:MUT); doc.text(doc.splitTextToSize(l,bw-10)[0],x+5,ly); ly+=4.8; }); return h; };
     const c=p.cliente||{};
     const h1=box(M,"CLIENTE",[c.nombre||"—", c.tel, c.email, c.dir, c.cuit?"CUIT/DNI "+c.cuit:""].filter(Boolean));
-    const h2=box(M+bw+6,"DETALLE",["Cliente "+(p.tipo==="minorista"?"minorista":"mayorista"), "Fecha: "+fecha, p.conds.validez?"Validez: "+p.conds.validez:"", (p.cliente||{}).envio?"Envío: "+p.cliente.envio:"", p.conds.entrega?"Entrega: "+p.conds.entrega:"", t.unid+" unidades"].filter(Boolean));
+    const h2=box(M+bw+6,"DETALLE",[(p.titulo==="PEDIDO WEB"?"Pedido web N° "+num:"Cliente "+(p.tipo==="minorista"?"minorista":"mayorista")), "Fecha: "+fecha, p.conds.validez?"Validez: "+p.conds.validez:"", (p.cliente||{}).envio?"Envío: "+p.cliente.envio:"", p.conds.entrega?"Entrega: "+p.conds.entrega:"", t.unid+" unidades"].filter(Boolean));
     y+=Math.max(h1,h2)+9;
     
     const X={n:M+4, pr:M+118, c:M+132, d:M+150, s:RX-3};
@@ -4912,7 +4912,7 @@
     lin("Subtotal",pzM(t.sub)); if(t.dg) lin("Descuento "+fmtAR(t.dg)+"%","- "+pzM(t.dm));
     ty+=4;
     const band=(a,b,col)=>{ fc(col); doc.roundedRect(tx-4,ty-5,84,9.5,1.8,1.8,"F"); f(10,"b"); tc(col===INK?WHITE:INK); doc.text(a,tx,ty+1,{charSpace:0.4}); tr(b,RX-2,ty+1); ty+=13; };
-    if(p.tipo==="mayorista"){ band("TOTAL",pzM(t.total),INK); if(t.senia){ lin("Seña",pzM(t.senia)); ty+=3; band("SALDO A PAGAR",pzM(t.saldo),ARENA); } }
+    if(p.tipo==="mayorista"){ band("TOTAL",pzM(t.total),INK); if(t.senia){ lin(p.titulo==="PEDIDO WEB"?"Seña 60%":"Seña",pzM(t.senia)); ty+=3; band(p.titulo==="PEDIDO WEB"?"SALDO 40% · ANTES DEL ENVÍO":"SALDO A PAGAR",pzM(t.saldo),ARENA); } }
     else { band("LISTA / TARJETA",pzM(t.total),INK); band("TRANSFERENCIA -"+fmtAR(t.dt)+"%",pzM(t.transf),ARENA);
       if(t.cu){ f(8.5); tc(MUT); [3,6,9].filter(n=>n<=t.cu).forEach(n=>{ doc.text(n+" cuotas sin interés de "+pzM(t.total/n),tx,ty); ty+=4.8; }); ty+=1.2; } }
     y=ty+4;
