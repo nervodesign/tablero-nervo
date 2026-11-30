@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796070684333"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796070876539"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -4781,7 +4781,6 @@ function renderPres(list){
     return PZ_FONTS;
   }
   function pzLogoPNG(bg,fg){ const c=document.createElement("canvas"); c.width=501; c.height=425; const x=c.getContext("2d"); x.fillStyle=bg||"#F3ECE3"; x.fillRect(0,0,501,425); x.fillStyle=fg||"#684F3A"; x.fill(new Path2D(PZ_LOGO)); return c.toDataURL("image/jpeg",0.92); }
-  window.__nvPzPDF=p=>pzPDF(p);
   async function pzPDF(p){
     if(!p.items.length){ toast("Agregá al menos un producto."); return; }
     try{ await pzLib(); }catch(e){ toast("No pude cargar el generador de PDF. Revisá la conexión."); return; }
@@ -4800,7 +4799,7 @@ function renderPres(list){
     f(15,"l"); tc(LOGO); doc.text(String(E.nombre||"Nervo Design").toUpperCase(),M+27,19,{charSpace:1.6});
     f(6.8); tc(MUT); doc.text("ILUMINACIÓN & DECO",M+27,24,{charSpace:1.4});
     f(7.8); tc(MUT); let hy=31; [[E.tel,E.email].filter(Boolean).join("   ·   "), [E.web,E.dir,E.cuit?"CUIT "+E.cuit:""].filter(Boolean).join("   ·   ")].filter(Boolean).forEach(l=>{ doc.text(l,M+27,hy); hy+=4.2; });
-    f(7.5,"b"); tc(BTN); tr(p.titulo||"PRESUPUESTO",RX,16,1.2);
+    f(7.5,"b"); tc(BTN); tr("PRESUPUESTO",RX,16,1.2);
     f(21,"b"); tc(INK); tr("N° "+num,RX,25.5);
     f(8); tc(MUT); tr("Fecha "+fecha,RX,31.5); if(p.conds.validez) tr("Válido por "+p.conds.validez,RX,35.7);
     let y=54;
@@ -4853,7 +4852,7 @@ function renderPres(list){
     const pages=doc.getNumberOfPages();
     for(let i=1;i<=pages;i++){ doc.setPage(i); dc(LINE); doc.setLineWidth(0.3); doc.line(M,H-12,RX,H-12); f(7.3); tc(MUT);
       doc.text([E.nombre,E.tel,E.email,E.web].filter(Boolean).join("  ·  "),M,H-7.5); tr("Página "+i+" de "+pages,RX,H-7.5); }
-    const fn=(p.archivo||"presupuesto")+"-"+(p.num||"borrador")+"-"+(String(c.nombre||"cliente").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/gi,"-").toLowerCase())+".pdf";
+    const fn="presupuesto-"+(p.num||"borrador")+"-"+(String(c.nombre||"cliente").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/gi,"-").toLowerCase())+".pdf";
     try{ doc.save(fn); }catch(e){ window.open(doc.output("bloburl"),"_blank"); }
   }
 
