@@ -3383,7 +3383,7 @@
           '<div class="nmw-acts">' + (wa ? '<a class="wa" href="https://wa.me/' + wa + '" target="_blank" rel="noopener">Escribirle por WhatsApp</a>' : "") +
           (p.mail ? '<a href="mailto:' + esc(p.mail) + '">Mail</a>' : "") +
           '<select data-a="est" data-id="' + p.id + '">' + Object.keys(EST).map(function(k){ return '<option value="' + k + '"' + ((p.estado || "nuevo") === k ? " selected" : "") + '>' + EST[k][0] + '</option>'; }).join("") + '</select>' +
-          '<button data-a="nota" data-id="' + p.id + '">✎ Nota</button><button data-a="pdf" data-id="' + p.id + '">📄 Detalle PDF' + (p.num ? ' · N° ' + p.num : '') + '</button></div></div>';
+          '<button data-a="nota" data-id="' + p.id + '">✎ Nota</button><button data-a="edit" data-id="' + p.id + '">✎ Editar pedido</button><button data-a="pdf" data-id="' + p.id + '">📄 Detalle PDF' + (p.num ? ' · N° ' + p.num : '') + '</button></div></div>';
       });
     } else if (V.sub === "car"){
       h += '<div class="nmw-info">Gente que armó un carrito y no lo mandó (hace más de 30 minutos). Si dejó el nombre o el teléfono en el formulario, aparece acá para escribirle.</div>';
@@ -3414,6 +3414,7 @@
     var el = e.target.closest("[data-a]"); if (!el || !ROOT.contains(el)) return;
     var a = el.dataset.a, id = el.dataset.id;
     if (a === "sub"){ V.sub = el.dataset.v; pintar(); }
+    if (a === "edit" && window.__nvPedEd){ window.__nvPedEd(PED, id, guardar, pintar); return; }
     if (a === "pdf" && window.__nvPedPDF){ window.__nvPedPDF(PED, id, guardar); return; }
     if (a === "nota"){ var p = PED[id]; var n = window.prompt("Nota del pedido", p.nota || ""); if (n == null) return; p.nota = n.trim(); guardar("may_pedidos", p).then(pintar); }
     if (a === "ocultar"){ var w = WEB[id]; if (!confirm("¿Sacar este carrito de la lista? (no se borra, solo deja de aparecer)")) return; w.oculto = true; guardar("may_web", w).then(pintar); pintar(); }
@@ -4937,4 +4938,89 @@
     try{ doc.save(fn); }catch(e){ window.open(doc.output("bloburl"),"_blank"); }
   }
   window.__nvPzPDF2 = function(p){ return pzPDF(p); };
+})();
+
+/* ===== Web mayorista → Pedidos: editar un pedido (cantidades, precios, sacar o sumar productos) sin rehacerlo ===== */
+(function(){
+  if (window.__nvPedEd) return;
+  var st = document.createElement("style");
+  st.textContent = "#npeSh{position:fixed;inset:0;background:rgba(40,30,24,.35);z-index:9990}" +
+    "#npeDr{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:#fff;z-index:9991;display:flex;flex-direction:column;font-family:Outfit,system-ui,sans-serif;color:#2B201C;box-shadow:-10px 0 30px rgba(0,0,0,.12)}" +
+    "#npeDr .hd{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid #F0E8E3}#npeDr .hd b{font-size:17px}#npeDr .hd button{border:0;background:none;font-size:20px;cursor:pointer;color:#8D827C}" +
+    "#npeDr .bd{flex:1;overflow:auto;padding:12px 18px}#npeDr .ft{display:flex;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid #F0E8E3}" +
+    "#npeDr .it{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:10px 0;border-bottom:1px solid #F5EFEA}" +
+    "#npeDr input,#npeDr select{border:1px solid #EAE1DB;border-radius:9px;padding:7px 9px;font:inherit;font-size:13.5px;background:#fff;color:#2B201C;box-sizing:border-box;width:100%}" +
+    "#npeDr .q{display:flex;align-items:center;gap:6px}#npeDr .q button{width:30px;height:30px;border-radius:50%;border:1px solid #E6DCD5;background:#fff;cursor:pointer;font-size:15px}#npeDr .q b{min-width:26px;text-align:center}" +
+    "#npeDr .row{display:flex;gap:8px;align-items:center}#npeDr .mut{font-size:12px;color:#8D827C}#npeDr .sec{font-size:11px;letter-spacing:.12em;color:#A88468;font-weight:600;margin:16px 0 6px}" +
+    "#npeDr .del{border:0;background:none;color:#A33;cursor:pointer;font-size:12.5px}#npeDr .res{border:1px solid #F0E8E3;border-radius:10px;margin-top:6px}#npeDr .res>div{display:flex;gap:8px;align-items:center;padding:7px 9px;border-bottom:1px solid #F5EFEA;font-size:13px}" +
+    "#npeDr .res i{width:34px;height:40px;border-radius:6px;background:#F3ECEA center/cover;flex:none}#npeDr .b{border:1px solid #E6DCD5;background:#fff;border-radius:10px;padding:9px 14px;font:inherit;font-size:13.5px;cursor:pointer}#npeDr .b.pri{background:#3A2419;color:#fff;border-color:#3A2419}" +
+    "#npeDr .tot{margin-left:auto;font-size:16px;font-weight:600}";
+  document.head.appendChild(st);
+  var ED = null, CAT = null;
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function num(v){ var n = Number(String(v == null ? "" : v).replace(/[^\d.-]/g, "")); return isFinite(n) ? n : 0; }
+  function plata(n){ return "$ " + Math.round(num(n)).toLocaleString("es-AR"); }
+  function foto(p){ if (!p) return ""; var g = (p.galeria || []).filter(function(x){ return x && x.t !== "vid"; })[0]; return g ? g.u : (p.foto ? "https://nervomayorista.com/" + p.foto + ".webp" : ""); }
+  function meds(p){ var ms = p && p.medidas_precio, out = []; if (Array.isArray(ms)) ms.forEach(function(m){ if (m && (m.m || m.medida)) out.push({ m: String(m.m || m.medida), p: num(m.p || m.precio) }); }); else String(ms || "").split("|").forEach(function(s){ var i = s.lastIndexOf(":"); var m = (i > 0 ? s.slice(0, i) : s).trim(); if (m) out.push({ m: m, p: i > 0 ? num(s.slice(i + 1)) : 0 }); }); return out; }
+  function vars(p){ var v = p && p.variantes; if (Array.isArray(v)) return v.filter(Boolean); return String(v || "").split(/[|,]/).map(function(x){ return x.trim(); }).filter(Boolean); }
+  function cargarCat(){ if (CAT || !window.__sb) return Promise.resolve(); return window.__sb.from("registros").select("id,data,borrado").eq("tabla", "may_cat").limit(5000).then(function(r){ CAT = {}; (r.data || []).forEach(function(x){ if (!x.borrado && x.data && x.data.nombre){ var o = x.data; o.id = x.id; CAT[x.id] = o; } }); }); }
+  function total(){ return ED.items.reduce(function(a, it){ return a + num(it.p) * (num(it.q) || 0); }, 0); }
+  function cerrar(){ ["npeSh", "npeDr"].forEach(function(i){ var e = document.getElementById(i); if (e) e.remove(); }); ED = null; }
+  function pintar(){
+    var d = document.getElementById("npeDr"); if (!d || !ED) return;
+    var sc = (d.querySelector(".bd") || {}).scrollTop || 0;
+    var h = '<div class="hd"><b>Editar pedido' + (ED.p.num ? " N° " + esc(ED.p.num) : "") + ' · ' + esc(ED.p.nombre || "") + '</b><button data-e="x">✕</button></div><div class="bd">';
+    h += '<div class="mut">Cambiá cantidades o precios, sacá o sumá productos. El pedido original queda guardado por las dudas.</div>';
+    h += ED.items.map(function(it, i){
+      return '<div class="it"><div><input data-f="n" data-i="' + i + '" value="' + esc(it.n) + '"><div class="row" style="margin-top:6px"><input data-f="v" data-i="' + i + '" placeholder="Medida / color" value="' + esc(it.v && it.v !== "—" ? it.v : "") + '"><input data-f="p" data-i="' + i + '" inputmode="numeric" style="max-width:120px" value="' + esc(it.p ? Math.round(num(it.p)) : "") + '" placeholder="Precio"></div></div>' +
+        '<div style="text-align:right"><div class="q"><button data-e="menos" data-i="' + i + '">−</button><b>' + (num(it.q) || 0) + '</b><button data-e="mas" data-i="' + i + '">+</button></div><div class="mut" style="margin-top:6px" data-sub="' + i + '">' + plata(num(it.p) * (num(it.q) || 0)) + '</div><button class="del" data-e="del" data-i="' + i + '">Sacar</button></div></div>';
+    }).join("") || '<div class="mut" style="padding:14px 0">No quedó ningún producto.</div>';
+    h += '<div class="sec">SUMAR UN PRODUCTO</div><input data-f="q" placeholder="Buscar producto del catálogo…" value="' + esc(ED.q) + '">';
+    if (ED.q && CAT){
+      var q = ED.q.toLowerCase(), rs = Object.keys(CAT).map(function(k){ return CAT[k]; }).filter(function(p){ return p.activo !== "NO" && String(p.nombre).toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+      h += '<div class="res">' + (rs.map(function(p){ var ms = meds(p), vs = vars(p);
+        return '<div><i style="background-image:url(\'' + esc(foto(p)) + '\')"></i><span style="flex:1">' + esc(p.nombre) + '</span>' +
+          (ms.length > 1 ? '<select data-ms="' + esc(p.id) + '" style="width:auto;max-width:130px">' + ms.map(function(m){ return '<option value="' + esc(m.m) + '">' + esc(m.m) + (m.p ? " · " + plata(m.p) : "") + '</option>'; }).join("") + '</select>' : "") +
+          (vs.length > 1 ? '<select data-vs="' + esc(p.id) + '" style="width:auto;max-width:130px">' + vs.map(function(v){ return '<option>' + esc(v) + '</option>'; }).join("") + '</select>' : "") +
+          '<button class="b" data-e="add" data-id="' + esc(p.id) + '" style="padding:6px 10px">+ Sumar</button></div>'; }).join("") || '<div class="mut">No encontré ese producto.</div>') + '</div>';
+    }
+    h += '</div><div class="ft"><button class="b" data-e="x">Cancelar</button><span class="tot" id="npeTot">Total ' + plata(total()) + '</span><button class="b" data-e="ok">Guardar</button><button class="b pri" data-e="okpdf">Guardar y generar PDF</button></div>';
+    d.innerHTML = h; var bd = d.querySelector(".bd"); if (bd) bd.scrollTop = sc;
+  }
+  window.__nvPedEd = function(PED, id, guardar, repintar){
+    var p = PED[id]; if (!p) return;
+    cerrar(); ED = { p: p, id: id, PED: PED, items: JSON.parse(JSON.stringify(p.items || [])), q: "", guardar: guardar, repintar: repintar };
+    var sh = document.createElement("div"); sh.id = "npeSh"; sh.onclick = cerrar; document.body.appendChild(sh);
+    var d = document.createElement("div"); d.id = "npeDr"; document.body.appendChild(d);
+    d.addEventListener("click", function(e){
+      var el = e.target.closest("[data-e]"); if (!el || !ED) return; var a = el.dataset.e, i = Number(el.dataset.i);
+      if (a === "x") return cerrar();
+      if (a === "mas"){ ED.items[i].q = (num(ED.items[i].q) || 0) + 1; pintar(); }
+      if (a === "menos"){ ED.items[i].q = Math.max(1, (num(ED.items[i].q) || 1) - 1); pintar(); }
+      if (a === "del"){ ED.items.splice(i, 1); pintar(); }
+      if (a === "add"){
+        var pr = CAT && CAT[el.dataset.id]; if (!pr) return; var ms = meds(pr), vs = vars(pr);
+        var sm = d.querySelector('[data-ms="' + el.dataset.id + '"]'), sv = d.querySelector('[data-vs="' + el.dataset.id + '"]');
+        var m = sm ? ms.find(function(x){ return x.m === sm.value; }) : ms[0];
+        var v = [m && m.m, sv ? sv.value : (vs[0] || "")].filter(Boolean).join(" · ");
+        ED.items.push({ n: pr.nombre, v: v || "—", q: 1, p: (m && m.p) || num(pr.precio) }); ED.q = ""; pintar();
+      }
+      if (a === "ok" || a === "okpdf"){
+        var P = ED.p, items = ED.items.filter(function(it){ return (num(it.q) || 0) > 0 && String(it.n || "").trim(); });
+        if (!P.itemsOrig){ P.itemsOrig = JSON.parse(JSON.stringify(P.items || [])); P.totalOrig = P.total; }
+        P.items = items.map(function(it){ return { n: String(it.n).trim(), v: String(it.v || "").trim() || "—", q: num(it.q), p: num(it.p) }; });
+        P.total = P.items.reduce(function(a, it){ return a + it.p * it.q; }, 0); P.editado = Date.now();
+        var g = ED.guardar, rp = ED.repintar, PD = ED.PED, pid = ED.id; el.disabled = true; el.textContent = "Guardando…";
+        Promise.resolve(g("may_pedidos", P)).then(function(){ cerrar(); if (rp) rp(); if (a === "okpdf" && window.__nvPedPDF) window.__nvPedPDF(PD, pid, g); });
+      }
+    });
+    d.addEventListener("input", function(e){
+      var el = e.target, f = el.dataset && el.dataset.f; if (!f || !ED) return;
+      if (f === "q"){ ED.q = el.value; cargarCat().then(function(){ clearTimeout(window.__npeT); window.__npeT = setTimeout(function(){ pintar(); var qi = document.querySelector('#npeDr [data-f="q"]'); if (qi){ qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }, 200); }); return; }
+      var i = Number(el.dataset.i); if (!ED.items[i]) return;
+      ED.items[i][f] = f === "p" ? num(el.value) : el.value;
+      if (f === "p"){ var s = document.querySelector('#npeDr [data-sub="' + i + '"]'); if (s) s.textContent = plata(num(ED.items[i].p) * (num(ED.items[i].q) || 0)); var t = document.getElementById("npeTot"); if (t) t.textContent = "Total " + plata(total()); }
+    });
+    cargarCat(); pintar();
+  };
 })();
