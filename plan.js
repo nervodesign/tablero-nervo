@@ -3283,7 +3283,7 @@
   if (window.__nvMayWeb) return; window.__nvMayWeb = 1;
   var LSV = "nvMayVista";
   var PED = {}, WEB = {}, LOADED = false, BUSY = false, ROOT = null, SEG = null;
-  var V = { vista: "", sub: "ped", ver: {} };
+  var V = { vista: "", sub: "res", ver: {} };
   try { V.vista = localStorage.getItem(LSV) || ""; } catch(e){}
   var EST = { nuevo: ["Nuevo", "#F3E4EA", "#8A4F65"], contactado: ["Contactado", "#E4ECF5", "#46618A"], confirmado: ["Confirmado", "#E2EBDB", "#3F5E31"], enviado: ["Enviado", "#ECE4DB", "#5A4334"], cancelado: ["Cancelado", "#F1EDE9", "#7A6D64"] };
 
@@ -3369,6 +3369,8 @@
       '<div data-a="sub" data-v="ped" class=""><b>' + nuevos + '</b><small>pedidos sin responder</small></div>' +
       '<div data-a="sub" data-v="car" class="' + (V.sub === "car" ? "on" : "") + '"><b>' + ab.length + '</b><small>carritos abandonados</small></div>' +
       '<div data-a="sub" data-v="vis" class="' + (V.sub === "vis" ? "on" : "") + '"><b>' + vis7 + '</b><small>visitantes en 7 días</small></div></div>';
+    if (window.__nvMayTabs) h = window.__nvMayTabs(V.sub, { nuevos: nuevos });
+    if (V.sub === "res" && window.__nvMayRes) return h + (LOADED ? window.__nvMayRes(WEB, PED) : '<div class="nmw-empty">Cargando…</div>');
     if (!LOADED) return h + '<div class="nmw-empty">Cargando…</div>';
     if (V.sub === "ped"){
       if (!peds.length) h += '<div class="nmw-empty">Todavía no entró ningún pedido desde nervomayorista.com. Cuando un mayorista mande el carrito, aparece acá y les avisa en el chat #may.</div>';
@@ -4392,4 +4394,126 @@
   }
   setInterval(pintar, 350);
   document.addEventListener("input", function(e){ if (e.target && (e.target.id === "nms-tit" || e.target.id === "nms-desc")) pintar(); }, true);
+})();
+
+/* ===== Mayoristas → Web mayorista: "Resumen" con datos de la web (visitas, lo más visto, lo más agregado, carritos sin enviar) ===== */
+(function(){
+  if (window.__nvMayResOk) return; window.__nvMayResOk = 1;
+  var CSS = [
+    "#nmwRoot .nmr-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}",
+    "#nmwRoot .nmr-tabs button{border:1px solid #EFE3E7;background:#fff;border-radius:999px;font:inherit;font-size:13px;padding:6px 13px;color:#5E4B3E;cursor:pointer}",
+    "#nmwRoot .nmr-tabs button.on{background:#FCE4EE;border-color:#F2BCD0;color:#8E3C5E;font-weight:500}",
+    "#nmwRoot .nmr-tabs i{font-style:normal;background:#E79BB8;color:#fff;border-radius:99px;font-size:11px;padding:0 6px;margin-left:5px}",
+    ".nmr-per{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}.nmr-per button{border:1px solid #EEE6E2;background:#fff;border-radius:999px;font:inherit;font-size:12.5px;padding:5px 12px;color:#5E4B3E;cursor:pointer}.nmr-per button.on{background:#FCE4EE;border-color:#F2BCD0;color:#8E3C5E;font-weight:500}",
+    ".nmr-ks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}",
+    ".nmr-k{background:#fff;border:1px solid #F1E6EA;border-radius:14px;padding:12px 14px 12px 18px;position:relative}.nmr-k:before{content:'';position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:3px;background:#EBA7C0}",
+    ".nmr-k b{font-size:24px;font-weight:600;display:block;color:#241C17}.nmr-k small{font-size:12.5px;color:#7A6D64}.nmr-k i{font-style:normal;font-size:11px;background:#FCE4EE;color:#8E3C5E;border-radius:99px;padding:1px 6px;margin-left:6px}",
+    ".nmr-g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}",
+    ".nmr-c{background:#fff;border:1px solid #F1E6EA;border-radius:16px;padding:14px 16px}",
+    ".nmr-c h3{font-size:15px;font-weight:600;margin:0 0 2px}.nmr-c p.s{font-size:12px;color:#8D827C;margin:0 0 8px}",
+    ".nmr-r{display:grid;grid-template-columns:44px minmax(0,1fr) 110px 34px;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #F6EFF1;font-size:13.5px}.nmr-r:last-child{border:0}",
+    ".nmr-r .f{width:44px;height:54px;border-radius:8px;background:#F3ECEA center/cover}.nmr-r span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    ".nmr-bar{height:7px;border-radius:4px;background:#F8EEF1;position:relative}.nmr-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#EBA7C0}",
+    ".nmr-r b{text-align:right;font-weight:600}",
+    ".nmr-cart{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 110px 100px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #F6EFF1;font-size:13.5px}.nmr-cart:last-of-type{border:0}",
+    ".nmr-cart small{color:#8D827C;display:block;font-size:12px}.nmr-cart .tot{text-align:right;font-weight:600}",
+    ".nmr-mini{display:flex;gap:4px;margin-bottom:3px}.nmr-mini span{width:26px;height:32px;border-radius:5px;background:#F3ECEA center/cover}",
+    ".nmr-wa{border:1px solid #BFDCC3;color:#2F6A3A;background:#F1F8F2;border-radius:99px;padding:5px 10px;font-size:12px;text-align:center;font-weight:500;text-decoration:none;display:block}",
+    ".nmr-pill{font-size:11px;padding:4px 8px;border-radius:99px;background:#FCE4EE;color:#8E3C5E;text-align:center}",
+    ".nmr-fu{font-size:12px;color:#8D827C;display:flex;gap:16px;flex-wrap:wrap;margin-top:8px}",
+    ".nmr-vac{font-size:13px;color:#ABA097;padding:10px 0;line-height:1.5}",
+    ".nmr-mas{border:0;background:none;font:inherit;font-size:12.5px;color:#8E3C5E;cursor:pointer;padding:6px 0 0}",
+    "@media (max-width:760px){.nmr-ks{grid-template-columns:repeat(2,minmax(0,1fr))}.nmr-g{grid-template-columns:1fr}.nmr-cart{grid-template-columns:1fr auto}.nmr-cart>div:nth-child(2){grid-column:1/-1;order:3}}"
+  ].join("");
+  var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+
+  var PER = "7", CAT = null, VIS = null, CARG = false, T = 0;
+  try { PER = localStorage.getItem("nvMayPer") || "7"; } catch(e){}
+  function sb(){ return window.__sb; }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function plata(n){ return "$ " + Math.round(Number(n) || 0).toLocaleString("es-AR"); }
+  function nz(s){ return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim(); }
+  function hace(ts){ if (!ts) return ""; var m = Math.round((Date.now() - ts) / 60000); if (m < 60) return "hace " + Math.max(1, m) + " min"; var h = Math.round(m / 60); if (h < 24) return "hace " + h + " h"; var d = Math.round(h / 24); return d === 1 ? "ayer" : "hace " + d + " días"; }
+  function waNum(t){ var d = String(t || "").replace(/\D/g, ""); if (!d) return ""; if (d.indexOf("54") === 0) d = d.slice(2); if (d.charAt(0) === "0") d = d.slice(1); if (d.charAt(0) !== "9") d = "9" + d; d = d.replace(/^9(\d{2,4})15/, "9$1"); return "54" + d; }
+  function dominio(r){ try { return r ? new URL(r).hostname.replace(/^www\./, "") : ""; } catch(e){ return ""; } }
+  function fotoP(p){ if (!p) return ""; var g = (p.galeria || []).filter(function(x){ return x && x.t !== "vid"; })[0]; return g ? g.u : (p.foto ? "https://nervomayorista.com/" + p.foto + ".webp" : ""); }
+  function repintar(){ var b = document.querySelector('#nmwRoot .nmr-tabs [data-v="res"].on'); if (b) b.click(); }
+  function cargar(){
+    if (CARG || !sb() || Date.now() - T < 60000) return; CARG = true; T = Date.now();
+    Promise.all([
+      sb().from("registros").select("id,data,borrado").eq("tabla", "may_cat").limit(5000),
+      sb().from("registros").select("id,data,borrado").eq("tabla", "may_vistas").order("id", { ascending: false }).limit(5000)
+    ]).then(function(rs){
+      var c = {}; (rs[0].data || []).forEach(function(x){ if (!x.borrado && x.data){ var o = x.data; o.id = x.id; c[x.id] = o; } });
+      CAT = c; VIS = (rs[1].data || []).filter(function(x){ return !x.borrado && x.data; }).map(function(x){ return x.data; });
+      CARG = false; repintar();
+    }, function(){ CARG = false; });
+  }
+  function desde(){
+    var n = new Date();
+    if (PER === "hoy") return new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+    if (PER === "mes") return new Date(n.getFullYear(), n.getMonth(), 1).getTime();
+    return Date.now() - Number(PER) * 864e5;
+  }
+  function diaLocal(ts){ var d = new Date(ts); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function porNombre(n){ if (!CAT) return null; var b = nz(n), mejor = null; Object.keys(CAT).forEach(function(k){ var x = CAT[k], m = nz(x.nombre); if (m && (b === m || b.indexOf(m + " ") === 0) && (!mejor || m.length > nz(mejor.nombre).length)) mejor = x; }); return mejor; }
+  function lista(rows, vacio){
+    if (!rows.length) return '<div class="nmr-vac">' + vacio + '</div>';
+    var max = rows[0].n || 1;
+    return rows.map(function(r){ return '<div class="nmr-r"><span class="f" style="background-image:url(\'' + esc(r.f) + '\')"></span><span class="n" title="' + esc(r.t) + '">' + esc(r.t) + '</span><div class="nmr-bar"><i style="width:' + Math.max(6, Math.round(100 * r.n / max)) + '%"></i></div><b>' + r.n + '</b></div>'; }).join("");
+  }
+
+  window.__nvMayTabs = function(sub, n){
+    var t = [["res", "Resumen", 0], ["ped", "Pedidos", n.nuevos], ["car", "Carritos sin enviar", 0], ["vis", "Visitantes", 0]];
+    return '<div class="nmr-tabs">' + t.map(function(x){ return '<button data-a="sub" data-v="' + x[0] + '" class="' + (sub === x[0] ? "on" : "") + '">' + x[1] + (x[2] ? '<i>' + x[2] + ' nuevo' + (x[2] > 1 ? 's' : '') + '</i>' : "") + '</button>'; }).join("") + '</div>';
+  };
+  window.__nvMayRes = function(WEB, PED){
+    cargar();
+    var ini = desde(), dIni = diaLocal(ini), lim30 = Date.now() - 30 * 60000;
+    var webs = Object.keys(WEB).map(function(k){ return WEB[k]; }), peds = Object.keys(PED).map(function(k){ return PED[k]; });
+    var visit = webs.filter(function(w){ return (w.ultima || 0) >= ini; });
+    var armaron = webs.filter(function(w){ return (w.carritoAt || 0) >= ini && ((w.carrito || []).length || (w.pedidos || []).length); });
+    var mand = peds.filter(function(p){ return (p.fecha || 0) >= ini && p.estado !== "cancelado"; });
+    var ab = webs.filter(function(w){ return !w.oculto && (w.carrito || []).length && (w.carritoAt || 0) >= ini && (w.carritoAt || 0) < lim30; }).sort(function(a, b){ return (b.carritoAt || 0) - (a.carritoAt || 0); });
+    var vv = (VIS || []).filter(function(v){ return String(v.d) >= dIni; }), totV = vv.reduce(function(a, v){ return a + (Number(v.n) || 0); }, 0);
+    var porPid = {}; vv.forEach(function(v){ porPid[v.pid] = (porPid[v.pid] || 0) + (Number(v.n) || 0); });
+    var masV = Object.keys(porPid).map(function(pid){ var p = CAT && CAT[pid]; return { t: p ? p.nombre : pid, f: fotoP(p), n: porPid[pid] }; }).sort(function(a, b){ return b.n - a.n; }).slice(0, 6);
+    var ag = {};
+    function sumar(its){ (its || []).forEach(function(it){ var k = String(it.n || "").trim(); if (!k) return; ag[k] = (ag[k] || 0) + (Number(it.q) || 0); }); }
+    webs.forEach(function(w){ if ((w.carritoAt || 0) >= ini) sumar(w.carrito); });
+    mand.forEach(function(p){ sumar(p.items); });
+    var masA = Object.keys(ag).map(function(k){ return { t: k, f: fotoP(porNombre(k)), n: ag[k] }; }).filter(function(x){ return x.n > 0; }).sort(function(a, b){ return b.n - a.n; }).slice(0, 6);
+    var pct = armaron.length ? Math.round(100 * mand.length / armaron.length) : 0;
+    var h = '<div class="nmr-per">' + [["hoy", "Hoy"], ["7", "7 días"], ["30", "30 días"], ["mes", "Este mes"]].map(function(x){ return '<button data-nmr-per="' + x[0] + '" class="' + (PER === x[0] ? "on" : "") + '">' + x[1] + '</button>'; }).join("") + '</div>';
+    h += '<div class="nmr-ks">' +
+      '<div class="nmr-k"><b>' + visit.length + '</b><small>visitantes</small></div>' +
+      '<div class="nmr-k"><b>' + (VIS ? totV : "…") + '</b><small>productos vistos</small></div>' +
+      '<div class="nmr-k"><b>' + armaron.length + '</b><small>armaron carrito</small></div>' +
+      '<div class="nmr-k"><b>' + mand.length + '</b><small>mandaron pedido</small>' + (armaron.length ? '<i>' + pct + '%</i>' : "") + '</div>' +
+      '<div class="nmr-k"><b>' + ab.length + '</b><small>carritos sin enviar</small></div></div>';
+    h += '<div class="nmr-g"><div class="nmr-c"><h3>Lo más visto</h3><p class="s">Cuántas veces abrieron la página de cada producto</p>' + (VIS ? lista(masV, "Todavía no hay datos: se empezó a contar hoy, 30/11. Va a ir llenándose a medida que entren a ver productos.") : '<div class="nmr-vac">Cargando…</div>') + '</div>' +
+      '<div class="nmr-c"><h3>Lo que más agregan al carrito</h3><p class="s">Unidades sumadas al pedido (aunque no lo hayan enviado)</p>' + lista(masA, "Nadie armó carrito en este período.") + '</div></div>';
+    h += '<div class="nmr-c"><h3>Carritos sin enviar</h3><p class="s">Armaron un pedido y no lo mandaron. Si dejaron sus datos, les podés escribir.</p>';
+    if (!ab.length) h += '<div class="nmr-vac">No hay carritos sin enviar en este período.</div>';
+    ab.slice(0, 5).forEach(function(w){
+      var its = w.carrito || [], tot = its.reduce(function(a, it){ return a + (Number(it.p) || 0) * (Number(it.q) || 0); }, 0), u = its.reduce(function(a, it){ return a + (Number(it.q) || 0); }, 0), wa = waNum(w.tel);
+      var minis = its.slice(0, 4).map(function(it){ return '<span style="background-image:url(\'' + esc(fotoP(porNombre(it.n))) + '\')"></span>'; }).join("");
+      var txt = its.slice(0, 3).map(function(it){ return (it.q || 0) + " × " + esc(it.n); }).join(", ") + (its.length > 3 ? " y " + (its.length - 3) + " más" : "");
+      h += '<div class="nmr-cart"><div><b>' + esc(w.nombre || "Sin datos") + '</b><small>' + esc([w.tel, hace(w.carritoAt)].filter(Boolean).join(" · ")) + '</small></div>' +
+        '<div><div class="nmr-mini">' + minis + '</div>' + txt + '<small>' + u + ' unidad' + (u !== 1 ? "es" : "") + (w.disp ? " · " + esc(w.disp) : "") + (u < 8 ? " · no llegó al mínimo" : "") + '</small></div>' +
+        '<div class="tot">' + plata(w.total || tot) + '</div>' +
+        (wa ? '<a class="nmr-wa" target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent("Hola " + (String(w.nombre || "").split(" ")[0] || "") + "! Soy de Nervo Design. Vimos que armaste un carrito en el catálogo mayorista, ¿te ayudamos a terminar el pedido?") + '">WhatsApp</a>' : '<span class="nmr-pill">Sin contacto</span>') + '</div>';
+    });
+    if (ab.length > 5) h += '<button class="nmr-mas" data-a="sub" data-v="car">Ver los ' + ab.length + ' carritos ›</button>';
+    var orig = {}; visit.forEach(function(w){ var k = w.utm || dominio(w.ref) || "directo / link"; orig[k] = (orig[k] || 0) + 1; });
+    var oTxt = Object.keys(orig).sort(function(a, b){ return orig[b] - orig[a]; }).slice(0, 4).map(function(k){ return k + " " + orig[k]; }).join(" · ");
+    var cel = visit.filter(function(w){ return w.disp === "celu"; }).length;
+    if (visit.length) h += '<div class="nmr-fu"><span>Entraron desde: ' + esc(oTxt) + '</span><span>Celu ' + Math.round(100 * cel / visit.length) + '% · Compu ' + (100 - Math.round(100 * cel / visit.length)) + '%</span></div>';
+    return h + '</div>';
+  };
+  document.addEventListener("click", function(e){
+    var b = e.target.closest && e.target.closest("[data-nmr-per]"); if (!b) return;
+    PER = b.dataset.nmrPer; try { localStorage.setItem("nvMayPer", PER); } catch(x){}
+    repintar();
+  });
 })();
