@@ -4869,7 +4869,7 @@
     const FN=await pzFonts();
     const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:"mm",format:"a4"});
     const hasO=!!FN[400]; if(hasO){ [[300,"light"],[400,"normal"],[600,"bold"]].forEach(([w,st])=>{ doc.addFileToVFS("Outfit-"+w+".ttf",FN[w]); doc.addFont("Outfit-"+w+".ttf","Outfit",st); }); }
-    const E=Object.assign({nombre:"Nervo Design"},pzEmp()), t=pzCalc(p), W=210, H=297, M=16, RX=W-M;
+    const E=Object.assign({nombre:"Nervo Design"},pzEmp(),p.titulo==="PEDIDO WEB"?{web:"nervomayorista.com"}:{}), t=pzCalc(p), W=210, H=297, M=16, RX=W-M;
     const INK=[67,54,48], MUT=[148,133,122], LINE=[234,224,212], SIDE=[243,236,227], BTN=[168,132,104], BG=[252,250,246], WHITE=[255,255,255], LOGO=[104,79,58], ARENA=[229,217,201];
     const tc=c=>doc.setTextColor(...c), fc=c=>doc.setFillColor(...c), dc=c=>doc.setDrawColor(...c);
     const f=(s,w)=>{ if(hasO) doc.setFont("Outfit", w==="b"?"bold":w==="l"?"light":"normal"); else doc.setFont("helvetica", w==="b"?"bold":"normal"); doc.setFontSize(s); };
