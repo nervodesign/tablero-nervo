@@ -4625,7 +4625,7 @@
   function onIn(e){
     if (!ED) return;
     if (e.target.id === "nk-q"){ ED.q = e.target.value; leerForm(); pintarDr(); return; }
-    if (e.target.dataset && e.target.dataset.c === "k-med"){ var it = (ED.c.productos || []).find(function(x){ return x.id === e.target.dataset.id; }); if (it){ if (e.target.value) it.m = e.target.value; else delete it.m; } leerForm(); ajustarOriginal(); var o = document.getElementById("nk-ori"); if (o && ED.autoOri !== false) o.value = ED.c.original || ""; pintarPv(); return; }
+    if (e.target.dataset && e.target.dataset.c === "k-med"){ var it = (ED.c.productos || []).find(function(x){ return x.id === e.target.dataset.id; }); if (it){ if (e.target.value) it.m = e.target.value; else delete it.m; } leerForm(); ajustarOriginal(); var o = document.getElementById("nk-ori"); if (o && ED.autoOri !== false) o.value = ED.c.original || ""; pintarDr(); return; }
     if (e.target.id === "nk-ori") ED.autoOri = false;
     leerForm(); pintarPv(); var m = document.getElementById("nk-desc"); if (m) m.textContent = descTxt(ED.c) ? "Se muestra con " + descTxt(ED.c) + " de descuento" : "Si el precio del combo es menor, se muestra el % de descuento";
   }
