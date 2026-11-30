@@ -4704,6 +4704,7 @@
     ".nms2-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.nms2-row a,.nms2-row button{border:1px solid #EEE6E2;background:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;color:#241C17;text-decoration:none}",
     ".nms2-row .wa{border-color:#BFDCC3;color:#2F6A3A;background:#F1F8F2}",
     ".nms2-row .pri{background:#3A2419;border-color:#3A2419;color:#fff}",
+    ".nms2-ok{margin-top:10px;font-size:13px;color:#2F6A3A;background:#F1F8F2;border:1px solid #CFE6D2;border-radius:10px;padding:8px 11px}.nms2-est{margin-top:10px;font-size:13px;color:#8E3C5E;background:#FBF3F6;border-radius:10px;padding:10px 12px}.nms2-err{margin-top:10px;font-size:13px;color:#A33;background:#FDF1F1;border-radius:10px;padding:8px 11px}",
     ".nms2-pv{position:relative;margin-top:10px;background:#F6F1EC;border-radius:12px;min-height:80px;display:grid;place-items:center;overflow:hidden}.nms2-pv img{width:100%;display:block}.nms2-pv img:not([src]){display:none}.nms2-pvt{font-size:12.5px;color:#8D827C;padding:20px}",
     ".nms2-mini{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.nms2-mini i{width:30px;height:36px;border-radius:5px;background:#F3ECEA center/cover}",
     "@media (max-width:760px){.nms2-g{grid-template-columns:1fr}}"
@@ -4732,7 +4733,33 @@
     if (E.mot === "novedades") return h + "Te muestro las novedades que sumamos al catálogo. Las ves acá con precio:";
     return h;
   }
-  function link(){ return "https://nervomayorista.com/?sel=" + E.sel.map(encodeURIComponent).join(".") + "&m=" + ({ nuevas: "n", vendido: "v", novedades: "d", libre: "l" }[E.mot] || "l"); }
+  function mcode(){ return { nuevas: "n", vendido: "v", novedades: "d", libre: "l" }[E.mot] || "l"; }
+  function tituloW(){ return E.tit != null && E.tit.trim() ? E.tit.trim().slice(0, 80) : titulo(); }
+  function pubKey(){ return E.sel.join(".") + "|" + mcode() + "|" + tituloW(); }
+  function pubOk(){ return !!(E.pub && E.pub.k === pubKey() && E.pub.listo); }
+  function link(){ if (pubOk()) return E.pub.url; return "https://nervomayorista.com/?sel=" + E.sel.map(encodeURIComponent).join(".") + "&m=" + mcode() + (E.tit != null && E.tit.trim() ? "&t=" + encodeURIComponent(E.tit.trim().slice(0, 80)) : ""); }
+  function pubHtml(wa, c){
+    var pe = E.pub && E.pub.k === pubKey() ? E.pub : null;
+    if (pubOk()) return '<div class="nms2-ok">✓ Link listo: se ve la cuadrícula al compartirlo</div><div class="nms2-link">' + esc(link()) + '</div>' +
+      '<div class="nms2-row"><a class="wa" target="_blank" rel="noopener" href="https://wa.me/' + (wa || "") + '?text=' + encodeURIComponent(texto()) + '">' + (wa ? "Enviar por WhatsApp a " + esc(nombre1()) : "Abrir WhatsApp") + '</a><button data-nms="copiar">Copiar mensaje y link</button>' + (c && c.email ? '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent(tituloW() + " · Nervo Design") + '&body=' + encodeURIComponent(texto()) + '">Mandar por mail</a>' : "") + '<a target="_blank" rel="noopener" href="' + esc(link()) + '">Ver cómo se ve</a><button data-nms="dlimg">Descargar imagen</button></div>';
+    if (pe && !pe.err) return '<div class="nms2-est">⏳ ' + esc(pe.estado || "Armando…") + '</div>';
+    return (pe && pe.err ? '<div class="nms2-err">' + esc(pe.err) + '</div>' : "") +
+      '<div class="nms2-row"><button class="pri" data-nms="pub">Armar link con la cuadrícula</button><button data-nms="dlimg">Descargar imagen</button></div><p class="s" style="margin:6px 0 0;font-size:11.5px;color:#8D827C">Tarda más o menos 1 minuto. Después lo mandás por WhatsApp y en la vista previa se ve esta cuadrícula.</p>';
+  }
+  function publicar(btn){
+    if (!COL.cv || COL.k !== E.sel.slice(0, 9).join(".")){ if (btn) btn.textContent = "Esperá, se está armando la imagen…"; return; }
+    var k = pubKey(), sc = Math.min(1, 800 / COL.cv.width), cv = document.createElement("canvas");
+    cv.width = Math.round(COL.cv.width * sc); cv.height = Math.round(COL.cv.height * sc); cv.getContext("2d").drawImage(COL.cv, 0, 0, cv.width, cv.height);
+    var data = cv.toDataURL("image/jpeg", 0.82);
+    E.pub = { k: k, estado: "Subiendo la imagen…" }; repintar();
+    var fallo = function(m){ if (E.pub && E.pub.k === k){ E.pub = { k: k, err: m || "No se pudo armar el link. Probá de nuevo." }; repintar(); } };
+    window.__sb.functions.invoke("selpub", { body: { ids: E.sel.slice(), m: mcode(), t: tituloW(), img: data, w: cv.width, h: cv.height } }).then(function(r){
+      var dd = r && r.data; if (!r || r.error || !dd || !dd.url) return fallo(dd && dd.error);
+      if (!E.pub || E.pub.k !== k) return;
+      E.pub = { k: k, url: dd.url, img: dd.img, estado: "Publicando en la web… tarda más o menos 1 minuto" }; repintar();
+      var n = 0; (function esperar(){ var im = new Image(); im.onload = function(){ if (E.pub && E.pub.k === k){ E.pub.listo = true; repintar(); } }; im.onerror = function(){ if (++n < 50) setTimeout(esperar, 6000); else if (E.pub && E.pub.k === k){ E.pub.listo = true; repintar(); } }; im.src = dd.img + "?v=" + Date.now(); })();
+    }, function(){ fallo(); });
+  }
   function texto(){ return (E.msg != null ? E.msg : plantilla()) + "\n" + link(); }
   window.__nvMaySel = function(){
     cargar();
@@ -4746,10 +4773,9 @@
     h += '<div class="nms2-c"><h3>2 · Motivo y mensaje</h3><p class="s">El mensaje lo podés cambiar como quieras.</p>' +
       '<div class="nms2-ch">' + MOT.map(function(m){ return '<button data-nms="mot" data-v="' + m[0] + '" class="' + (E.mot === m[0] ? "on" : "") + '">' + m[1] + '</button>'; }).join("") + '</div>' +
       '<label class="nms2-l">Para (opcional)</label><select class="nms2-in" data-nms="cli"><option value="">Cualquier mayorista (sin nombre)</option>' + cl.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === E.cli ? " selected" : "") + '>' + esc(x.nombre) + (x.tel ? "" : " · sin celu") + '</option>'; }).join("") + '</select>' +
+      '<label class="nms2-l">Título que ven al entrar a la web</label><input class="nms2-in" data-nms="tit" maxlength="80" value="' + esc(tituloW()) + '">' +
       '<label class="nms2-l">Mensaje</label><textarea class="nms2-ta" data-nms="msg">' + esc(E.msg != null ? E.msg : plantilla()) + '</textarea>' +
-      (E.sel.length ? '<div class="nms2-pv"><img id="nms2Img" alt=""><div class="nms2-pvt" id="nms2Pvt">Armando la imagen…</div></div><div class="nms2-row"><button class="pri" data-nms="share">Compartir imagen y mensaje</button><button data-nms="copimg">Copiar imagen</button><button data-nms="dlimg">Descargar imagen</button></div><p class="s" style="margin:6px 0 0;font-size:11.5px;color:#8D827C">En el celu: "Compartir" y elegís WhatsApp, va la foto con el mensaje abajo. En la compu: "Copiar imagen", la pegás en el chat y después pegás el mensaje.</p>' : "") +
-      (E.sel.length ? '<div class="nms2-link">' + esc(link()) + '</div>' : '<div class="nmr-vac">Elegí al menos una lámpara para armar el link.</div>') +
-      (E.sel.length ? '<div class="nms2-row"><a class="wa" target="_blank" rel="noopener" href="https://wa.me/' + (wa || "") + '?text=' + encodeURIComponent(texto()) + '">' + (wa ? "Enviar por WhatsApp a " + esc(nombre1()) : "Abrir WhatsApp") + '</a><button data-nms="copiar">Copiar mensaje y link</button>' + (c && c.email ? '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent(titulo() + " · Nervo Design") + '&body=' + encodeURIComponent(texto()) + '">Mandar por mail</a>' : "") + '<a target="_blank" rel="noopener" href="' + esc(link()) + '">Ver cómo se ve</a></div>' : "") +
+      (E.sel.length ? '<div class="nms2-pv"><img id="nms2Img" alt=""><div class="nms2-pvt" id="nms2Pvt">Armando la imagen…</div></div>' + pubHtml(wa, c) : '<div class="nmr-vac">Elegí al menos una lámpara para armar el link.</div>') +
       '</div></div>';
     setTimeout(armar, 0);
     return h;
@@ -4794,11 +4820,13 @@
     }
     if (a === "pick"){ var id = el.dataset.id, i = E.sel.indexOf(id); if (i >= 0) E.sel.splice(i, 1); else E.sel.push(id); repintar(); }
     if (a === "mot"){ E.mot = el.dataset.v; E.msg = null; repintar(); }
+    if (a === "pub"){ publicar(el); }
     if (a === "copiar"){ var t = texto(); try { navigator.clipboard.writeText(t).then(function(){ el.textContent = "Copiado ✓"; }, function(){ el.textContent = "No se pudo copiar"; }); } catch(x){ el.textContent = "No se pudo copiar"; } }
   });
-  document.addEventListener("change", function(e){ var el = e.target; if (!el.dataset || el.dataset.nms !== "cli") return; E.cli = el.value; E.msg = null; repintar(); });
+  document.addEventListener("change", function(e){ var el = e.target; if (el.dataset && el.dataset.nms === "tit"){ repintar(); return; } if (!el.dataset || el.dataset.nms !== "cli") return; E.cli = el.value; E.msg = null; repintar(); });
   document.addEventListener("input", function(e){
     var el = e.target; if (!el.dataset) return;
+    if (el.dataset.nms === "tit"){ E.tit = el.value; return; }
     if (el.dataset.nms === "msg"){ E.msg = el.value; var lk = document.querySelector(".nms2-row a.wa"); if (lk){ var c = clientes().find(function(x){ return x.id === E.cli; }), wa = c ? waNum(c.tel) : ""; lk.href = "https://wa.me/" + (wa || "") + "?text=" + encodeURIComponent(texto()); } }
     if (el.dataset.nms === "q"){ E.q = el.value; clearTimeout(window.__nmsT); window.__nmsT = setTimeout(function(){ repintar(); setTimeout(function(){ var q = document.querySelector('[data-nms="q"]'); if (q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 30); }, 250); }
   });
