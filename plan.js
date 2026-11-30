@@ -4191,7 +4191,7 @@
         .then(function(ok){ if (ok){ toast("Guardado ✓"); cerrar(); } else volver(); }, function(e){ avisoDr("No se pudo guardar: " + (e && e.message || e)); volver(); });
     }
   }
-  window.__nvSecc = { html: html, click: click, leer: leer };
+  window.__nvSecc = { html: html, click: click, leer: leer, ed: function(){ return ED; }, lista: lista, P: P, foto: foto };
 })();
 
 /* ===== Nervo Design 2026 · "Actualizar" lee todo de nuevo de la base (antes mostraba lo guardado) ===== */
@@ -4325,3 +4325,71 @@
 
 /* ===== los avisos (Guardado ✓ / errores) se ven por encima de las ventanas del catálogo ===== */
 (function(){ if (window.__nvToastTop) return; window.__nvToastTop = 1; var st = document.createElement("style"); st.textContent = ".npl-toast{z-index:100000!important}"; document.head.appendChild(st); })();
+
+/* ===== Secciones de la portada: vista previa a la derecha (cómo se ve en la web, con las otras secciones alrededor) ===== */
+(function(){
+  if (window.__nvSeccPv) return; window.__nvSeccPv = 1;
+  var CSS = "#nmcPv.nvsp{background:#fff}" +
+    "#nmcPv.nvsp .nvsp-w{position:relative;flex:1;min-height:0;overflow:auto;padding:16px 22px 40px;font-family:Outfit,system-ui,sans-serif;color:#3A2419;background:#fff}" +
+    ".nvsp-franja{background:#3A2419;color:#F2E6DC;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;padding:7px 10px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:14px}" +
+    ".nvsp-s{padding:10px 10px 14px;border-radius:12px;margin:0 -10px 10px;border:1.5px solid transparent;transition:background .2s}" +
+    ".nvsp-s.otra{opacity:.45}.nvsp-s.yo{border-color:#A47864;background:#FBF8F5}" +
+    ".nvsp-s.oculta{opacity:.5;border-style:dashed}" +
+    ".nvsp-tag{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:#A47864;border-radius:99px;padding:3px 9px;margin-bottom:8px}" +
+    ".nvsp-s h3{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0}.nvsp-s p.d{font-size:13px;color:#8E8079;font-weight:300;margin:2px 0 0}" +
+    ".nvsp-row{display:flex;gap:10px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:thin}.nvsp-row .nvsp-c{flex:none;width:142px}" +
+    ".nvsp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px 10px;padding-top:10px}" +
+    ".nvsp-c .im{aspect-ratio:4/5;border-radius:11px;background:#F7F3EF center/cover;position:relative}" +
+    ".nvsp-c .bd{position:absolute;top:7px;left:7px;background:#A47864;color:#fff;font-size:9px;font-weight:600;letter-spacing:.06em;padding:3px 7px;border-radius:99px;text-transform:uppercase}" +
+    ".nvsp-c b{display:block;font-size:12.5px;font-weight:500;margin-top:6px;line-height:1.2}.nvsp-c .pr{font-size:13px;font-weight:600;margin-top:2px}" +
+    ".nvsp-c .bt{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}.nvsp-c .bt span{border-radius:7px;font-size:10.5px;text-align:center;padding:6px 0;border:1px solid #3A2419}.nvsp-c .bt span+span{background:#3A2419;color:#fff}" +
+    ".nvsp-vac{font-size:13px;color:#8E8079;padding:14px 0}";
+  var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function plata(n){ n = Number(n) || 0; return n ? "$" + n.toLocaleString("es-AR") : ""; }
+  function tarjeta(x, api){
+    var f = api.foto(x), bd = x.badge ? '<span class="bd">' + esc(x.badge) + '</span>' : "";
+    return '<div class="nvsp-c"><div class="im" style="background-image:url(\'' + esc(f) + '\')">' + bd + '</div><b>' + esc(x.nombre) + '</b><div class="pr">' + plata(x.precio) + '</div><div class="bt"><span>Ver más</span><span>+ Agregar</span></div></div>';
+  }
+  function bloque(s, ids, cls, api){
+    var p = api.P(), xs = (ids || []).map(function(id){ return p[id]; }).filter(Boolean);
+    var h = '<div class="nvsp-s ' + cls + (s.visible === false ? " oculta" : "") + '">';
+    if (cls === "yo") h += '<span class="nvsp-tag">' + (s.visible === false ? "Esta sección · oculta, no se ve en la web" : "Esta sección") + '</span>';
+    h += '<h3>' + esc(s.titulo || "Sin título") + '</h3>' + (s.desc ? '<p class="d">' + esc(s.desc) + '</p>' : "");
+    if (!xs.length) h += '<div class="nvsp-vac">Todavía no tiene productos.</div>';
+    else h += '<div class="' + (s.modo === "grilla" ? "nvsp-grid" : "nvsp-row") + '">' + xs.map(function(x){ return tarjeta(x, api); }).join("") + '</div>';
+    return h + '</div>';
+  }
+  var FIRMA = "";
+  function pintar(){
+    var api = window.__nvSecc, dr = document.getElementById("nmcDr");
+    if (!api || !api.ed || !dr || !document.getElementById("nms-tit") || document.getElementById("nmcIf")) { FIRMA = ""; return; }
+    var ED = api.ed(); if (!ED) return;
+    var s = JSON.parse(JSON.stringify(ED.s));
+    s.titulo = (document.getElementById("nms-tit").value || "").trim();
+    var de = document.getElementById("nms-desc"); if (de) s.desc = de.value.trim();
+    var vi = document.getElementById("nms-vis"); if (vi) s.visible = vi.checked;
+    var mios = s.tipo === "manual" ? (s.productos || []) : (ED.prev || []);
+    var otras = api.lista().filter(function(x){ return x.id !== s.id && x.visible !== false; });
+    var firma = JSON.stringify([s.id, s.titulo, s.desc, s.modo, s.visible, mios, otras.map(function(x){ return [x.id, x.titulo, x.orden]; }), Object.keys(api.P()).length]);
+    var pv = document.getElementById("nmcPv");
+    if (firma === FIRMA && pv) return; FIRMA = firma;
+    if (!pv){
+      pv = document.createElement("div"); pv.id = "nmcPv"; pv.className = "nvsp";
+      pv.innerHTML = '<div class="pvh"><b>Así se ve en la web</b><span>se actualiza sola · todavía no está guardado</span></div><div class="nvsp-w"></div>';
+      dr.appendChild(pv);
+    }
+    var w = pv.querySelector(".nvsp-w"), sc = w.scrollTop;
+    var todas = otras.map(function(x){ return { s: x, yo: false }; });
+    var yo = { s: s, yo: true };
+    if (s.id){ var lugar = api.lista().findIndex(function(x){ return x.id === s.id; }); var antes = api.lista().slice(0, Math.max(lugar, 0)).filter(function(x){ return x.visible !== false; }).length; todas.splice(antes, 0, yo); }
+    else todas.push(yo);
+    var h = '<div class="nvsp-franja">✦ Envíos a todo el país ✦ Efectivo o transferencia ✦ Mínimo 8 unidades, mix libre</div>';
+    h += todas.map(function(t){ return bloque(t.s, t.yo ? mios : (t.s.productos || []), t.yo ? "yo" : "otra", api); }).join("");
+    w.innerHTML = h; w.scrollTop = sc;
+    if (!pv.dataset.ido){ pv.dataset.ido = 1; var mi = w.querySelector(".nvsp-s.yo"); if (mi) w.scrollTop = Math.max(0, mi.offsetTop - 60); }
+  }
+  setInterval(pintar, 350);
+  document.addEventListener("input", function(e){ if (e.target && (e.target.id === "nms-tit" || e.target.id === "nms-desc")) pintar(); }, true);
+})();
