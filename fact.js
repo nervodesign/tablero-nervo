@@ -7,7 +7,7 @@
   var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
   var NERVO = { mail: "nervodesigncordoba@gmail.com", tel: "+54 9 3518 62-2392", dir: "Córdoba Capital, CP 5000", web: "www.nervodesign.com", lema: "Tu casa, tu refugio." };
   (function(){ var s = document.createElement("style"); s.id = "nvtema-keep"; s.textContent = "html:not(#a) body .nvf-tot b{color:#fff !important}.nvf-tr .c small{display:block;font-size:11px;margin-top:2px;color:#8D827C}.nvf-tr .c small i{font-style:normal;padding:1px 6px;border-radius:4px;margin-left:4px}.nvf-tr .c small i.euge{background:#FCE4EE;color:#8E3C5E}.nvf-tr .c small i.pau{background:#E3EDF6;color:#46627B}"; document.head.append(s); })();
-  var ARCA_LISTO = { euge: true }; /* cuentas con certificado ARCA conectado */
+  var ARCA_LISTO = { euge: true, pau: true }; /* cuentas con certificado ARCA conectado */
   var F = {}, CFG = {}, CARG = false, ESPERA = 0, MES = mesHoy(), FILTRO = "pend", TIPO = "todas", QUIEN = "todas", BUS = "";
 
   function h(t, c, x){ var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
@@ -147,7 +147,8 @@
   /* ---------- documento (factura / remito) ---------- */
   /* QR oficial de ARCA (se arma en la compu, no se manda a terceros) */
   (function(){ if (window.qrcode || document.getElementById("nvqrlib")) return; var s = document.createElement("script"); s.id = "nvqrlib"; s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"; document.head.append(s); })();
-  var EMISOR_DEF = { euge: { razon: "ABDON MARIA EUGENIA", cuit: "27-37852403-8", dom: "La Pampa 1861 · Barrio Bella Vista · Córdoba" } };
+  var EMISOR_DEF = { euge: { razon: "ABDON MARIA EUGENIA", cuit: "27-37852403-8", dom: "La Pampa 1861 · Barrio Bella Vista · Córdoba" }, pau: { cuit: "27-35054409-2", ptoVta: 2 } };
+  function pvDe(f){ return f.pv || (CFG[f.cuenta] || {}).ptoVta || (f.cuenta === "pau" ? 2 : 5); }
   var NLOGO = "M432 411C439 410 447 409 450 408C460 406 491 390 491 387C491 385 490 386 485 389C466 400 438 404 415 401C368 393 329 357 315 308C307 280 306 269 305 199C304 140 304 129 300 112C290 57 254 18 208 12C166 7 129 24 105 59C98 69 98 69 98 48C97 24 95 11 92 13C88 15 54 30 53 30C52 30 48 31 43 33C35 35 22 38 15 38C11 38 9 40 10 42C11 42 14 43 17 43C37 45 46 58 49 86C50 98 50 274 49 298C47 327 41 339 27 342C24 342 23 343 23 344C24 346 34 347 65 347C78 347 89 348 89 348C90 348 93 348 96 348C99 347 106 347 110 346C115 346 120 346 121 345C123 345 122 342 118 341C108 339 102 331 99 316C98 307 97 115 99 101C101 85 108 64 113 59C116 56 117 54 116 54C115 54 124 45 132 39C138 34 143 31 148 30C152 29 158 27 161 26C166 25 187 26 193 28C202 31 212 37 216 41C219 43 221 45 223 46C230 52 239 68 245 86C253 109 254 121 255 190C256 220 256 247 256 248C257 250 257 255 258 260C261 286 269 310 281 332C289 347 290 348 292 351C294 352 297 356 299 359C316 382 358 407 385 410C387 410 390 410 391 410C392 411 395 411 398 412C402 412 405 412 405 412C405 413 424 412 432 411ZM469 300C489 290 489 261 469 251C448 241 425 266 436 288C443 300 457 306 469 300Z";
   function qrHTML(o){
     if (!window.qrcode) return '<div style="width:96px;height:96px;border:1px dashed #DDD5CF;font-size:9px;color:#A29A95;display:flex;align-items:center;justify-content:center;text-align:center">QR</div>';
@@ -233,7 +234,7 @@
   /* al emitir: avisa en el chat "Facturas", manda copia a Nervo y marca la venta como facturada */
   var MAIL_COPIA = "nervodesigncordoba@gmail.com";
   function avisarFactura(f){
-    var d = f.datos || {}, c = d.cliente || {}, n = String(f.pv || 5).padStart(5, "0") + "-" + String(f.nro).padStart(8, "0"), quien = f.cuenta === "pau" ? "Pau" : "Euge";
+    var d = f.datos || {}, c = d.cliente || {}, n = String(pvDe(f)).padStart(5, "0") + "-" + String(f.nro).padStart(8, "0"), quien = f.cuenta === "pau" ? "Pau" : "Euge";
     var tx = "🧾 Factura C " + n + " · " + (c.nombre || "") + " · " + plata(f.total) + (d.num ? " · " + d.num : "") + " · emitida por " + quien;
     try { window.__nvLocal.chatEnviar([{ canal: "fac", texto: tx, por: soy() || f.cuenta }]); } catch(e){}
     try { google.script.run.withFailureHandler(function(){ toast("No se pudo mandar la copia a " + MAIL_COPIA); }).mandarMails(JSON.stringify({ asunto: "Factura emitida " + n + " · " + (c.nombre || ""), fotos: [], para: [{ id: f.id, email: MAIL_COPIA, html: mailHTML(f, "factura"), texto: tx }] })); } catch(e){}
@@ -256,7 +257,7 @@
     p.append(h("h3", null, esNC ? "Revisá antes de anular" : "Revisá antes de emitir"));
     var doc = String(c.doc || "").replace(/\D/g, "");
     var lineas = [
-      esNC ? ["Anula", "Factura C N° " + String(f.pv || 5).padStart(5, "0") + "-" + String(f.nro).padStart(8, "0") + " con una Nota de Crédito C"] : ["Factura", "C · punto de venta 5 · a nombre de " + (f.cuenta === "pau" ? "Pau" : "Euge")],
+      esNC ? ["Anula", "Factura C N° " + String(pvDe(f)).padStart(5, "0") + "-" + String(f.nro).padStart(8, "0") + " con una Nota de Crédito C"] : ["Factura", "C · punto de venta " + pvDe(f) + " · a nombre de " + (f.cuenta === "pau" ? "Pau" : "Euge")],
       ["Cliente", (c.nombre || "—") + (doc ? (doc.length > 8 ? " · CUIT " : " · DNI ") + doc : "")],
       ["Condición", c.cond || "Consumidor Final"],
       ["Productos", (d.items || []).map(function(i){ return (i.c || 1) + " × " + (i.d || "—"); }).join(", ") + (d.conEnvio && Number(d.envio) ? " + envío" : "")],
