@@ -4279,3 +4279,42 @@
   new MutationObserver(engancharTodo).observe(document.body, { childList: true, subtree: true });
   engancharTodo();
 })();
+
+/* ===== Presupuestos en el celu: "Descargar PDF" comparte solo el PDF (sin el link blob: que no abre nada) ===== */
+(function(){
+  if (window.__nvPdfShare) return; window.__nvPdfShare = 1;
+  function celu(){ try { return matchMedia("(pointer:coarse)").matches; } catch(e){ return false; } }
+  function hoja(file, bajar){
+    var v = document.getElementById("nvpdf-h"); if (v) v.remove();
+    var w = document.createElement("div"); w.id = "nvpdf-h";
+    w.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:99999;background:#fff;border-radius:16px;box-shadow:0 10px 34px rgba(43,32,28,.28);padding:16px;font:inherit;color:#2B201C";
+    var t = document.createElement("div"); t.style.cssText = "font-weight:600;font-size:15px;margin-bottom:4px"; t.textContent = "📄 El PDF está listo";
+    var n = document.createElement("div"); n.style.cssText = "font-size:12.5px;color:#8A7A70;margin-bottom:12px;word-break:break-all"; n.textContent = file.name;
+    var f = document.createElement("div"); f.style.cssText = "display:flex;gap:8px";
+    function bt(tx, pri){ var b = document.createElement("button"); b.type = "button"; b.textContent = tx; b.style.cssText = "flex:1;border:0;border-radius:12px;padding:13px 10px;font:inherit;font-size:14.5px;font-weight:600;" + (pri ? "background:#3A2419;color:#fff" : "background:#F3EDE8;color:#3A2419"); f.appendChild(b); return b; }
+    var sh = bt("Compartir PDF", 1), dl = bt("Ver / guardar", 0), x = bt("✕", 0); x.style.flex = "0 0 48px";
+    sh.onclick = function(){ navigator.share({ files: [file] }).then(function(){ w.remove(); }, function(e){ if (!e || e.name !== "AbortError") { w.remove(); bajar(); } }); };
+    dl.onclick = function(){ w.remove(); bajar(); };
+    x.onclick = function(){ w.remove(); };
+    w.append(t, n, f); document.body.appendChild(w);
+  }
+  function envolver(){
+    var J = window.jspdf; if (!J || !J.jsPDF || J.jsPDF.__nvShare) return !!(J && J.jsPDF && J.jsPDF.__nvShare);
+    var Orig = J.jsPDF;
+    var W = function(){ var d = new (Function.prototype.bind.apply(Orig, [null].concat(Array.prototype.slice.call(arguments))))(); var s = d.save;
+      d.save = function(fn){ var self = this, args = arguments;
+        var bajar = function(){ return s.apply(self, args); };
+        if (!celu() || !/^presupuesto-/i.test(String(fn || "")) || !navigator.share || !navigator.canShare) return bajar();
+        var file; try { file = new File([self.output("blob")], String(fn), { type: "application/pdf" }); } catch(e){ return bajar(); }
+        if (!navigator.canShare({ files: [file] })) return bajar();
+        navigator.share({ files: [file] }).then(function(){}, function(e){ if (e && e.name === "AbortError") return; hoja(file, bajar); });
+        return self;
+      };
+      return d; };
+    W.prototype = Orig.prototype; W.API = Orig.API; W.__nvShare = 1;
+    Object.keys(Orig).forEach(function(k){ if (!(k in W)) try { W[k] = Orig[k]; } catch(e){} });
+    try { J.jsPDF = W; } catch(e){ return false; }
+    return J.jsPDF === W;
+  }
+  if (!envolver()){ var t = setInterval(function(){ if (envolver()) clearInterval(t); }, 500); }
+})();
