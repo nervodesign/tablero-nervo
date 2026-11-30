@@ -3370,6 +3370,7 @@
       '<div data-a="sub" data-v="car" class="' + (V.sub === "car" ? "on" : "") + '"><b>' + ab.length + '</b><small>carritos abandonados</small></div>' +
       '<div data-a="sub" data-v="vis" class="' + (V.sub === "vis" ? "on" : "") + '"><b>' + vis7 + '</b><small>visitantes en 7 días</small></div></div>';
     if (window.__nvMayTabs) h = window.__nvMayTabs(V.sub, { nuevos: nuevos });
+    if (V.sub === "sel" && window.__nvMaySel) return h + window.__nvMaySel();
     if (V.sub === "res" && window.__nvMayRes) return h + (LOADED ? window.__nvMayRes(WEB, PED) : '<div class="nmw-empty">Cargando…</div>');
     if (!LOADED) return h + '<div class="nmw-empty">Cargando…</div>';
     if (V.sub === "ped"){
@@ -4466,7 +4467,7 @@
   }
 
   window.__nvMayTabs = function(sub, n){
-    var t = [["res", "Resumen", 0], ["ped", "Pedidos", n.nuevos], ["car", "Carritos sin enviar", 0], ["vis", "Visitantes", 0]];
+    var t = [["res", "Resumen", 0], ["ped", "Pedidos", n.nuevos], ["car", "Carritos sin enviar", 0], ["vis", "Visitantes", 0], ["sel", "Mandar selección", 0]];
     return '<div class="nmr-tabs">' + t.map(function(x){ return '<button data-a="sub" data-v="' + x[0] + '" class="' + (sub === x[0] ? "on" : "") + '">' + x[1] + (x[2] ? '<i>' + x[2] + ' nuevo' + (x[2] > 1 ? 's' : '') + '</i>' : "") + '</button>'; }).join("") + '</div>';
   };
   window.__nvMayRes = function(WEB, PED){
@@ -4682,4 +4683,84 @@
       conds: { dg: 0, senia: 0, dt: 0, cuotas: 0, validez: "", notas: p.nota || "", entrega: "" } };
     window.__nvPzPDF(doc);
   };
+})();
+
+/* ===== Web mayorista → "Mandar selección": elegís lámparas + motivo, se arma el link y el mensaje (editable) ===== */
+(function(){
+  if (window.__nvMaySel) return;
+  var CSS = [
+    ".nms2-g{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:start}",
+    ".nms2-c{background:#fff;border:1px solid #F1E6EA;border-radius:16px;padding:14px 16px}",
+    ".nms2-c h3{font-size:15px;font-weight:600;margin:0 0 2px}.nms2-c p.s{font-size:12px;color:#8D827C;margin:0 0 10px}",
+    ".nms2-q{width:100%;border:1px solid #EEE6E2;border-radius:10px;padding:8px 11px;font:inherit;font-size:13.5px;margin-bottom:10px;box-sizing:border-box}",
+    ".nms2-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:520px;overflow:auto;padding:2px}",
+    ".nms2-f div{aspect-ratio:4/5;border-radius:9px;background:#F3ECEA center/cover;position:relative;cursor:pointer;outline:2px solid transparent;outline-offset:1px}",
+    ".nms2-f div.on{outline-color:#E79BB8}.nms2-f div.on:after{content:'✓';position:absolute;top:4px;right:4px;background:#E79BB8;color:#fff;border-radius:50%;width:18px;height:18px;font-size:11px;display:grid;place-items:center}",
+    ".nms2-f span{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.55));color:#fff;font-size:10.5px;padding:10px 6px 5px;border-radius:0 0 9px 9px}",
+    ".nms2-ch{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.nms2-ch button{border:1px solid #EEE6E2;background:#fff;border-radius:99px;font:inherit;font-size:12.5px;padding:5px 11px;cursor:pointer}.nms2-ch button.on{background:#FCE4EE;border-color:#F2BCD0;color:#8E3C5E}",
+    ".nms2-l{display:block;font-size:12px;color:#8D827C;margin:8px 0 4px}",
+    ".nms2-in,.nms2-ta{width:100%;border:1px solid #EEE6E2;border-radius:10px;padding:8px 11px;font:inherit;font-size:13.5px;box-sizing:border-box;background:#fff}.nms2-ta{min-height:120px;resize:vertical;line-height:1.45}",
+    ".nms2-link{font-size:12.5px;color:#8E3C5E;word-break:break-all;background:#FBF3F6;border-radius:8px;padding:7px 9px;margin-top:8px}",
+    ".nms2-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.nms2-row a,.nms2-row button{border:1px solid #EEE6E2;background:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;color:#241C17;text-decoration:none}",
+    ".nms2-row .wa{border-color:#BFDCC3;color:#2F6A3A;background:#F1F8F2}",
+    ".nms2-mini{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.nms2-mini i{width:30px;height:36px;border-radius:5px;background:#F3ECEA center/cover}",
+    "@media (max-width:760px){.nms2-g{grid-template-columns:1fr}}"
+  ].join("");
+  var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+  var MOT = [["nuevas", "Llegaron nuevas unidades"], ["vendido", "Lo más vendido del mes"], ["novedades", "Novedades"], ["libre", "Mensaje libre"]];
+  var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  var E = { sel: [], mot: "nuevas", cli: "", msg: null, q: "" }, CAT = null, CARG = false;
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function foto(p){ if (!p) return ""; var g = (p.galeria || []).filter(function(x){ return x && x.t !== "vid"; })[0]; return g ? g.u : (p.foto ? "https://nervomayorista.com/" + p.foto + ".webp" : ""); }
+  function clientes(){ try { return (window.__nv.S.mayclientes || []).filter(function(c){ return c && c.nombre; }).sort(function(a, b){ return String(a.nombre).localeCompare(String(b.nombre)); }); } catch(e){ return []; } }
+  function waNum(t){ var d = String(t || "").replace(/\D/g, ""); if (!d) return ""; if (d.indexOf("54") === 0) d = d.slice(2); if (d.charAt(0) === "0") d = d.slice(1); if (d.charAt(0) !== "9") d = "9" + d; d = d.replace(/^9(\d{2,4})15/, "9$1"); return "54" + d; }
+  function repintar(){ var b = document.querySelector('#nmwRoot .nmr-tabs [data-v="sel"].on'); if (b) b.click(); }
+  function cargar(){
+    if (CARG || !window.__sb) return; CARG = true;
+    window.__sb.from("registros").select("id,data,borrado").eq("tabla", "may_cat").limit(5000).then(function(r){
+      var c = {}; (r.data || []).forEach(function(x){ if (!x.borrado && x.data){ var o = x.data; o.id = x.id; c[x.id] = o; } }); CAT = c; repintar();
+    }, function(){ CARG = false; });
+  }
+  function titulo(){ var m = E.mot; return m === "nuevas" ? "Llegaron nuevas unidades" : m === "vendido" ? "Lo más vendido de " + MESES[new Date().getMonth()] : m === "novedades" ? "Novedades" : "Elegidos para vos"; }
+  function nombre1(){ var c = clientes().find(function(x){ return x.id === E.cli; }); return c ? String(c.nombre).trim().split(" ")[0] : ""; }
+  function plantilla(){
+    var n = nombre1(), h = "Hola" + (n ? " " + n : "") + "! Cómo estás? 🤎 ";
+    if (E.mot === "nuevas") return h + "Te cuento que llegaron nuevas unidades de estos modelos. Te dejo el link para que los veas con precio y armes tu pedido:";
+    if (E.mot === "vendido") return h + "Te comparto lo más vendido de " + MESES[new Date().getMonth()] + ", por si querés reponer. Están todos acá con precio:";
+    if (E.mot === "novedades") return h + "Te muestro las novedades que sumamos al catálogo. Las ves acá con precio:";
+    return h;
+  }
+  function link(){ return "https://nervomayorista.com/?sel=" + E.sel.map(encodeURIComponent).join(",") + "&t=" + encodeURIComponent(titulo()); }
+  function texto(){ return (E.msg != null ? E.msg : plantilla()) + "\n" + link(); }
+  window.__nvMaySel = function(){
+    cargar();
+    if (!CAT) return '<div class="nmr-vac">Cargando productos…</div>';
+    var ps = Object.keys(CAT).map(function(k){ return CAT[k]; }).filter(function(p){ return p.nombre && p.activo !== "NO"; }).sort(function(a, b){ return (Number(a.orden) || 9999) - (Number(b.orden) || 9999); });
+    var vis = ps.filter(function(p){ return !E.q || p.nombre.toLowerCase().indexOf(E.q.toLowerCase()) >= 0 || E.sel.indexOf(p.id) >= 0; });
+    var cl = clientes(), c = cl.find(function(x){ return x.id === E.cli; }), wa = c ? waNum(c.tel) : "";
+    var h = '<div class="nms2-g"><div class="nms2-c"><h3>1 · Elegí las lámparas</h3><p class="s">Tocá para sumar o sacar. Aparecen en ese orden arriba de todo en la web.</p>' +
+      '<input class="nms2-q" data-nms="q" placeholder="Buscar producto…" value="' + esc(E.q) + '">' +
+      '<div class="nms2-f">' + vis.map(function(p){ var i = E.sel.indexOf(p.id); return '<div data-nms="pick" data-id="' + esc(p.id) + '" class="' + (i >= 0 ? "on" : "") + '" style="background-image:url(\'' + esc(foto(p)) + '\')"><span>' + (i >= 0 ? (i + 1) + " · " : "") + esc(p.nombre.replace(/^(Colgante|Aplique|Velador) /, "")) + '</span></div>'; }).join("") + '</div></div>';
+    h += '<div class="nms2-c"><h3>2 · Motivo y mensaje</h3><p class="s">El mensaje lo podés cambiar como quieras.</p>' +
+      '<div class="nms2-ch">' + MOT.map(function(m){ return '<button data-nms="mot" data-v="' + m[0] + '" class="' + (E.mot === m[0] ? "on" : "") + '">' + m[1] + '</button>'; }).join("") + '</div>' +
+      '<label class="nms2-l">Para (opcional)</label><select class="nms2-in" data-nms="cli"><option value="">Cualquier mayorista (sin nombre)</option>' + cl.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === E.cli ? " selected" : "") + '>' + esc(x.nombre) + (x.tel ? "" : " · sin celu") + '</option>'; }).join("") + '</select>' +
+      '<label class="nms2-l">Mensaje</label><textarea class="nms2-ta" data-nms="msg">' + esc(E.msg != null ? E.msg : plantilla()) + '</textarea>' +
+      '<div class="nms2-mini">' + E.sel.slice(0, 10).map(function(id){ return '<i style="background-image:url(\'' + esc(foto(CAT[id])) + '\')"></i>'; }).join("") + '</div>' +
+      (E.sel.length ? '<div class="nms2-link">' + esc(link()) + '</div>' : '<div class="nmr-vac">Elegí al menos una lámpara para armar el link.</div>') +
+      (E.sel.length ? '<div class="nms2-row"><a class="wa" target="_blank" rel="noopener" href="https://wa.me/' + (wa || "") + '?text=' + encodeURIComponent(texto()) + '">' + (wa ? "Enviar por WhatsApp a " + esc(nombre1()) : "Abrir WhatsApp") + '</a><button data-nms="copiar">Copiar mensaje y link</button>' + (c && c.email ? '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent(titulo() + " · Nervo Design") + '&body=' + encodeURIComponent(texto()) + '">Mandar por mail</a>' : "") + '<a target="_blank" rel="noopener" href="' + esc(link()) + '">Ver cómo se ve</a></div>' : "") +
+      '</div></div>';
+    return h;
+  };
+  document.addEventListener("click", function(e){
+    var el = e.target.closest && e.target.closest("[data-nms]"); if (!el) return; var a = el.dataset.nms;
+    if (a === "pick"){ var id = el.dataset.id, i = E.sel.indexOf(id); if (i >= 0) E.sel.splice(i, 1); else E.sel.push(id); repintar(); }
+    if (a === "mot"){ E.mot = el.dataset.v; E.msg = null; repintar(); }
+    if (a === "copiar"){ var t = texto(); try { navigator.clipboard.writeText(t).then(function(){ el.textContent = "Copiado ✓"; }, function(){ el.textContent = "No se pudo copiar"; }); } catch(x){ el.textContent = "No se pudo copiar"; } }
+  });
+  document.addEventListener("change", function(e){ var el = e.target; if (!el.dataset || el.dataset.nms !== "cli") return; E.cli = el.value; E.msg = null; repintar(); });
+  document.addEventListener("input", function(e){
+    var el = e.target; if (!el.dataset) return;
+    if (el.dataset.nms === "msg"){ E.msg = el.value; var lk = document.querySelector(".nms2-row a.wa"); if (lk){ var c = clientes().find(function(x){ return x.id === E.cli; }), wa = c ? waNum(c.tel) : ""; lk.href = "https://wa.me/" + (wa || "") + "?text=" + encodeURIComponent(texto()); } }
+    if (el.dataset.nms === "q"){ E.q = el.value; clearTimeout(window.__nmsT); window.__nmsT = setTimeout(function(){ repintar(); setTimeout(function(){ var q = document.querySelector('[data-nms="q"]'); if (q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 30); }, 250); }
+  });
 })();
