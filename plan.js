@@ -3382,7 +3382,7 @@
           '<div class="nmw-acts">' + (wa ? '<a class="wa" href="https://wa.me/' + wa + '" target="_blank" rel="noopener">Escribirle por WhatsApp</a>' : "") +
           (p.mail ? '<a href="mailto:' + esc(p.mail) + '">Mail</a>' : "") +
           '<select data-a="est" data-id="' + p.id + '">' + Object.keys(EST).map(function(k){ return '<option value="' + k + '"' + ((p.estado || "nuevo") === k ? " selected" : "") + '>' + EST[k][0] + '</option>'; }).join("") + '</select>' +
-          '<button data-a="nota" data-id="' + p.id + '">✎ Nota</button></div></div>';
+          '<button data-a="nota" data-id="' + p.id + '">✎ Nota</button><button data-a="pdf" data-id="' + p.id + '">📄 Detalle PDF' + (p.num ? ' · N° ' + p.num : '') + '</button></div></div>';
       });
     } else if (V.sub === "car"){
       h += '<div class="nmw-info">Gente que armó un carrito y no lo mandó (hace más de 30 minutos). Si dejó el nombre o el teléfono en el formulario, aparece acá para escribirle.</div>';
@@ -3413,6 +3413,7 @@
     var el = e.target.closest("[data-a]"); if (!el || !ROOT.contains(el)) return;
     var a = el.dataset.a, id = el.dataset.id;
     if (a === "sub"){ V.sub = el.dataset.v; pintar(); }
+    if (a === "pdf" && window.__nvPedPDF){ window.__nvPedPDF(PED, id, guardar); return; }
     if (a === "nota"){ var p = PED[id]; var n = window.prompt("Nota del pedido", p.nota || ""); if (n == null) return; p.nota = n.trim(); guardar("may_pedidos", p).then(pintar); }
     if (a === "ocultar"){ var w = WEB[id]; if (!confirm("¿Sacar este carrito de la lista? (no se borra, solo deja de aparecer)")) return; w.oculto = true; guardar("may_web", w).then(pintar); pintar(); }
   }
@@ -4311,7 +4312,7 @@
     var W = function(){ var d = new (Function.prototype.bind.apply(Orig, [null].concat(Array.prototype.slice.call(arguments))))(); var s = d.save;
       d.save = function(fn){ var self = this, args = arguments;
         var bajar = function(){ return s.apply(self, args); };
-        if (!celu() || !/^presupuesto-/i.test(String(fn || "")) || !navigator.share || !navigator.canShare) return bajar();
+        if (!celu() || !/^(presupuesto|pedido-web)-/i.test(String(fn || "")) || !navigator.share || !navigator.canShare) return bajar();
         var file; try { file = new File([self.output("blob")], String(fn), { type: "application/pdf" }); } catch(e){ return bajar(); }
         if (!navigator.canShare({ files: [file] })) return bajar();
         navigator.share({ files: [file] }).then(function(){}, function(e){ if (e && e.name === "AbortError") return; hoja(file, bajar); });
@@ -4662,4 +4663,23 @@
   document.head.appendChild(st);
   function med(){ var s = document.getElementById("nmwSeg"); if (!s || !s.lastElementChild) return; var w = s.lastElementChild.getBoundingClientRect().right - s.getBoundingClientRect().left + 14; if (w > 20) document.documentElement.style.setProperty("--nvSegW", Math.round(w) + "px"); }
   setInterval(med, 800); setTimeout(med, 300);
+})();
+
+/* ===== Web mayorista → Pedidos: "Detalle (PDF)" con el mismo formato que los presupuestos, numerado desde 2698 ===== */
+(function(){
+  if (window.__nvPedPDF) return;
+  function dia(ts){ var d = new Date(Number(ts) || Date.now()); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  window.__nvPedPDF = function(PED, id, guardar){
+    var p = PED[id]; if (!p) return;
+    if (!window.__nvPzPDF){ alert("Recargá la página para usar esta función."); return; }
+    if (!p.num){
+      var max = 2697; Object.keys(PED).forEach(function(k){ var n = Number(PED[k].num) || 0; if (n > max) max = n; });
+      p.num = max + 1; guardar("may_pedidos", p);
+    }
+    var doc = { num: p.num, titulo: "PEDIDO WEB", archivo: "pedido-web", tipo: "mayorista", fecha: dia(p.fecha),
+      cliente: { nombre: p.nombre || "", tel: p.tel || "", email: p.mail || "", dir: p.dir || "", cuit: p.cuit || "" },
+      items: (p.items || []).map(function(it){ return { n: String(it.n || "") + (it.v && it.v !== "—" ? " · " + it.v : ""), p: Number(it.p) || 0, c: Number(it.q) || 0, d: 0 }; }),
+      conds: { dg: 0, senia: 0, dt: 0, cuotas: 0, validez: "", notas: p.nota || "", entrega: "" } };
+    window.__nvPzPDF(doc);
+  };
 })();
