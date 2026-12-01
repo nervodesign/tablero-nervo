@@ -2390,6 +2390,8 @@
     [].concat(B.min || [], B.may || []).forEach(function(x){
       var f = String(x.fecha || "").slice(0, 10), cre = +x.creado || 0, env = luEnv(x);
       if (!f || f < ST0.f || (cre && cre < ST0.ts) || /CANCEL/.test(env)) return;
+      /* desde el 1/12 a la tarde: lo que entró antes ya lo revisaron; avisa apenas entra cada venta nueva (aunque esté pendiente de revisar) */
+      if (cre ? cre < SKCORTE : f <= "2026-12-01") return;
       var ps = arr(x.prods).length ? arr(x.prods) : String(x.productos || "").split(/\n|,/).filter(Boolean), cs = String(x.cant || "").split("\n").filter(function(l){ return /\[.\]/.test(l); });
       var items = [], sin = [], esp = [], asig = {}, usa = {};
       ps.forEach(function(p, i){ var q = +((String(cs[i] || "").match(/\]\s*(\d+)/) || [])[1]) || 1, s = skBuscar(p, "terminado"); if (!s){ sin.push(q + " " + p); return; }
@@ -2443,9 +2445,9 @@
       });
     });
   }
-  var SKT = 0;
+  var SKT = 0, SKCORTE = Date.parse("2026-12-01T21:10:00Z");
   function luciStock(){
-    if (!sb() || !(LOADED || ST().loaded) || Date.now() - SKT < 3 * 60e3) return; SKT = Date.now();
+    if (!sb() || !(LOADED || ST().loaded) || Date.now() - SKT < 60e3) return; SKT = Date.now();
     stkDia0().then(function(f){ if (!f) return; try { skVentas(); } catch(e){} try { skTejedoras(); } catch(e){} try { skIngresos(); } catch(e){} try { skGrass(); } catch(e){} });
   }
   setInterval(function(){ try { luciStock(); } catch(e){} }, 60000);

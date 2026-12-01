@@ -352,6 +352,13 @@
     izq.append(h("h3", null, "Cliente"));
     var g = h("div", "nvf-g");
     g.append(campo("Nombre y apellido", d.cliente.nombre, function(v){ d.cliente.nombre = v; }), campo("DNI / CUIT", d.cliente.doc, function(v){ d.cliente.doc = v.replace(/\D/g, ""); }), campo("Mail", d.cliente.email, function(v){ d.cliente.email = v.trim(); }, "email"), campo("Domicilio", d.cliente.dir, function(v){ d.cliente.dir = v; }));
+    /* condición frente al IVA (ARCA la pide desde dic 2026). Para mayoristas, toma la última que se usó con ese cliente */
+    if (!d.cliente.cond && x.origen === "may"){ var nmc = String(d.cliente.nombre || "").trim().toLowerCase(), prevC = "";
+      Object.keys(F).forEach(function(k){ var o = F[k], dc = o && o.datos && o.datos.cliente; if (dc && dc.cond && String(dc.nombre || "").trim().toLowerCase() === nmc && (!prevC || String(o.cambiado || "") > prevC.t)) prevC = { c: dc.cond, t: String(o.cambiado || "") }; });
+      if (prevC) d.cliente.cond = prevC.c; }
+    var wcd = h("label", "nvf-fl"); wcd.append(h("span", null, "Condición frente al IVA"));
+    var scd = h("select", "nvf-in"); ["Consumidor Final", "Responsable Monotributo", "IVA Responsable Inscripto", "IVA Sujeto Exento"].forEach(function(c){ var o = h("option", null, c); o.value = c; scd.append(o); });
+    scd.value = d.cliente.cond || "Consumidor Final"; scd.disabled = emitida; scd.onchange = function(){ d.cliente.cond = scd.value; pintarPrev(); }; wcd.append(scd); g.append(wcd);
     izq.append(g);
     izq.append(h("h3", null, "Productos"));
     var lis = h("div", "nvf-its");
