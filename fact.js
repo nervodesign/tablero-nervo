@@ -106,7 +106,7 @@
     var S = window.__nv.S, out = [];
     (B.min || []).forEach(function(v){
       if (!v.fecha || String(v.fecha).slice(0, 7) !== MES) return;
-      if (/PENDIENTE DE REVISAR|CANCELAD/i.test(v.env || "")) return;
+      if (/CANCELAD/i.test(v.env || "")) return; /* las ventas web "pendiente de revisar" ya están pagas: también se facturan */
       var c = datosCli(v.datos), cu = /PAU/i.test(v.cobro || "") ? "pau" : /EUGE/i.test(v.cobro || "") ? "euge" : "";
       out.push({ id: "min:" + v.id, origen: "min", v: v, num: v.num || v.venta || "", fecha: v.fecha, cliente: v.cliente || c.nombre, cuenta: cu, monto: num(v.facturar) || num(v.cobrado), envio: num(v.costoEnv), cli: c, items: itemsMin });
     });

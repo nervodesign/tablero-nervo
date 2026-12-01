@@ -428,7 +428,7 @@ window.__nvRTxt = function(t){ var r = (t && t.rep) || ""; if (r === "diaria") r
     (b.base_min || []).forEach(function(r){
       var fac0 = Number(r.facturar) || 0, cob = Number(r.cobrado) || 0, fac = fac0 || cob;
       var cli = String(r.cliente || "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").split("\n")[0].trim();
-      ord.push({ f: String(r.fecha || ""), t: cob || fac, fac: fac, cob: cob, v: String(r.venta || r.num || ""), c: cli });
+      ord.push({ f: String(r.fecha || ""), t: fac, fac: fac, cob: cob, v: String(r.venta || r.num || ""), c: cli });
       var m = String(r.fecha || "").slice(0, 7); if (!m) return;
       var Q = String(r.cant || "").split("\n").map(function(l){ var x = /^\s*\[[ xX]?\]\s*(\d+)/.exec(l); return x ? Number(x[1]) : null; }).filter(function(x){ return x != null; });
       J(r.prods).forEach(function(p, i){ var nm = String(p).split(" · ")[0].trim(), k = m + "|" + N(nm); if (!agg[k]){ agg[k] = { p: nm, q: 0, m: m }; items.push(agg[k]); } agg[k].q += Q[i] != null ? Q[i] : 1; });
