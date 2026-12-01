@@ -5190,3 +5190,41 @@
   var s = document.createElement("style"); s.textContent = ".nlu-msg{flex-wrap:wrap}.nlu-msg>.t{flex:1 1 180px;min-width:160px}.nlu-msg>.bt{flex-wrap:wrap;margin-left:auto}";
   (document.head || document.documentElement).appendChild(s);
 })();
+
+/* ===== Ventas: cuando retira o recibe otra persona (no la que compró) se ve un cartel en el pedido ===== */
+(function(){
+  if (window.__nvOtraP) return; window.__nvOtraP = 1;
+  var CSS = ".nvotra{display:inline-flex;align-items:center;gap:4px;margin:0 6px 5px 0;padding:3px 9px;border-radius:99px;background:#FFF1DC;border:1px solid #F1D3A6;color:#7A4A1E;font-size:11.5px;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}";
+  function txt(v){ return String(v == null ? "" : v).trim(); }
+  function otra(r){ var m = String(r && r.datos || "").match(/(RETIRA|RECIBE) OTRA PERSONA:\s*([^\n]+)/); return m ? (m[1] === "RETIRA" ? "👤 Retira: " : "👤 Recibe: ") + m[2].trim() : ""; }
+  function datos(){ var S = window.__nv && window.__nv.S, D = S && S.bzData; if (!D) return null; var id = {}, num = {};
+    (D.min || []).forEach(function(r){ id[r.id] = r; if (r.num) num[txt(r.num)] = r; }); return { id: id, num: num }; }
+  function cartel(t){ var d = document.createElement("div"); d.className = "nvotra"; d.textContent = t; d.title = t; return d; }
+  function decorar(root, X){
+    if (!root.querySelector("style[data-nvotra]")){ var st = document.createElement("style"); st.setAttribute("data-nvotra", "1"); st.textContent = CSS; root.appendChild(st); }
+    root.querySelectorAll("table.grid").forEach(function(tb){
+      var hr = Array.prototype.find.call(tb.querySelectorAll("tr"), function(tr){ return tr.querySelector("th"); }); if (!hr) return;
+      var ths = Array.prototype.slice.call(hr.children), j = ths.findIndex(function(th){ return /^PRODUCTOS\b/.test(txt(th.textContent)); }); if (j < 0) return;
+      tb.querySelectorAll("tr[data-id]").forEach(function(tr){
+        var r = X.id[tr.dataset.id], t = r && otra(r); if (!t) return;
+        var td = tr.children.length === ths.length ? tr.children[j] : tr.children[j + 1]; if (!td || td.classList.contains("editing") || td.querySelector(".nvotra")) return;
+        td.insertBefore(cartel(t), td.firstChild);
+      });
+    });
+    root.querySelectorAll(".kcard,.mcd").forEach(function(c){
+      if (c.querySelector(".nvotra")) return; var b = c.querySelector(".kt b, .mct b"); if (!b) return; var k = txt(b.textContent);
+      var r = /^#/.test(k) ? X.num[k.slice(1)] : null, t = r && otra(r); if (!t) return;
+      var ref = c.firstElementChild; if (ref && ref.nextSibling) c.insertBefore(cartel(t), ref.nextSibling); else c.appendChild(cartel(t));
+    });
+  }
+  var pend = 0;
+  function correr(){ pend = 0; var X = datos(); if (!X) return; document.querySelectorAll(".bz-host").forEach(function(h){ if (h.shadowRoot) try { decorar(h.shadowRoot, X); } catch(e){} }); }
+  function pedir(){ if (!pend){ pend = 1; setTimeout(correr, 160); } }
+  var vistos = typeof WeakSet === "function" ? new WeakSet() : null;
+  function engancharTodo(){
+    document.querySelectorAll(".bz-host").forEach(function(h){ var sr = h.shadowRoot; if (!sr || (vistos && vistos.has(sr))) return; if (vistos) vistos.add(sr);
+      new MutationObserver(pedir).observe(sr, { childList: true, subtree: true }); pedir(); });
+  }
+  function ini(){ try { new MutationObserver(engancharTodo).observe(document.body, { childList: true, subtree: true }); engancharTodo(); } catch(e){} }
+  if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
+})();
