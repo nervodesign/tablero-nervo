@@ -5024,3 +5024,40 @@
     cargarCat(); pintar();
   };
 })();
+
+/* ===== Ventas: tocar la nota 📝 abre el pedido completo con la nota lista para leer entera y editar ===== */
+(function(){
+  if (window.__nvObsEd) return; window.__nvObsEd = 1;
+  var CSS = ".nvobs-p{cursor:pointer;transition:background .15s}.nvobs-p:hover{background:#FCE9D2}";
+  function focoObs(sr, n){
+    var ta = null;
+    Array.prototype.some.call(sr.querySelectorAll(".ov .panel label.fld"), function(w){
+      var s = w.querySelector("span"); if (!s || !/^OBSERVACIONES/i.test((s.textContent || "").trim())) return false;
+      ta = w.querySelector("textarea"); return !!ta;
+    });
+    if (!ta){ if ((n || 0) < 10) setTimeout(function(){ focoObs(sr, (n || 0) + 1); }, 80); return; }
+    var lin = String(ta.value || "").split("\n").length;
+    ta.rows = Math.max(ta.rows || 3, Math.min(14, lin + 2));
+    try { ta.scrollIntoView({ block: "center" }); } catch(e){}
+    try { ta.focus({ preventScroll: true }); ta.setSelectionRange(0, 0); ta.scrollTop = 0; } catch(e){}
+  }
+  function enganchar(sr){
+    if (sr.__nvObsEd) return; sr.__nvObsEd = 1;
+    var st = document.createElement("style"); st.textContent = CSS; sr.appendChild(st);
+    sr.addEventListener("click", function(e){
+      var b = e.target && e.target.closest && e.target.closest(".nvobs-p"); if (!b) return;
+      var tr = b.closest("tr[data-id]");
+      if (tr){
+        var rn = tr.querySelector("td.rn"); if (!rn) return;
+        e.stopPropagation(); e.preventDefault(); rn.click();
+      }
+      setTimeout(function(){ focoObs(sr, 0); }, 60);
+    }, true);
+    sr.addEventListener("mouseover", function(e){
+      var b = e.target && e.target.closest && e.target.closest(".nvobs-p"); if (b && !b.__nvT){ b.__nvT = 1; b.title = "Tocá para ver la nota entera y editarla"; }
+    }, true);
+  }
+  function todo(){ document.querySelectorAll(".bz-host").forEach(function(h){ if (h.shadowRoot) try { enganchar(h.shadowRoot); } catch(e){} }); }
+  function ini(){ try { new MutationObserver(todo).observe(document.body, { childList: true, subtree: true }); todo(); } catch(e){} }
+  if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
+})();
