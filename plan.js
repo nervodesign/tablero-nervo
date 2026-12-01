@@ -5228,3 +5228,33 @@
   function ini(){ try { new MutationObserver(engancharTodo).observe(document.body, { childList: true, subtree: true }); engancharTodo(); } catch(e){} }
   if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
 })();
+
+/* ===== Envíos y etiquetas: si retira o recibe otra persona, el destinatario es esa persona (y abajo dice quién compró) ===== */
+(function(){
+  if (window.__nvEnvOtra) return; window.__nvEnvOtra = 1;
+  var EK = "nervo-envios-edit";
+  function fix(d){
+    try {
+      var E = null, cambio = false;
+      ((d && d.min) || []).forEach(function(o){
+        var m = String(o.datos || "").match(/(RETIRA|RECIBE) OTRA PERSONA:\s*([^\n]+)/); if (!m || o.__nvOtra) return; o.__nvOtra = 1;
+        var partes = m[2].split(" · Tel:"), nm = partes[0].trim(), tel2 = (partes[1] || "").trim();
+        var comp = String(o.cliente || "").split("\n")[0].trim(), dni = ((String(o.datos).match(/^\s*DNI[^:\n]*:\s*([^\n]+)/im) || [])[1] || "").trim();
+        o.cliente = nm;
+        o.datos = String(o.datos).split("\n").filter(function(l){ return !/^\s*(DNI|Nombre)\b/i.test(l) && !/OTRA PERSONA:/.test(l); }).join("\n");
+        if (!E){ try { E = JSON.parse(localStorage.getItem(EK) || "{}") || {}; } catch(e){ E = {}; } }
+        var cur = E[o.id] || {};
+        if (!cur.extra){ cur.extra = (m[1] === "RETIRA" ? "Retira en lugar de quien compró · " : "Recibe en lugar de quien compró · ") + "Compró: " + comp + (dni ? " · DNI " + dni : "") + (tel2 ? " · Tel. de " + nm.split(" ")[0] + ": " + tel2 : ""); E[o.id] = cur; cambio = true; }
+      });
+      if (cambio) try { localStorage.setItem(EK, JSON.stringify(E)); } catch(e){}
+    } catch(e){}
+    return d;
+  }
+  window.__nvEnvFix = fix;
+  function envolver(){
+    var L = window.__nvLocal; if (!L || typeof L.envios !== "function") return false; if (L.envios.__nvO) return true;
+    var o0 = L.envios, w = function(a, cb){ return Promise.resolve(o0.call(this, a, cb ? function(r){ cb(fix(r)); } : cb)).then(fix); };
+    w.__nvO = 1; L.envios = w; return true;
+  }
+  if (!envolver()){ var t = setInterval(function(){ if (envolver()) clearInterval(t); }, 300); }
+})();
