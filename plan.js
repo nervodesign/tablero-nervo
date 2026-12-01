@@ -1076,13 +1076,29 @@
 
   /* "Ya lo sabemos": Luci no vuelve a avisar de ese pedido mientras no cambie (estado, vencimiento o saldo) */
   function sabeK(e, d, sal){ return [e, d.vence || "", Math.round(sal || 0)].join("|"); }
-  function sabeMarcar(pv, d){ var sal = Math.max(0, (Number(d.total) || 0) - pagado(d)); d.luciSabe = sabeK(etapaDe(pv, d), d, sal); return guardarProv(pv); }
+  /* "Ya lo sabemos" y "Recordame mañana" se guardan aparte (el tablero no guarda campos extra dentro de los pedidos y se borraban) */
+  var LSB = {}, LZZ = {};
+  function lsbLeer(){
+    if (!sb()) return;
+    sb().from("registros").select("id,data").eq("tabla", "luci_ok").or("id.like.sabe-%,id.like.zz-%").limit(3000).then(function(r){
+      if (r.error) return; var a = {}, z = {};
+      (r.data || []).forEach(function(x){ var dd = x.data || {}; if (/^sabe-/.test(x.id)) a[x.id.slice(5)] = dd.k; else if (/^zz-/.test(x.id)) z[x.id.slice(3)] = dd.hasta; });
+      var cambio = JSON.stringify(a) !== JSON.stringify(LSB) || JSON.stringify(z) !== JSON.stringify(LZZ); LSB = a; LZZ = z; if (cambio) try { luRepintar(); } catch(e){}
+    }, function(){});
+  }
+  setTimeout(lsbLeer, 1500); setInterval(lsbLeer, 60000);
+  function lsbGuardar(pref, d, data){
+    var id = pref + d.id; if (pref === "sabe-") LSB[d.id] = data.k; else LZZ[d.id] = data.hasta;
+    data.id = id; data.por = soy(); data.fecha = hoyISO();
+    return sb().from("registros").upsert({ tabla: "luci_ok", id: id, data: data, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) toast("No se guardó, revisá la conexión"); try { luRepintar(); } catch(e){} }, function(){ toast("No se guardó, revisá la conexión"); });
+  }
+  function sabeMarcar(pv, d){ var sal = Math.max(0, (Number(d.total) || 0) - pagado(d)); var k = sabeK(etapaDe(pv, d), d, sal); d.luciSabe = k; return lsbGuardar("sabe-", d, { k: k }); }
   function alertas(){
     var hoy = hoyISO(), en2 = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), A = [];
     todos().forEach(function(x){
       var pv = x.pv, d = x.d, e = x.e, n = esc(pv.proveedor), tot = Number(d.total) || 0, sal = Math.max(0, tot - pagado(d)), dd = diasEn(d), q = { pv: pv, d: d };
-      if (e === "deposito" || (d.luciZz && d.luciZz >= hoy)) return;
-      if (d.luciSabe && d.luciSabe === sabeK(e, d, sal)) return;
+      if (e === "deposito" || (d.luciZz && d.luciZz >= hoy) || (LZZ[d.id] && LZZ[d.id] >= hoy)) return;
+      var skk = sabeK(e, d, sal); if ((d.luciSabe && d.luciSabe === skk) || LSB[d.id] === skk) return;
       function add(o){ o.pv = pv; o.d = d; o.sub = o.sub || resumen(d); A.push(o); }
       if (d.vence && d.vence <= en2 && sal){ add({ p: 1, ic: "💸", c: "sena", t: n + ": " + (d.vence < hoy ? "venció el " + fcorta(d.vence) : d.vence === hoy ? "vence hoy" : "vence el " + fcorta(d.vence)) + " y falta pagar <b>" + plata(sal) + "</b>", b: [["pagar", "Cargar pago", "pk"]] }); return; }
       if (e === "cotizado" && dd >= 2) add({ p: 4, ic: "🧾", c: "cotizado", t: "¿Pagamos la seña de " + n + "?", b: [["et:sena", "Sí, pagamos la seña", "dk"], ["pagar", "Cargar pago", ""]] });
@@ -1142,7 +1158,7 @@
         hj.querySelector(".nlu-tipo").onclick = function(ev){ var b = ev.target.closest("[data-t]"); if (!b) return; d.tipo = b.dataset.t; var ok = FLU[d.tipo].map(function(x){ return x[0]; }); if (d.etapa && ok.indexOf(d.etapa) < 0) d.etapa = etapaDe(pv, d); [].forEach.call(hj.querySelectorAll("[data-t]"), function(x){ x.classList.toggle("on", x === b); }); hj.querySelector("#luSt").innerHTML = chips(); guardarProv(pv); };
         hj.querySelector("#luPed").onclick = function(){ cerrar(); formPedido(f, d); };
         var r = hj.querySelector("#luRet"); if (r) r.onclick = function(){ cerrar(); retiro(f); };
-        hj.querySelector("#luZz").onclick = function(){ cerrar(); d.luciZz = hoyISO(); toast("Dale, te lo vuelvo a recordar mañana"); guardarProv(pv); };
+        hj.querySelector("#luZz").onclick = function(){ cerrar(); d.luciZz = hoyISO(); toast("Dale, te lo vuelvo a recordar mañana"); lsbGuardar("zz-", d, { hasta: hoyISO() }); };
       }, true);
   }
   function luClick(el){
@@ -1638,8 +1654,7 @@
         var qq = quien(t), pal = t.split(/\s+/).length;
         if (qq.pv && /(no (me |nos )?(pregunt|avis|record|nombr|repit)\S*( m[aá]s)?|ya lo sab|ya sabemos|dej[aá] de (pregunt|avis|record))/i.test(t)){
           var AL = alertas().filter(function(a){ return a.pv === qq.pv; }), vist = {};
-          AL.forEach(function(a){ if (vist[a.d.id]) return; vist[a.d.id] = 1; var sal = Math.max(0, (Number(a.d.total) || 0) - pagado(a.d)); a.d.luciSabe = sabeK(etapaDe(qq.pv, a.d), a.d, sal); });
-          if (AL.length) guardarProv(qq.pv);
+          AL.forEach(function(a){ if (vist[a.d.id]) return; vist[a.d.id] = 1; sabeMarcar(qq.pv, a.d); });
           LC.tip = true; lcPintar(); setTimeout(function(){ LC.tip = false; luci(AL.length ? "Listo ✓ No te aviso más de " + qq.pv.proveedor + ". Sigue en A pagar, pero no lo repito. Si cambia algo (otro monto o fecha), te vuelvo a avisar 😉" : "Dale 👍 Ahora no tengo nada pendiente de " + qq.pv.proveedor + "."); }, 450);
           return;
         }
@@ -5257,4 +5272,16 @@
     w.__nvO = 1; L.envios = w; return true;
   }
   if (!envolver()){ var t = setInterval(function(){ if (envolver()) clearInterval(t); }, 300); }
+})();
+
+/* ===== Luci: la lista de "¿qué pedidos ya tienen la mercadería separada?" en su pantalla, una debajo de la otra ===== */
+(function(){
+  if (window.__nvLdSep) return; window.__nvLdSep = 1;
+  var s = document.createElement("style");
+  s.textContent = ".ld .rp{display:flex;flex-direction:column;gap:8px;margin-top:10px}.ld .rpi{background:#FBF8F5;border:1px solid #EFE7E0;border-radius:10px;padding:8px 10px}" +
+    ".ld .rpi small,.ld .sp small{display:block;color:#9A8A82;font-size:12px;margin-top:2px;line-height:1.35}.ld .rpr{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:13px;flex-wrap:wrap}" +
+    ".ld .rpr input{width:64px;font-size:16px;border:1px solid #E3DCD5;border-radius:8px;padding:4px 8px;margin-left:6px}" +
+    ".ld .sp{display:flex;gap:10px;align-items:flex-start;background:#FBF8F5;border:1px solid #EFE7E0;border-radius:10px;padding:9px 11px;cursor:pointer}" +
+    ".ld .sp b{font-weight:600}.ld .sp input{width:20px;height:20px;margin-top:1px;flex:none;accent-color:#8A4F65}.ld .bt{margin-top:10px}";
+  (document.head || document.documentElement).appendChild(s);
 })();
