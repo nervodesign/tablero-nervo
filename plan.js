@@ -1080,6 +1080,7 @@
   var LSB = {}, LZZ = {};
   function lsbLeer(){
     if (!sb()) return;
+    if (!ST0.f) try { stkDia0().then(function(f){ if (f) try { luRepintar(); } catch(e){} }); } catch(e){}
     sb().from("registros").select("id,data").eq("tabla", "luci_ok").or("id.like.sabe-%,id.like.zz-%").limit(3000).then(function(r){
       if (r.error) return; var a = {}, z = {};
       (r.data || []).forEach(function(x){ var dd = x.data || {}; if (/^sabe-/.test(x.id)) a[x.id.slice(5)] = dd.k; else if (/^zz-/.test(x.id)) z[x.id.slice(3)] = dd.hasta; });
