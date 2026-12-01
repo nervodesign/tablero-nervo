@@ -5061,3 +5061,51 @@
   function ini(){ try { new MutationObserver(todo).observe(document.body, { childList: true, subtree: true }); todo(); } catch(e){} }
   if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
 })();
+
+/* ===== Ventas: pedidos de Córdoba Capital → cartel "No embalar" (CP 5000-5029 y la ciudad dice Córdoba) ===== */
+(function(){
+  if (window.__nvCbaCap) return; window.__nvCbaCap = 1;
+  var CSS = ".nvcba{display:inline-flex;align-items:center;gap:4px;margin:0 0 5px;padding:3px 9px;border-radius:99px;background:#E4ECF7;border:1px solid #C9D8EE;color:#2F4A72;font-size:11.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap}" +
+    "tr.nvcba-tr>td{background:#F3F7FC!important}.kcard.nvcba-c,.mcd.nvcba-c{box-shadow:inset 3px 0 0 #8FB0DC}";
+  function nrm(s){ return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim(); }
+  function esCba(r){
+    var d = String(r && r.datos || ""); if (!d) return false;
+    var m = d.match(/\bCP\s*:?\s*[A-Za-z]?\s*(\d{4})\b\s*,?\s*([^,\n]*)/i); if (!m) return false;
+    var cp = +m[1], loc = nrm(m[2]).replace(/[^a-z ]/g, "").trim();
+    if (cp < 5000 || cp > 5029) return false;
+    return /^(cordoba( capital)?|capital|ciudad de cordoba|cba( capital)?)$/.test(loc);
+  }
+  function txt(v){ return String(v == null ? "" : v).trim(); }
+  function datos(){ var S = window.__nv && window.__nv.S, D = S && S.bzData; if (!D) return null; var id = {}, num = {};
+    (D.min || []).forEach(function(r){ id[r.id] = r; if (r.num) num[txt(r.num)] = r; }); return { id: id, num: num }; }
+  function cartel(){ var d = document.createElement("div"); d.className = "nvcba"; d.textContent = "🚫 No embalar · Córdoba Capital"; return d; }
+  function decorar(root, X){
+    if (!root.querySelector("style[data-nvcba]")){ var st = document.createElement("style"); st.setAttribute("data-nvcba", "1"); st.textContent = CSS; root.appendChild(st); }
+    root.querySelectorAll("table.grid").forEach(function(tb){
+      var hr = Array.prototype.find.call(tb.querySelectorAll("tr"), function(tr){ return tr.querySelector("th"); }); if (!hr) return;
+      var ths = Array.prototype.slice.call(hr.children), j = ths.findIndex(function(th){ return /^PRODUCTOS\b/.test(txt(th.textContent)); }); if (j < 0) return;
+      tb.querySelectorAll("tr[data-id]").forEach(function(tr){
+        var r = X.id[tr.dataset.id]; if (!r || !esCba(r)) return;
+        tr.classList.add("nvcba-tr");
+        var td = tr.children.length === ths.length ? tr.children[j] : tr.children[j + 1]; if (!td || td.classList.contains("editing") || td.querySelector(".nvcba")) return;
+        td.insertBefore(cartel(), td.firstChild);
+      });
+    });
+    root.querySelectorAll(".kcard,.mcd").forEach(function(c){
+      if (c.querySelector(".nvcba")) return; var b = c.querySelector(".kt b, .mct b"); if (!b) return; var k = txt(b.textContent);
+      var r = /^#/.test(k) ? X.num[k.slice(1)] : null; if (!r || !esCba(r)) return;
+      c.classList.add("nvcba-c"); var ref = c.firstElementChild; if (ref && ref.nextSibling) c.insertBefore(cartel(), ref.nextSibling); else c.appendChild(cartel());
+    });
+  }
+  var pend = 0;
+  function correr(){ pend = 0; var X = datos(); if (!X) return; document.querySelectorAll(".bz-host").forEach(function(h){ if (h.shadowRoot) try { decorar(h.shadowRoot, X); } catch(e){} }); }
+  function pedir(){ if (!pend){ pend = 1; setTimeout(correr, 150); } }
+  var vistos = typeof WeakSet === "function" ? new WeakSet() : null;
+  function engancharTodo(){
+    document.querySelectorAll(".bz-host").forEach(function(h){ var sr = h.shadowRoot; if (!sr || (vistos && vistos.has(sr))) return; if (vistos) vistos.add(sr);
+      new MutationObserver(pedir).observe(sr, { childList: true, subtree: true }); pedir(); });
+  }
+  function ini(){ try { new MutationObserver(engancharTodo).observe(document.body, { childList: true, subtree: true }); engancharTodo(); } catch(e){} }
+  if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
+  window.__nvEsCba = esCba;
+})();
