@@ -5109,3 +5109,35 @@
   if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
   window.__nvEsCba = esCba;
 })();
+
+/* ===== Ventas: con una venta abierta (o editando una celda) el tablero no se recarga solo — antes al cambiar de pestaña o volver a la ventana se cerraba todo ===== */
+(function(){
+  if (window.__nvBzEdGuard) return; window.__nvBzEdGuard = 1;
+  var MK = null, pend = 0;
+  function abierto(){
+    var hs = document.querySelectorAll(".bz-host");
+    for (var i = 0; i < hs.length; i++){
+      var sr = hs[i].shadowRoot; if (!sr) continue;
+      if (sr.querySelector(".ov, .pop")) return true;
+      var a = sr.activeElement; if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true;
+    }
+    return false;
+  }
+  function sync(){
+    var on = abierto();
+    if (on && !MK){ MK = document.createElement("div"); MK.id = "nvBzEdMk"; MK.setAttribute("role", "dialog"); MK.hidden = true; document.body.appendChild(MK); }
+    else if (!on && MK){ MK.remove(); MK = null; }
+    if (!on && pend){ pend = 0; try { R0 && R0(); } catch(e){} }
+    return on;
+  }
+  var R0 = null;
+  function envolver(){
+    var N = window.__nv; if (!N || typeof N.render !== "function" || N.render.__nvG) return !!(N && N.render && N.render.__nvG);
+    R0 = N.render; var w = function(){ if (sync()){ pend = 1; return; } return R0.apply(this, arguments); }; w.__nvG = 1; N.render = w; return true;
+  }
+  if (!envolver()){ var t = setInterval(function(){ if (envolver()) clearInterval(t); }, 500); }
+  /* justo antes de que el tablero decida recargar (volver a la pestaña / a la ventana) */
+  window.addEventListener("visibilitychange", sync, true);
+  window.addEventListener("focus", sync, true);
+  setInterval(sync, 400);
+})();
