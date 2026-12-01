@@ -5183,3 +5183,10 @@
   window.addEventListener("focus", sync, true);
   setInterval(sync, 400);
 })();
+
+/* ===== Luci: los avisos con varios botones bajan los botones abajo del texto (no se aprieta el texto) ===== */
+(function(){
+  if (window.__nvLuMsgCss) return; window.__nvLuMsgCss = 1;
+  var s = document.createElement("style"); s.textContent = ".nlu-msg{flex-wrap:wrap}.nlu-msg>.t{flex:1 1 180px;min-width:160px}.nlu-msg>.bt{flex-wrap:wrap;margin-left:auto}";
+  (document.head || document.documentElement).appendChild(s);
+})();
