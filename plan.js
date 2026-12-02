@@ -1372,7 +1372,13 @@
     var ds = pedidosDe(pv).filter(function(d){ if (d.borrado) return false; var tot = +d.total || 0; return tot ? tot - pagado(d) > 0 : etapaDe(pv, d) !== "deposito"; });
     ds.sort(function(a, b){ return String(a.fecha || "").localeCompare(String(b.fecha || "")); }); return ds;
   }
-  function pedOps(pv, ds){ return ds.slice(0, 6).map(function(d){ var tot = +d.total || 0, deb = Math.max(0, tot - pagado(d)); return [d.id, "Pedido del " + fcorta(d.fecha) + " · " + resumen(d, 1) + (tot ? " · debe " + plata(deb) : " · sin total")]; }); }
+  /* para preguntar: los que tienen deuda o están abiertos + los últimos de los 2 meses (aunque figuren pagados) */
+  function pedsPreg(pv){
+    var c = pedsPago(pv), ids = c.map(function(d){ return d.id; }), lim = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+    var otros = pedidosDe(pv).filter(function(d){ return !d.borrado && ids.indexOf(d.id) < 0 && String(d.fecha || "") >= lim; }).sort(function(a, b){ return String(b.fecha || "").localeCompare(String(a.fecha || "")); }).slice(0, 2);
+    return c.concat(otros).sort(function(a, b){ return String(a.fecha || "").localeCompare(String(b.fecha || "")); });
+  }
+  function pedOps(pv, ds){ return ds.slice(-6).map(function(d){ var tot = +d.total || 0, deb = Math.max(0, tot - pagado(d)); return [d.id, "Pedido del " + fcorta(d.fecha) + " · " + resumen(d, 1) + (tot ? (deb ? " · debe " + plata(deb) : " · ya figura pagado") : " · sin total")]; }); }
   function pedConDeuda(pv){ var ds = pedidosDe(pv).filter(function(d){ return !d.borrado && Math.max(0, (+d.total || 0) - pagado(d)) > 0; }); ds.sort(function(a, b){ return String(a.fecha || "").localeCompare(String(b.fecha || "")); }); return ds[0] || pedAbierto(pv); }
   function plataN2(t){ var v = plataN(t); if (v) return v; var m = String(t).match(/\b(\d{2,3})\s*(?:mil|k)\b/i); if (m) return +m[1] * 1000; m = String(t).match(/\b(\d{1,3}(?:[.,]\d{3})+|\d{4,})\b/); return m ? numAR(m[1]) : 0; }
 
@@ -1630,7 +1636,7 @@
       if (!d) return luci(pv.proveedor + " no tiene pedidos abiertos. Si es nuevo, usá /pedido " + pp[0] + " …");
       if (prov === "sena" || prov === "pague" || prov === "pago"){
         var monto = plataN2(resto); if (!monto) return luci("¿De cuánto fue? Ej: /" + m[1] + " " + pp[0] + " $200.000");
-        var cps = pedsPago(pv); if (cps.length > 1) return luci(pv.proveedor + " tiene " + cps.length + " pedidos abiertos. ¿En cuál cargo el pago de " + plata(monto) + "?", { tipo: "pedsel", cmd: "pago", b: { pv: pv.id, monto: monto, sena: prov === "sena" }, ops: pedOps(pv, cps) });
+        var cps = pedsPreg(pv); if (cps.length > 1) return luci(pv.proveedor + " tiene " + cps.length + " pedidos. ¿En cuál cargo el pago de " + plata(monto) + "?", { tipo: "pedsel", cmd: "pago", b: { pv: pv.id, monto: monto, sena: prov === "sena" }, ops: pedOps(pv, cps) });
         return luci("Voy a cargar un pago de " + plata(monto) + " a " + pv.proveedor + " (pedido " + fcorta(d.fecha) + ": " + resumen(d, 1) + ").\n¿Lo cargo?", { tipo: "cmd", cmd: "pago", b: { pv: pv.id, d: d.id, monto: monto, sena: prov === "sena" } });
       }
       var e = prov === "retiro" ? (tipoDe(pv.proveedor, d) === "encargo" ? "retiro" : "traslado") : "deposito";
@@ -1781,13 +1787,13 @@
           });
           return;
         }
-        var cps2 = pedsPago(pv), d = cps2.length ? cps2[0] : pedAbierto(pv); if (!d) return;
+        var cps2 = pedsPreg(pv), d = pedsPago(pv)[0] || pedAbierto(pv); if (!d) return;
         var id = "luci-mv-" + mv.id;
         sb().from("registros").select("id").eq("tabla", "chat").eq("id", id).then(function(x){
           if (x.error || (x.data && x.data.length)) return;
           var now = Date.now(), t = "Vi en #movimientos un pago de " + plata(mv.monto) + " a " + pv.proveedor + " 💳\n¿Lo cargo al pedido del " + fcorta(d.fecha) + " (" + resumen(d, 1) + ")?";
           var data = { id: id, adj: [], por: "luci", reac: {}, canal: "luci", texto: t, creado: now, borrado: false, cambiado: now, acc: { tipo: "cmd", cmd: "pago", b: { pv: pv.id, d: d.id, monto: +mv.monto, nota: "desde #movimientos" } } };
-          if (cps2.length > 1){ data.texto = "Vi en #movimientos un pago de " + plata(mv.monto) + " a " + pv.proveedor + " 💳\nTiene " + cps2.length + " pedidos abiertos. ¿En cuál lo cargo?"; data.acc = { tipo: "pedsel", cmd: "pago", b: { pv: pv.id, monto: +mv.monto, nota: "desde #movimientos" }, ops: pedOps(pv, cps2) }; }
+          if (cps2.length > 1){ data.texto = "Vi en #movimientos un pago de " + plata(mv.monto) + " a " + pv.proveedor + " 💳\nTiene " + cps2.length + " pedidos. ¿En cuál lo cargo?"; data.acc = { tipo: "pedsel", cmd: "pago", b: { pv: pv.id, monto: +mv.monto, nota: "desde #movimientos" }, ops: pedOps(pv, cps2) }; }
           sb().from("registros").upsert({ tabla: "chat", id: id, data: data, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id", ignoreDuplicates: true }).then(function(w){ if (!w.error){ luciPush("Pago a " + pv.proveedor + " para aprobar", id); lcLeer(); } });
         });
       });
