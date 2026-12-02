@@ -3848,7 +3848,7 @@
         '<div class="bd"><b>' + esc(p.nombre) + '</b><small>' + esc([md, p.material].filter(Boolean).join(" · ")) + '</small><div>' +
         '<span class="nmc-pill" style="background:' + e[2] + ';color:' + e[3] + '">' + e[1] + '</span>' +
         (p.activo === "NO" ? '<span class="nmc-pill" style="background:#F1EDE9;color:#7A6D64">Oculto en la web</span>' : "") +
-        (p.badge ? '<span class="nmc-pill" style="background:#F3E4EA;color:#8A4F65">' + (String(p.badge).toLowerCase() === "best" ? "Más vendido" : "Nuevo") + '</span>' : "") +
+        (p.badge ? '<span class="nmc-pill" style="background:#F3E4EA;color:#8A4F65">' + (String(p.badge).toLowerCase() === "best" ? "Más vendido" : String(p.badge).toLowerCase() === "nuevo" ? "Nuevo" : esc(p.badge)) + '</span>' : "") +
         (num(p.descuento) ? '<span class="nmc-pill" style="background:#FBF3E4;color:#6B5320">' + num(p.descuento) + '% OFF</span>' : "") + '</div></div>' +
         '<div class="pr">' + (medidasDe(p).rows.length > 1 ? '<small style="font-weight:400;color:#7A6D64;font-size:11.5px">desde</small>' : "") + plata(precioDesde(p)) + '</div></div>';
     }).join("") : '<div class="nmc-it" style="cursor:default;color:#ABA097">No hay productos con ese filtro.</div>') + '</div>';
@@ -3889,7 +3889,7 @@
     if (!ED || !document.getElementById("nmcDr")) return;
     var p = ED.p;
     ["nombre", "material", "usos", "desc", "estadoNota"].forEach(function(k){ var e = document.getElementById("nmc-" + k); if (e) p[k] = e.value.trim(); });
-    p.categoria = val("nmc-categoria") || p.categoria; p.badge = val("nmc-badge");
+    p.categoria = val("nmc-categoria") || p.categoria; p.badge = val("nmc-badge"); if (p.badge === "__nueva"){ p.badge = String(val("nmc-badgeNew") || "").trim().slice(0, 28); if (p.badge) ED.bn = false; }
     p.pvp = num(val("nmc-pvp")) ? String(num(val("nmc-pvp"))) : "";
     p.descuento = num(val("nmc-descuento")) ? String(num(val("nmc-descuento"))) : "";
     p.descHasta = val("nmc-descHasta") || "";
@@ -3939,7 +3939,8 @@
     // datos
     h += '<div class="sec">Datos</div><label class="fl">Nombre<input class="in" id="nmc-nombre" value="' + esc(p.nombre) + '"></label>' +
       '<div class="g2"><label class="fl">Categoría<select class="in" id="nmc-categoria">' + CATS.map(function(c){ return '<option value="' + c[0] + '"' + (p.categoria === c[0] ? " selected" : "") + '>' + c[1] + '</option>'; }).join("") + '</select></label>' +
-      '<label class="fl">Etiqueta<select class="in" id="nmc-badge">' + [["", "Sin etiqueta"], ["nuevo", "Nuevo"], ["Best", "Más vendido"]].map(function(b){ return '<option value="' + b[0] + '"' + (String(p.badge || "").toLowerCase() === b[0].toLowerCase() ? " selected" : "") + '>' + b[1] + '</option>'; }).join("") + '</select></label></div>' +
+      '<label class="fl">Etiqueta<select class="in" id="nmc-badge">' + etqOps(p).map(function(b){ return '<option value="' + esc(b[0]) + '"' + ((ED.bn && !p.badge ? b[0] === "__nueva" : String(p.badge || "").toLowerCase() === b[0].toLowerCase()) ? " selected" : "") + '>' + esc(b[1]) + '</option>'; }).join("") + '</select></label></div>' +
+      (ED.bn && !p.badge ? '<label class="fl">Nombre de la etiqueta nueva<input class="in" id="nmc-badgeNew" maxlength="28" placeholder="Ej: Oferta · Últimas unidades · Edición limitada"></label><div class="mut" style="margin:-4px 0 10px">Queda guardada y después la podés elegir en cualquier producto.</div>' : "") +
       '<label class="fl">Material<input class="in" id="nmc-material" value="' + esc(p.material) + '"></label>' +
       '<label class="fl">Ideal para (uso sugerido)<input class="in" id="nmc-usos" value="' + esc(p.usos) + '"></label>';
     // medidas
@@ -3953,7 +3954,16 @@
     }
     // colores
     h += '<div class="sec">Colores / terminaciones<button class="nmc-b mini" data-c="vadd">+ Agregar</button></div>';
-    h += vs.length ? vs.map(function(c){ var v = VARS[c] || [c, "#D8CFC6"]; return '<div class="nmc-v"><i style="background:' + v[1] + '"></i><span>' + esc(v[0]) + '</span><select data-vst="' + esc(c) + '"><option value="">Disponible</option><option value="NO"' + (sv[c] === "NO" ? " selected" : "") + '>Agotado</option></select><button class="nmc-x" data-c="vdel" data-v="' + esc(c) + '" title="Sacar color">✕</button></div>'; }).join("") : '<div class="mut">Sin opciones de color.</div>';
+    h += vs.length ? vs.map(function(c){ var v = VARS[c] || [c, tonoDe(c)]; return '<div class="nmc-v"' + (VARS[c] ? "" : ' style="flex-wrap:wrap"') + '>' + (VARS[c] ? '<i style="background:' + v[1] + '"></i>' : '<i data-c="vtonoEd" data-v="' + esc(c) + '" title="Cambiar el tono del círculo" style="cursor:pointer;background:' + v[1] + '"></i>') + '<span>' + esc(v[0]) + '</span><select data-vst="' + esc(c) + '"><option value="">Disponible</option><option value="NO"' + (sv[c] === "NO" ? " selected" : "") + '>Agotado</option></select><button class="nmc-x" data-c="vdel" data-v="' + esc(c) + '" title="Sacar color">✕</button></div>'; }).join("") : '<div class="mut">Sin opciones de color.</div>';
+    if (ED.vte && vs.indexOf(ED.vte) >= 0) h += '<div class="mut" style="margin:6px 0 4px">Tono del círculo para <b>' + esc(ED.vte) + '</b>:</div><div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px">' + TONOS.map(function(t){ return '<button type="button" data-c="vtonoSet" data-v="' + t[0] + '" title="' + t[1] + '" style="width:26px;height:26px;border-radius:50%;cursor:pointer;background:' + t[0] + ';border:2px solid ' + (tonoDe(ED.vte).toLowerCase() === t[0].toLowerCase() ? "#3A2419" : "#E6DCD5") + '"></button>'; }).join("") + '</div>';
+    if (ED.vadd){
+      var opv = Object.keys(VARS).filter(function(k){ return vs.indexOf(k) < 0; });
+      h += '<div style="border:1px solid #EFE7E1;border-radius:12px;padding:10px 12px;margin:8px 0 10px;background:#FCFAF8">' +
+        (opv.length ? '<div class="mut" style="margin-bottom:6px">Tocá una de las de siempre:</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">' + opv.map(function(k){ return '<button type="button" data-c="vpick" data-v="' + esc(k) + '" style="display:inline-flex;align-items:center;gap:6px;border:1px solid #E6DCD5;background:#fff;border-radius:99px;padding:4px 10px 4px 5px;font:inherit;font-size:12.5px;cursor:pointer"><i style="width:16px;height:16px;border-radius:50%;background:' + VARS[k][1] + '"></i>' + esc(VARS[k][0]) + '</button>'; }).join("") + '</div>' : "") +
+        '<div class="mut" style="margin-bottom:6px">O escribí otra (ej: Arpillera tostada, Arpillera natural):</div><input class="in" id="nmc-vnom" value="' + esc(ED.vnom || "") + '" placeholder="Nombre del color o material" style="margin-bottom:8px">' +
+        '<div class="mut" style="margin-bottom:6px">Tono del círculo en la web:</div><div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px">' + TONOS.map(function(t){ return '<button type="button" data-c="vtono" data-v="' + t[0] + '" title="' + t[1] + '" style="width:26px;height:26px;border-radius:50%;cursor:pointer;background:' + t[0] + ';border:2px solid ' + ((ED.vtono || "#C4966A") === t[0] ? "#3A2419" : "#E6DCD5") + '"></button>'; }).join("") + '</div>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="nmc-b" data-c="vcan">Cancelar</button><button class="nmc-b pri" data-c="vok">Agregar</button></div></div>';
+    }
     // precio / descuentos
     h += '<div class="sec">Descuentos y precio al público</div><div class="g2">' +
       '<label class="fl">Descuento (%)<input class="in" id="nmc-descuento" inputmode="numeric" value="' + (num(p.descuento) || "") + '" placeholder="Ej: 10"></label>' +
@@ -3974,10 +3984,22 @@
     [].forEach.call(d.querySelectorAll("img[data-c0]"), function(im){ var g = ED.gal[+im.dataset.c0]; im.onerror = function(){ if (g && g.tal){ g.falta = 1; var c = im.closest(".nmc-f"); if (c) c.style.display = "none"; } }; im.onload = function(){ if (g) delete g.falta; }; });
   }
   function repintar(){ leerForm(); pintarDr(); }
+  /* etiquetas: las de siempre + las que ya se crearon en otros productos + crear una nueva */
+  function etqOps(p){
+    var o = [["", "Sin etiqueta"], ["nuevo", "Nuevo"], ["Best", "Más vendido"]], vis = { "": 1, nuevo: 1, best: 1 };
+    var todos = []; try { var PP = window.__nvCatDatos().P || {}; todos = Object.keys(PP).map(function(k){ return PP[k]; }); } catch(e){}
+    todos.concat([p]).forEach(function(x){ var b = String(x && x.badge || "").trim(), k = b.toLowerCase(); if (b && b !== "__nueva" && !vis[k]){ vis[k] = 1; o.push([b, b]); } });
+    o.push(["__nueva", "＋ Crear etiqueta nueva…"]);
+    return o;
+  }
+  /* tonos para los colores nuevos (círculo que se ve en la web) */
+  var TONOS = [["#E8D5B0", "Natural / crudo"], ["#D9C2A0", "Arena"], ["#C4966A", "Tostado claro"], ["#A9784A", "Habano"], ["#8B5E3C", "Tostado oscuro"], ["#5A4334", "Chocolate"], ["#9A9690", "Gris"], ["#F4F1EC", "Blanco"], ["#222222", "Negro"], ["#7D8B6A", "Verde oliva"], ["#B5654A", "Terracota"]];
+  function tonoDe(c){ var cs = (ED && ED.p && ED.p.colores) || {}; return cs[c] || (VARS[c] ? VARS[c][1] : "#D8CFC6"); }
   function onDrCh(e){
     var t = e.target; DIRTY = true;
     if (t.id === "nmcUp"){ var fs = [].slice.call(t.files || []); t.value = ""; leerForm(); fs.forEach(function(f){ SUBIENDO++; pintarDr(); subir(f, ED.p.id || "nuevo").then(function(g){ SUBIENDO--; if (ED && g){ ED.gal.push(g); ED.galTocada = true; } if (ED){ leerForm(); pintarDr(); } }); }); return; }
     if (t.id === "nmc-activo"){ ED.p.activo = t.checked ? "SI" : "NO"; }
+    if (t.id === "nmc-badge"){ ED.bn = t.value === "__nueva"; repintar(); if (ED.bn) setTimeout(function(){ var b = document.getElementById("nmc-badgeNew"); if (b) b.focus(); }, 30); }
   }
   function onDr(e){
     var el = e.target.closest("[data-c]"); if (!el) return;
@@ -3996,13 +4018,19 @@
     if (c === "est"){ ED.p.estado = el.dataset.v; ED.p.stock = el.dataset.v === "ago" ? "NO" : "SI"; }
     if (c === "madd"){ ED.med.rows.push({ m: "", p: 0, no: false }); ED.med.simple = false; }
     if (c === "mdel"){ ED.med.rows.splice(i, 1); }
-    if (c === "vadd"){
-      var vs = varsDe(ED.p), op = Object.keys(VARS).filter(function(k){ return vs.indexOf(k) < 0; });
-      var r = prompt("¿Qué color agregás?\n\nEscribí el número o un nombre nuevo:\n" + op.map(function(k, n){ return (n + 1) + ". " + VARS[k][0]; }).join("\n"), "");
-      if (!r) return; r = r.trim(); var k = /^\d+$/.test(r) ? op[+r - 1] : r; if (!k) return;
-      if (vs.indexOf(k) < 0) vs.push(k); ED.p.variantes = vs.join("|");
+    if (c === "vadd"){ ED.vadd = !ED.vadd; ED.vte = null; if (ED.vadd) setTimeout(function(){ var n = document.getElementById("nmc-vnom"); if (n){ n.scrollIntoView({ block: "center", behavior: "smooth" }); } }, 60); }
+    if (c === "vcan"){ ED.vadd = false; }
+    if (c === "vtono"){ ED.vtono = el.dataset.v; var nv0 = document.getElementById("nmc-vnom"); ED.vnom = nv0 ? nv0.value : ""; }
+    if (c === "vpick"){ var vs1 = varsDe(ED.p); if (vs1.indexOf(el.dataset.v) < 0) vs1.push(el.dataset.v); ED.p.variantes = vs1.join("|"); ED.vadd = false; }
+    if (c === "vok"){
+      var nm = String((document.getElementById("nmc-vnom") || {}).value || ED.vnom || "").replace(/[|:]/g, " ").replace(/\s+/g, " ").trim();
+      if (!nm){ toast("Escribí el nombre del color o material"); return; }
+      var vs2 = varsDe(ED.p); if (vs2.indexOf(nm) < 0) vs2.push(nm); ED.p.variantes = vs2.join("|");
+      ED.p.colores = Object.assign({}, ED.p.colores || {}); ED.p.colores[nm] = ED.vtono || "#C4966A"; ED.vadd = false; ED.vnom = ""; ED.vtono = null;
     }
-    if (c === "vdel"){ var v = el.dataset.v; ED.p.variantes = varsDe(ED.p).filter(function(x){ return x !== v; }).join("|"); }
+    if (c === "vtonoEd"){ ED.vte = ED.vte === el.dataset.v ? null : el.dataset.v; ED.vadd = false; }
+    if (c === "vtonoSet" && ED.vte){ ED.p.colores = Object.assign({}, ED.p.colores || {}); ED.p.colores[ED.vte] = el.dataset.v; ED.vte = null; }
+    if (c === "vdel"){ var v = el.dataset.v; ED.p.variantes = varsDe(ED.p).filter(function(x){ return x !== v; }).join("|"); if (ED.p.colores && ED.p.colores[v]){ ED.p.colores = Object.assign({}, ED.p.colores); delete ED.p.colores[v]; } }
     if (c === "dadd"){ ED.p.dest = (ED.p.dest || []).concat([""]); }
     if (c === "ddel"){ ED.p.dest.splice(i, 1); }
     if (c === "fadd"){ ED.p.ficha = (ED.p.ficha || []).concat([["", ""]]); }
@@ -4327,6 +4355,14 @@
       h += '<div class="mut" style="margin-bottom:8px">Así queda hoy (se actualiza sola):</div><div class="nmc-fotos" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">' +
         (ED.prev.length ? ED.prev.map(function(id){ var x = p[id]; return x ? '<div class="nmc-f" style="background-image:url(\'' + esc(foto(x)) + '\')"><span class="t">' + esc(x.nombre.replace(/^(Colgante|Aplique|Velador) /, "")) + '</span></div>' : ""; }).join("") : '<div class="mut">Ningún producto coincide todavía.</div>') + '</div>';
     }
+    (function(){
+      var ids = man ? (s.productos || []) : (ED.prev || []), fo = s.fotos || {};
+      var con = ids.map(function(id){ return p[id]; }).filter(function(x){ return x && galS(x).length > 1; });
+      if (!con.length) return;
+      h += '<div class="sec">Qué foto se ve de cada uno</div><div class="mut" style="margin:-2px 0 8px">Por defecto va la portada. Tocá otra foto para usarla en esta sección (la del producto no cambia).</div><div style="border:1px solid #EFE7E1;border-radius:12px;padding:4px 10px;margin-bottom:10px">' +
+        con.map(function(x){ var g = galS(x), act = fo[x.id] && g.indexOf(fo[x.id]) >= 0 ? fo[x.id] : g[0];
+          return '<div style="padding:7px 0;border-bottom:1px solid #F5EFEA;font-size:13px">' + esc(x.nombre) + '<span style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px">' + g.slice(0, 12).map(function(u){ return '<button type="button" data-c="sfoto" data-id="' + esc(x.id) + '" data-u="' + esc(u) + '" title="Usar esta foto" style="width:32px;height:40px;padding:0;border-radius:6px;cursor:pointer;background:#F3ECEA url(\'' + esc(u) + '\') center/cover;border:2px solid ' + (u === act ? "#5A4334" : "transparent") + '"></button>'; }).join("") + '</span></div>'; }).join("") + '</div>';
+    })();
     h += '</div><div class="df">' + (!ED.nuevo ? '<button class="nmc-b" data-c="borrar">Quitar sección</button>' : "") + '<span class="sp"></span><button class="nmc-b" data-c="cerrar">Cancelar</button><button class="nmc-b pri" data-c="ok">Guardar</button></div>';
     var sc = d.querySelector(".db") ? d.querySelector(".db").scrollTop : 0; d.innerHTML = h; d.querySelector(".db").scrollTop = sc;
   }
@@ -4335,6 +4371,7 @@
     if (c === "cerrar") return cerrar();
     if (c === "modo"){ ED.s.modo = el.dataset.v; pintarDr(); }
     if (c === "pick"){ var a = ED.s.productos = ED.s.productos || [], i = a.indexOf(el.dataset.id); if (i >= 0) a.splice(i, 1); else a.push(el.dataset.id); pintarDr(); }
+    if (c === "sfoto"){ var fo = ED.s.fotos = Object.assign({}, ED.s.fotos || {}), gs = galS(P()[el.dataset.id]); if (el.dataset.u === gs[0]) delete fo[el.dataset.id]; else fo[el.dataset.id] = el.dataset.u; pintarDr(); }
     if (c === "borrar"){ if (!confirm("¿Sacar esta sección de la web? (queda guardada, la podés volver a mostrar)")) return; ED.s.visible = false; guardar(ED.s).then(cerrar); }
     if (c === "ok"){
       var s = ED.s; if (!s.titulo){ toast("Poné un título"); var ti = document.getElementById("nms-tit"); if (ti){ ti.style.borderColor = "#C0392B"; ti.focus(); } return; }
@@ -4344,6 +4381,7 @@
         .then(function(ok){ if (ok){ toast("Guardado ✓"); cerrar(); } else volver(); }, function(e){ avisoDr("No se pudo guardar: " + (e && e.message || e)); volver(); });
     }
   }
+  function galS(x){ var g = ((x && x.galeria) || []).filter(function(z){ return z && z.u && z.t !== "vid"; }).map(function(z){ return z.u; }); if (!g.length && x){ var f = foto(x); if (f) g = [f]; } return g; }
   window.__nvSecc = { html: html, click: click, leer: leer, ed: function(){ return ED; }, lista: lista, P: P, foto: foto };
 })();
 
@@ -4501,8 +4539,8 @@
 
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   function plata(n){ n = Number(n) || 0; return n ? "$" + n.toLocaleString("es-AR") : ""; }
-  function tarjeta(x, api){
-    var f = api.foto(x), bd = x.badge ? '<span class="bd">' + esc(x.badge) + '</span>' : "";
+  function tarjeta(x, api, s){
+    var bl = String(x.badge || "").toLowerCase(), f = ((s && s.fotos) || {})[x.id] || api.foto(x), bd = x.badge ? '<span class="bd">' + esc(bl === "best" ? "Más vendido" : bl === "nuevo" ? "Nuevo" : x.badge) + '</span>' : "";
     return '<div class="nvsp-c"><div class="im" style="background-image:url(\'' + esc(f) + '\')">' + bd + '</div><b>' + esc(x.nombre) + '</b><div class="pr">' + plata(x.precio) + '</div><div class="bt"><span>Ver más</span><span>+ Agregar</span></div></div>';
   }
   function bloque(s, ids, cls, api){
@@ -4511,7 +4549,7 @@
     if (cls === "yo") h += '<span class="nvsp-tag">' + (s.visible === false ? "Esta sección · oculta, no se ve en la web" : "Esta sección") + '</span>';
     h += '<h3>' + esc(s.titulo || "Sin título") + '</h3>' + (s.desc ? '<p class="d">' + esc(s.desc) + '</p>' : "");
     if (!xs.length) h += '<div class="nvsp-vac">Todavía no tiene productos.</div>';
-    else h += '<div class="' + (s.modo === "grilla" ? "nvsp-grid" : "nvsp-row") + '">' + xs.map(function(x){ return tarjeta(x, api); }).join("") + '</div>';
+    else h += '<div class="' + (s.modo === "grilla" ? "nvsp-grid" : "nvsp-row") + '">' + xs.map(function(x){ return tarjeta(x, api, s); }).join("") + '</div>';
     return h + '</div>';
   }
   var FIRMA = "";
@@ -4525,7 +4563,7 @@
     var vi = document.getElementById("nms-vis"); if (vi) s.visible = vi.checked;
     var mios = s.tipo === "manual" ? (s.productos || []) : (ED.prev || []);
     var otras = api.lista().filter(function(x){ return x.id !== s.id && x.visible !== false; });
-    var firma = JSON.stringify([s.id, s.titulo, s.desc, s.modo, s.visible, mios, otras.map(function(x){ return [x.id, x.titulo, x.orden]; }), Object.keys(api.P()).length]);
+    var firma = JSON.stringify([s.id, s.titulo, s.desc, s.modo, s.visible, s.fotos || {}, mios, otras.map(function(x){ return [x.id, x.titulo, x.orden]; }), Object.keys(api.P()).length]);
     var pv = document.getElementById("nmcPv");
     if (firma === FIRMA && pv) return; FIRMA = firma;
     if (!pv){
@@ -4697,15 +4735,21 @@
     return sb().from("registros").upsert({ tabla: "may_combo", id: o.id, data: o, borrado: !!borrar, actualizado: new Date().toISOString(), por: soy() || "nervo" }, { onConflict: "tabla,id" })
       .then(function(r){ if (r.error){ toast("No se pudo guardar: " + r.error.message); return false; } if (borrar) delete K[o.id]; else K[o.id] = o; return true; });
   }
+  function galDe(pr){ var g = ((pr && pr.galeria) || []).filter(function(x){ return x && x.u && x.t !== "vid"; }).map(function(x){ return x.u; }); if (!g.length && pr){ var f = foto(pr); if (f) g = [f]; } return g; }
+  function fotosElegir(pr, x){
+    var g = galDe(pr); if (g.length < 2) return "";
+    var act = x.f && g.indexOf(x.f) >= 0 ? x.f : g[0];
+    return '<span style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px">' + g.slice(0, 12).map(function(u){ return '<button type="button" data-c="k-foto" data-id="' + esc(x.id) + '" data-u="' + esc(u) + '" title="Usar esta foto en el combo" style="width:32px;height:40px;padding:0;border-radius:6px;cursor:pointer;background:#F3ECEA url(\'' + esc(u) + '\') center/cover;border:2px solid ' + (u === act ? "#5A4334" : "transparent") + '"></button>'; }).join("") + '</span>';
+  }
   function collage(c, tam){
-    var p = P(), it = (c.productos || []).map(function(x){ return { u: foto(p[x.id]), q: Number(x.q) || 1 }; }).filter(function(x){ return x.u; });
+    var p = P(), it = (c.productos || []).map(function(x){ return { u: x.f || foto(p[x.id]), q: Number(x.q) || 1 }; }).filter(function(x){ return x.u; });
     if (!it.length && c.foto) return '<span style="width:' + tam + 'px;height:' + tam + 'px;border-radius:10px;background:#F3ECEA url(\'https://nervomayorista.com/' + esc(c.foto) + '.webp\') center/cover;flex:none"></span>';
     it = it.slice(0, 4); var n = it.length, bs = Math.max(12, Math.min(20, Math.round(tam / 16)));
     return '<span style="width:' + tam + 'px;height:' + tam + 'px;border-radius:10px;overflow:hidden;display:grid;grid-template-columns:' + (n <= 1 ? "1fr" : "1fr 1fr") + ';grid-template-rows:' + (n <= 2 ? "1fr" : "1fr 1fr") + ';gap:2px;flex:none;background:#F3ECEA">' + it.map(function(x, k){ return '<i style="position:relative;background:url(\'' + esc(x.u) + '\') center/cover;' + (n === 3 && k === 0 ? "grid-row:span 2;" : "") + '">' + (x.q > 1 ? '<b style="position:absolute;top:' + Math.round(bs / 3) + 'px;right:' + Math.round(bs / 3) + 'px;background:rgba(255,255,255,.92);color:#3A2419;border-radius:99px;font:600 ' + Math.round(bs * 0.75) + 'px/1 Outfit,sans-serif;padding:' + Math.round(bs / 4) + 'px ' + Math.round(bs / 2.5) + 'px">×' + x.q + '</b>' : "") + '</i>'; }).join("") + '</span>';
   }
   function html(){
     if (!CARG){ leer().then(function(){ var b = document.querySelector('.nmc-chips [data-v="comb"].on'); if (b) b.click(); }); return '<div class="nmc-av">Cargando combos…</div>'; }
-    var h = '<div class="nmc-av">Elegí los productos, ponele nombre y precio. <b>La foto del combo se arma sola</b> con las fotos de los productos (los combos viejos siguen con su banner).</div>';
+    var h = '<div class="nmc-av">Elegí los productos, ponele nombre y precio. <b>La foto del combo se arma sola</b> con las fotos de los productos. Adentro de cada combo podés elegir qué foto de cada producto se ve (los combos viejos siguen con su banner).</div>';
     h += '<div class="nmc-bar"><span style="flex:1;color:#7A6D64;font-size:13px">' + lista().length + ' combos</span><button class="nmc-b pri" data-c="k-nuevo">+ Combo nuevo</button></div><div class="nmc-list">';
     h += lista().map(function(c){
       return '<div class="nmc-it" data-c="k-ed" data-id="' + esc(c.id) + '" style="align-items:center;gap:12px">' + collage(c, 64) +
@@ -4744,7 +4788,7 @@
       '<label class="fl">Nota<input class="in" id="nk-nota" value="' + esc(c.nota) + '"></label>' +
       '<label class="nmc-sw" style="margin-top:6px"><input type="checkbox" id="nk-small"' + (c.small === "SI" ? " checked" : "") + '> Tarjeta chica (combos de un solo modelo)</label>';
     h += '<div class="sec">Qué productos lleva</div><div class="mut" style="margin-bottom:8px">Tocá un producto para sumarlo. Con − y + cambiás cuántas unidades.</div>' +
-      (function(){ var pp = P(), sl = (c.productos || []).filter(function(x){ return pp[x.id]; }); if (!sl.length) return ""; return '<div style="border:1px solid #EFE7E1;border-radius:12px;padding:6px 10px;margin-bottom:10px">' + sl.map(function(x){ var pr = pp[x.id], ms = medsDe(pr); return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #F5EFEA;font-size:13px"><span style="flex:1">' + esc(pr.nombre) + '</span><span style="display:flex;align-items:center;gap:6px"><button data-c="k-menos" data-id="' + esc(x.id) + '" style="width:26px;height:26px;border-radius:50%;border:1px solid #E6DCD5;background:#fff;cursor:pointer">−</button><b style="min-width:22px;text-align:center">×' + (Number(x.q) || 1) + '</b><button data-c="k-mas" data-id="' + esc(x.id) + '" style="width:26px;height:26px;border-radius:50%;border:1px solid #E6DCD5;background:#fff;cursor:pointer">+</button></span>' + (ms.length > 1 ? '<select class="in" data-c="k-med" data-id="' + esc(x.id) + '" style="width:auto;max-width:55%;padding:5px 8px;font-size:12.5px"><option value="">Elegí la medida…</option>' + ms.map(function(r){ return '<option value="' + esc(r.m) + '"' + (x.m === r.m ? " selected" : "") + '>' + esc(r.m) + (r.p ? " · " + plata(r.p) : "") + '</option>'; }).join("") + '</select>' : '<span style="color:#8D827C;font-size:12px">' + esc((ms[0] && ms[0].m) || pr.medida || "") + '</span>') + '</div>'; }).join("") + '</div>'; })() +
+      (function(){ var pp = P(), sl = (c.productos || []).filter(function(x){ return pp[x.id]; }); if (!sl.length) return ""; return '<div style="border:1px solid #EFE7E1;border-radius:12px;padding:6px 10px;margin-bottom:10px">' + sl.map(function(x){ var pr = pp[x.id], ms = medsDe(pr); return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #F5EFEA;font-size:13px"><span style="flex:1">' + esc(pr.nombre) + fotosElegir(pr, x) + '</span><span style="display:flex;align-items:center;gap:6px"><button data-c="k-menos" data-id="' + esc(x.id) + '" style="width:26px;height:26px;border-radius:50%;border:1px solid #E6DCD5;background:#fff;cursor:pointer">−</button><b style="min-width:22px;text-align:center">×' + (Number(x.q) || 1) + '</b><button data-c="k-mas" data-id="' + esc(x.id) + '" style="width:26px;height:26px;border-radius:50%;border:1px solid #E6DCD5;background:#fff;cursor:pointer">+</button></span>' + (ms.length > 1 ? '<select class="in" data-c="k-med" data-id="' + esc(x.id) + '" style="width:auto;max-width:55%;padding:5px 8px;font-size:12.5px"><option value="">Elegí la medida…</option>' + ms.map(function(r){ return '<option value="' + esc(r.m) + '"' + (x.m === r.m ? " selected" : "") + '>' + esc(r.m) + (r.p ? " · " + plata(r.p) : "") + '</option>'; }).join("") + '</select>' : '<span style="color:#8D827C;font-size:12px">' + esc((ms[0] && ms[0].m) || pr.medida || "") + '</span>') + '</div>'; }).join("") + '</div>'; })() +
       '<input class="in" id="nk-q" placeholder="Buscar producto…" value="' + esc(ED.q) + '" style="margin-bottom:8px">' +
       '<div class="nmc-fotos" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">' +
       prods().filter(function(x){ return !ED.q || x.nombre.toLowerCase().indexOf(ED.q.toLowerCase()) >= 0 || sel[x.id]; }).map(function(x){
@@ -4781,6 +4825,7 @@
     var el = e.target.closest("[data-c]"); if (!el || !ED) return; var c = el.dataset.c; leerForm();
     var ps = ED.c.productos = ED.c.productos || [], id = el.dataset.id, i = ps.findIndex(function(x){ return x.id === id; });
     if (c === "cerrar") return cerrar();
+    if (c === "k-foto"){ e.stopPropagation(); if (i >= 0){ if (el.dataset.u === galDe(P()[id])[0]) delete ps[i].f; else ps[i].f = el.dataset.u; } pintarDr(); return; }
     if (c === "k-mas"){ e.stopPropagation(); if (i >= 0) ps[i].q = (Number(ps[i].q) || 1) + 1; ajustarOriginal(); pintarDr(); return; }
     if (c === "k-menos"){ e.stopPropagation(); if (i >= 0){ ps[i].q = (Number(ps[i].q) || 1) - 1; if (ps[i].q <= 0) ps.splice(i, 1); } ajustarOriginal(); pintarDr(); return; }
     if (c === "k-pick"){ if (i < 0) ps.push({ id: id, q: 1 }); ajustarOriginal(); pintarDr(); return; }
