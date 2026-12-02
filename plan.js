@@ -1971,8 +1971,11 @@
   /* ---------- Seguimientos del día para Pau (lista para mandar por WhatsApp) ---------- */
   var SEGOK = {};
   function segLeerOk(){ if (!sb()) return Promise.resolve(); return sb().from("registros").select("id").eq("tabla", "luci_seg").then(function(r){ if (!r.error){ SEGOK = {}; (r.data || []).forEach(function(x){ SEGOK[x.id] = 1; }); } }, function(){}); }
-  function segFila(x){ return x && x.id && x.guia && String(x.enviado || "").slice(0, 10) >= hoyMenos(3) && String(x.enviado || "").slice(0, 10) >= "2026-11-27"; }
-  function segLista(){ return (ST().seguimiento || []).filter(function(x){ return !x.borrado && segFila(x); }).sort(function(a, b){ return String(b.enviado).localeCompare(String(a.enviado)) || String(a.nombre).localeCompare(String(b.nombre)); }); }
+  /* "enviado" en el seguimiento = ya se le avisó al cliente (igual que en Etiquetas → Seguimientos). Si no tiene, la fecha es cuando se cargó la guía */
+  function segFecha(x){ var e = String(x.enviado || "").slice(0, 10); if (e) return e; var t = +x.cambiado || 0; if (!t) return ""; var dd = new Date(t); return dd.getFullYear() + "-" + String(dd.getMonth() + 1).padStart(2, "0") + "-" + String(dd.getDate()).padStart(2, "0"); }
+  function avis(x){ return !!(x && (x.enviado || SEGOK[x.id])); }
+  function segFila(x){ var f = segFecha(x); return x && x.id && x.guia && f >= hoyMenos(3) && f >= "2026-11-27"; }
+  function segLista(){ return (ST().seguimiento || []).filter(function(x){ return !x.borrado && segFila(x); }).sort(function(a, b){ return segFecha(b).localeCompare(segFecha(a)) || String(a.nombre).localeCompare(String(b.nombre)); }); }
   function segMsg(x){
     var emp = x.empresa || "Vía Cargo", g = String(x.guia || ""), se = (window.SEG_EMP || []).filter(function(e){ return e[0] === emp; })[0] || [];
     var url = /v[ií]a\s*cargo/i.test(emp) ? "https://viacargo.com.ar/seguimiento-de-envio/" : String(se[1] || "").replace("{g}", g);
@@ -1984,17 +1987,58 @@
     segCopiar2(txt);
   }
   function segCopiar2(txt){ var ta = document.createElement("textarea"); ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); toast("Copiado ✓"); } catch(e){} ta.remove(); }
-  function segMarcar(id){ SEGOK[id] = 1; segPintar(); sb().from("registros").upsert({ tabla: "luci_seg", id: id, data: { id: id, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(){}); }
+  function segMarcar(id){ SEGOK[id] = 1; var sx = (ST().seguimiento || []).filter(function(z){ return z.id === id; })[0]; if (sx && !sx.enviado){ sx.enviado = hoyISO(); try { guardarFila("seguimiento", Object.assign({}, sx)); } catch(e){} } segPintar(); sb().from("registros").upsert({ tabla: "luci_seg", id: id, data: { id: id, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(){}); }
+  /* guías de Vía Cargo que entraron sueltas ("vc…"): se pasan a la venta, así la tarjeta de Etiquetas dice "Seguimiento cargado".
+     Y si la venta ya está ENVIADO, el seguimiento queda marcado como avisado */
+  var SEGSY = 0;
+  function segVenta(v){ var B = ST().bzData, n = String(v || "").replace(/\s+/g, " ").trim().toUpperCase(); if (!B || !n) return null; return (B.min || []).filter(function(r){ return String(r.num || "").toUpperCase() === n || String(r.venta || "").toUpperCase() === n; })[0] || null; }
+  function segSync(){
+    if (!sb() || !(LOADED || ST().loaded) || !ST().bzData || Date.now() - SEGSY < 60e3) return; SEGSY = Date.now();
+    var L = (ST().seguimiento || []).filter(function(x){ return x && !x.borrado; }), ids = {}; L.forEach(function(x){ ids[x.id] = x; });
+    var lim = Date.now() - 10 * 864e5, LOC = window.__nvLocal;
+    L.forEach(function(x){
+      if (!/^vc/.test(x.id) || !x.guia || !x.venta) return; var r = segVenta(x.venta); if (!r || ids[r.id]) return;
+      var nu = Object.assign({}, x, { id: r.id, nota: "guía de Vía Cargo (" + x.id + ")" }); ids[r.id] = nu;
+      guardarFila("seguimiento", nu);
+      try { if (LOC && LOC.borrar) LOC.borrar(["seguimiento", x.id]); } catch(e){}
+    });
+    Object.keys(ids).forEach(function(k){ var x = ids[k]; if (!x.guia || x.enviado || (+x.cambiado || 0) < lim) return; var r = segVenta(x.venta) || ((ST().bzData.min || []).filter(function(z){ return z.id === x.id; })[0]);
+      if (r && /ENVIAD|ENTREGAD/i.test(String(r.env || ""))){ x.enviado = hoyISO(); guardarFila("seguimiento", Object.assign({}, x)); } });
+  }
+  setInterval(function(){ try { segSync(); } catch(e){} }, 20000);
+  /* tabla de ventas: al lado del estado, el seguimiento (avisado ✓ o para marcar) */
+  function segDeVenta(r){ var L = (ST().seguimiento || []).filter(function(x){ return x && !x.borrado && x.guia; }); return L.filter(function(x){ return x.id === r.id; })[0] || L.filter(function(x){ return r.num && String(x.venta || "").toUpperCase() === String(r.num).toUpperCase(); })[0] || null; }
+  function segChips(){
+    var B = ST().bzData; if (!B) return; var X = {}; (B.min || []).forEach(function(r){ X[r.id] = r; });
+    document.querySelectorAll(".bz-host").forEach(function(hh){ var sr = hh.shadowRoot; if (!sr) return;
+      if (!sr.querySelector("style[data-nvsg]")){ var st = document.createElement("style"); st.setAttribute("data-nvsg", "1"); st.textContent = ".nvsg{display:inline-flex;align-items:center;gap:4px;margin:5px 0 0;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;white-space:nowrap;border:1px solid #E6DCD5;background:#fff;color:#5A4334;cursor:pointer}.nvsg.ok{background:#E8F3EC;border-color:#CFE6D7;color:#3F7A55;cursor:default}"; sr.appendChild(st);
+        sr.addEventListener("click", function(e){ var b = e.target.closest && e.target.closest(".nvsg[data-sg]"); if (!b) return; e.stopPropagation(); e.preventDefault(); var id = b.dataset.sg; if (!window.confirm("¿Ya le mandaste el seguimiento al cliente?")) return; segMarcar(id); b.className = "nvsg ok"; b.removeAttribute("data-sg"); b.textContent = "📦 Seguimiento avisado ✓"; }, true); }
+      sr.querySelectorAll("table.grid").forEach(function(tb){
+        var hr = Array.prototype.find.call(tb.querySelectorAll("tr"), function(tr){ return tr.querySelector("th"); }); if (!hr) return;
+        var ths = Array.prototype.slice.call(hr.children), j = ths.findIndex(function(th){ return /^ENV[IÍ]O\b/.test(String(th.textContent || "").trim()); }); if (j < 0) return;
+        tb.querySelectorAll("tr[data-id]").forEach(function(tr){
+          var r = X[tr.dataset.id]; if (!r) return; var x = segDeVenta(r), td = tr.children.length === ths.length ? tr.children[j] : tr.children[j + 1]; if (!td || td.classList.contains("editing")) return;
+          var c = td.querySelector(".nvsg"), want = !x ? "" : avis(x) ? "ok" : "pend"; if (!want){ if (c) c.remove(); return; }
+          if (c && c.dataset.st === want) return; if (c) c.remove();
+          c = document.createElement("div"); c.dataset.st = want;
+          if (want === "ok"){ c.className = "nvsg ok"; c.textContent = "📦 Seguimiento avisado ✓"; c.title = (x.empresa || "") + " " + x.guia; }
+          else { c.className = "nvsg"; c.dataset.sg = x.id; c.textContent = "📦 Avisar seguimiento ☐"; c.title = "Tocá cuando le mandes la guía al cliente · " + (x.empresa || "") + " " + x.guia; }
+          td.appendChild(c);
+        });
+      });
+    });
+  }
+  setInterval(function(){ try { segChips(); } catch(e){} }, 1500);
   function segPintar(){
     var B = document.getElementById("nluSeg"); if (!B) return;
-    var L = segLista(), pend = L.filter(function(x){ return !SEGOK[x.id]; }), dias = {};
-    L.forEach(function(x){ var f = String(x.enviado).slice(0, 10); (dias[f] = dias[f] || []).push(x); });
+    var L = segLista(), pend = L.filter(function(x){ return !avis(x); }), dias = {};
+    L.forEach(function(x){ var f = segFecha(x); (dias[f] = dias[f] || []).push(x); });
     var h = '<div class="sh"><button class="x" data-sg="cerrar">✕</button><b>Seguimientos</b><small>' + (pend.length ? pend.length + " para mandar · tocá WhatsApp y se abre el chat con el mensaje listo" : "Todo mandado ✓ ¡Bien ahí!") + '</small></div><div class="sl">';
     if (!L.length) h += '<p class="vac">No hay envíos con guía en los últimos días.</p>';
     Object.keys(dias).sort().reverse().forEach(function(f){
       h += '<div class="dia">' + (f === hoyISO() ? "Hoy" : fcorta(f)) + '</div>';
       dias[f].forEach(function(x){
-        var ok = SEGOK[x.id], tel = segTel(x.tel);
+        var ok = avis(x), tel = segTel(x.tel);
         h += '<div class="it' + (ok ? " ok" : "") + '"><b>' + esc(x.nombre || "Cliente") + (x.venta ? ' · ' + esc(x.venta) : "") + '</b><small>' + esc(x.empresa || "") + ' · ' + esc(x.guia) + (ok ? " · ya mandado ✓" : "") + '</small>' +
           (ok ? "" : '<div class="r">' + (tel ? '<a class="wa" data-sg="wa" data-id="' + esc(x.id) + '" href="https://wa.me/' + tel + '?text=' + encodeURIComponent(segMsg(x)) + '" target="_blank" rel="noopener">WhatsApp</a>' : '<span class="no">Sin teléfono</span>') + '<button data-sg="cp" data-id="' + esc(x.id) + '">Copiar</button><button data-sg="ok" data-id="' + esc(x.id) + '">✓ Enviado</button></div>') + '</div>';
       });
@@ -2011,8 +2055,8 @@
         if (a === "cerrar"){ B.remove(); return; }
         if (a === "cp" && x){ segCopiar(segMsg(x)); return; }
         if (a === "ok" && x){ segMarcar(x.id); return; }
-        if (a === "wa" && x){ setTimeout(function(){ if (!SEGOK[x.id] && window.confirm("¿Ya le mandaste el seguimiento a " + (x.nombre || "este cliente") + "?")) segMarcar(x.id); }, 1500); return; }
-        if (a === "todos"){ segCopiar(segLista().filter(function(z){ return !SEGOK[z.id]; }).map(function(z){ return "👤 " + (z.nombre || "") + (z.tel ? " · " + z.tel : "") + "\n" + segMsg(z); }).join("\n\n————————\n\n")); }
+        if (a === "wa" && x){ setTimeout(function(){ if (!avis(x) && window.confirm("¿Ya le mandaste el seguimiento a " + (x.nombre || "este cliente") + "?")) segMarcar(x.id); }, 1500); return; }
+        if (a === "todos"){ segCopiar(segLista().filter(function(z){ return !avis(z); }).map(function(z){ return "👤 " + (z.nombre || "") + (z.tel ? " · " + z.tel : "") + "\n" + segMsg(z); }).join("\n\n————————\n\n")); }
       };
     }
     segPintar(); segLeerOk().then(segPintar);
@@ -2034,8 +2078,8 @@
     if (!sb() || !(LOADED || ST().loaded) || Date.now() - LUSEG < 10 * 60e3) return; LUSEG = Date.now();
     var d = new Date(), h = d.getHours(), dw = d.getDay(); if (dw === 0 || dw === 6) return;
     segLeerOk().then(function(){
-      var hoy = hoyISO(), L = segLista(), deHoy = L.filter(function(x){ return String(x.enviado).slice(0, 10) === hoy; }), viejos = L.filter(function(x){ return String(x.enviado).slice(0, 10) < hoy && !SEGOK[x.id]; });
-      if (h >= 17 && h < 22 && deHoy.filter(function(x){ return !SEGOK[x.id]; }).length){ var id = "luci-seg-" + hoy; luciDecirAcc(id, "@Pau hoy salieron " + deHoy.length + (deHoy.length === 1 ? " envío" : " envíos") + " 📦\nTe dejé los seguimientos listos para mandar.", "Seguimientos de hoy listos para mandar"); }
+      var hoy = hoyISO(), L = segLista(), deHoy = L.filter(function(x){ return segFecha(x) === hoy; }), viejos = L.filter(function(x){ return segFecha(x) < hoy && !avis(x); });
+      if (h >= 17 && h < 22 && deHoy.filter(function(x){ return !avis(x); }).length){ var id = "luci-seg-" + hoy; luciDecirAcc(id, "@Pau hoy salieron " + deHoy.length + (deHoy.length === 1 ? " envío" : " envíos") + " 📦\nTe dejé los seguimientos listos para mandar.", "Seguimientos de hoy listos para mandar"); }
       if (h >= 10 && h < 21 && viejos.length){ var id2 = "luci-segp-" + hoy; luciDecirAcc(id2, "@Pau quedaron " + viejos.length + (viejos.length === 1 ? " seguimiento" : " seguimientos") + " sin mandar de " + (viejos.length === 1 ? "un día anterior" : "días anteriores") + " 🙏\n¿Los mandamos hoy?", "Quedaron seguimientos sin mandar"); }
     });
   }
@@ -5312,5 +5356,12 @@
     ".ld .rpr input{width:64px;font-size:16px;border:1px solid #E3DCD5;border-radius:8px;padding:4px 8px;margin-left:6px}" +
     ".ld .sp{display:flex;gap:10px;align-items:flex-start;background:#FBF8F5;border:1px solid #EFE7E0;border-radius:10px;padding:9px 11px;cursor:pointer}" +
     ".ld .sp b{font-weight:600}.ld .sp input{width:20px;height:20px;margin-top:1px;flex:none;accent-color:#8A4F65}.ld .bt{margin-top:10px}";
+  (document.head || document.documentElement).appendChild(s);
+})();
+
+/* ===== Menú: el numerito de Luci va a la derecha, como los demás (antes empujaba el ícono y el nombre) ===== */
+(function(){
+  if (window.__nvLuBadgeCss) return; window.__nvLuBadgeCss = 1;
+  var s = document.createElement("style"); s.textContent = "#nluNav .g-lb{order:3}";
   (document.head || document.documentElement).appendChild(s);
 })();
