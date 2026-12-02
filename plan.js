@@ -1405,6 +1405,7 @@
     "• /llevé iris 4 toscana 50 → le llevamos armazones\n" +
     "• /iris 2 toscana 65 · /laura 3 toscana 50 → entregaron lámparas\n" +
     "• /pagué laura $30.000 → pago a una tejedora (o a Damián)\n" +
+    "• cargar horas de 9:00 a 15:00 martes 1 de diciembre → horas de Damián (calculo y anoto)\n" +
     "Antes de cambiar algo te muestro qué voy a hacer y vos confirmás 😊";
   function elegir(cmd, base, ops){
     if (!ops.length){ luci("No encontré ese producto en el stock 🙈 Probá con otras palabras (ej: toscana 65 negro)."); return; }
@@ -1450,10 +1451,16 @@
       return Promise.all(its.map(function(x){ return usdPendNuevo({ fecha: x.fecha, concepto: "PAGO " + (+x.usd) + " USD PUBLICIDAD", monto: +x.usd, notas: /proceso/i.test(x.estado || "") ? "figuraba en proceso" : "", origen: "Facebook · desde captura (Luci)" }); }))
         .then(function(){ return "Listo ✓ Dejé " + its.length + (its.length === 1 ? " pago" : " pagos") + " para aprobar en Movimientos → 🇺🇸 Movimientos USD 💵"; });
     }
+    if (acc.cmd === "horas"){
+      var th = (ST().tejedoras || []).find(function(t){ return t.id === b.tej; }); if (!th) return Promise.resolve("No encontré a esa persona en Equipo 🙈");
+      if (arr(th.horas).some(function(x){ return x.fecha === b.fecha; })) return Promise.resolve("Ese día ya estaba cargado, no lo dupliqué 👍");
+      th.horas = arr(th.horas).concat([{ fecha: b.fecha, nota: b.nota || "", id: uid("h"), horas: b.horas, valor: b.valor, cole: b.cole, por: soy() || "luci", pagado: 0 }]);
+      return guardarFila("tejedoras", th).then(function(){ var dh = tjCuenta(th); return "Listo ✓ Le cargué a " + th.nombre + " " + String(b.horas).replace(".", ",") + " h del " + fcorta(b.fecha) + ". " + (dh > 0 ? "Le falta cobrar " + plata(dh) + "." : dh < 0 ? "Queda un saldo a favor de " + plata(-dh) + " 💚" : "Quedó al día ✓"); });
+    }
     if (acc.cmd === "pagotej"){
       var tp = (ST().tejedoras || []).find(function(t){ return t.id === b.tej; }); if (!tp) return Promise.resolve("No encontré a esa persona en Equipo 🙈");
       tp.pagos = arr(tp.pagos).concat([{ monto: b.monto, fecha: hoyISO(), nota: b.nota || "desde Luci", por: soy() }]);
-      var cgs = arr(tp.cargos).reduce(function(a, c){ return a + (+c.monto || 0); }, 0), pgs = arr(tp.pagos).reduce(function(a, c){ return a + (+c.monto || 0); }, 0);
+      var dq = tjCuenta(tp), cgs = Math.max(dq, 0), pgs = Math.max(-dq, 0);
       return guardarFila("tejedoras", tp).then(function(){ return "Listo ✓ Cargué " + plata(b.monto) + " a " + tp.nombre + ". " + (cgs - pgs > 0 ? "Te faltó pagar " + plata(cgs - pgs) + "." : cgs - pgs < 0 ? "Tenés un saldo a favor de " + plata(pgs - cgs) + " 💚" : "Quedó al día ✓"); });
     }
     if (acc.cmd === "pago"){
@@ -1485,6 +1492,45 @@
     var cg = arr(t.cargos).reduce(function(a, c){ return a + (+c.monto || 0); }, 0) + hs.reduce(function(a, h){ return a + tjHrs(h); }, 0);
     var pg = arr(t.pagos).reduce(function(a, c){ return a + (+c.monto || 0); }, 0) + hs.reduce(function(a, h){ return a + Math.min(tjHrs(h), +h.pagado || 0); }, 0);
     return Math.round(cg - pg);
+  }
+  /* horas de quien empaqueta (Damián): "cargar horas de 9:00 a 15:00 martes 1 de diciembre" */
+  var MESES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
+  var DSEMN = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
+  function isoDe(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function horasFecha(t){
+    var n = nrm(t), hoy = new Date(); hoy.setHours(12, 0, 0, 0);
+    if (/\bayer\b/.test(n)){ var a = new Date(hoy); a.setDate(a.getDate() - 1); return isoDe(a); }
+    if (/\bhoy\b/.test(n)) return isoDe(hoy);
+    var m = n.match(/\b(\d{1,2})\s+de\s+([a-z]+)\b/), dia = 0, mes = 0;
+    if (m && MESES[m[2]]){ dia = +m[1]; mes = MESES[m[2]]; }
+    if (!dia){ m = String(t).match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/); if (m){ dia = +m[1]; mes = +m[2]; } }
+    if (dia && mes){ var y = hoy.getFullYear(), f = new Date(y, mes - 1, dia, 12); if (f - hoy > 7 * 864e5) f = new Date(y - 1, mes - 1, dia, 12); return isoDe(f); }
+    for (var k = 0; k < 7; k++){ if (new RegExp("\\b" + DSEMN[k] + "\\b").test(n)){ var d = new Date(hoy), back = (d.getDay() - k + 7) % 7; d.setDate(d.getDate() - back); return isoDe(d); } }
+    return "";
+  }
+  function horasRango(t){
+    var x = String(t).toLowerCase().replace(/hs?\b/g, " "), m = x.match(/\b(\d{1,2})(?:[:.](\d{2}))?\s*(?:a|-|–|hasta)\s*(?:las\s*)?(\d{1,2})(?:[:.](\d{2}))?\b/);
+    if (m){ var a = +m[1] + (+m[2] || 0) / 60, b = +m[3] + (+m[4] || 0) / 60; if (b <= a) b += 12; var h = Math.round((b - a) * 100) / 100; var f2 = function(H, M){ return H + ":" + (M || "00"); };
+      if (h > 0 && h <= 14) return { h: h, txt: f2(m[1], m[2]) + " a " + f2(m[3], m[4]) }; }
+    m = String(t).toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(?:horas?|hs?)\b/);
+    if (m){ var h2 = parseFloat(m[1].replace(",", ".")); if (h2 > 0 && h2 <= 14) return { h: h2, txt: "" }; }
+    return null;
+  }
+  function horasCmd(r){
+    var emps = (ST().tejedoras || []).filter(function(x){ return !x.borrado && x.tipo === "empleado"; }), n = nrm(r);
+    var t = emps.filter(function(x){ var k = nrm(x.nombre).split(" ")[0]; return k && n.split(" ").indexOf(k) >= 0; })[0] || (emps.length === 1 ? emps[0] : null);
+    if (!t) return luci(emps.length ? "¿De quién son las horas? (" + emps.map(function(x){ return x.nombre; }).join(", ") + ")" : "No encontré a nadie que cobre por hora en Equipo 🙈");
+    var rg = horasRango(r); if (!rg) return luci("¿De qué hora a qué hora? Ej: cargar horas de 9:00 a 15:00 martes 1 de diciembre");
+    var f = horasFecha(r) || hoyISO();
+    var hs = arr(t.horas), ult = hs.slice().sort(function(a, b){ return String(a.fecha || "").localeCompare(String(b.fecha || "")); }).pop() || {};
+    var valor = +ult.valor || 0, cole = +ult.cole || 0;
+    if (!valor) return luci("No sé cuánto cobra " + t.nombre + " la hora 🙈 Cargá un día a mano en Equipo y después ya lo hago yo.");
+    var ya = hs.filter(function(x){ return x.fecha === f; })[0];
+    if (ya) return luci("Ese día (" + fcorta(f) + ") ya tiene cargadas " + (+ya.horas || 0) + " h. Si hay que cambiarlo, hacelo en Equipo → " + t.nombre + ".");
+    var tot = Math.round(rg.h * valor + cole), dd = new Date(f + "T12:00:00"), dn = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][dd.getDay()];
+    var nuevo = { fecha: f, horas: rg.h, valor: valor, cole: cole }, desp = tjCuenta(Object.assign({}, t, { horas: hs.concat([nuevo]) }));
+    return luci("Voy a cargarle a " + t.nombre + " el " + dn + " " + fcorta(f) + (rg.txt ? " de " + rg.txt : "") + ":\n" + String(rg.h).replace(".", ",") + " h × " + plata(valor) + " = " + plata(Math.round(rg.h * valor)) + (cole ? " + cole " + plata(cole) : "") + " = " + plata(tot) + "\n" + (desp > 0 ? "Con esto le faltaría pagar " + plata(desp) + "." : desp < 0 ? "Con esto queda un saldo a favor de " + plata(-desp) + "." : "Con esto queda al día ✓") + "\n¿Lo cargo?",
+      { tipo: "cmd", cmd: "horas", b: { tej: t.id, fecha: f, horas: rg.h, valor: valor, cole: cole, nota: rg.txt } });
   }
   function tjSaldo(d){ return d > 0 ? "Te falta pagarle " + plata(d) + "." : d < 0 ? "Te queda un saldo a favor de " + plata(-d) + " 💚" : "Estás al día ✓"; }
   function tjLimpio(x){ return nrm(x).replace(/^\s+/, ""); }
@@ -1551,6 +1597,7 @@
     var c = nrm(m[1]), r = m[2].trim(), n = cantDe(r) || 1;
     if (/^(agreg|carg|anot|sum|registr)/.test(c) && /^(un |el )?pagos?\b/i.test(r)){ c = "pague"; r = r.replace(/^(un |el )?pagos?\s*/i, ""); }
     if (c === "pagamos" || c === "pagaste" || c === "pague" || c === "pagar") c = "pague";
+    if (c === "horas" || c === "hora" || (/^(agreg|carg|anot|sum|registr)/.test(c) && /^(las |unas )?horas?\b/i.test(r))) return horasCmd(c === "horas" || c === "hora" ? r : r.replace(/^(las |unas )?horas?\s*:?\s*/i, ""));
     if (c === "ayuda" || c === "comandos") return luci(AYUDA);
     if (c === "ver" || c === "info") return ver(r);
     if (c === "entra" || c === "sale") return elegir(c, { n: n }, stockPor(sinCant(r)));
@@ -1644,7 +1691,7 @@
   }
   function lcMandar(t, ya){
     t = String(t || "").trim(); if (!t) return;
-    var cmdT = t.charAt(0) === "/" ? t : (/^(pagu[eé]|pago|pagamos|se[ñn]a|lleg[oó]|retiro|entra|sale|ver|pedido|llev[eé]|ayuda|agreg\S*|carg\S*|anot\S*)(?=\s|$)/i.test(t) ? "/" + t : (tejPor(t.split(/\s+/)[0]) && /\d/.test(t) ? "/" + t : ""));
+    var cmdT = t.charAt(0) === "/" ? t : (/^(horas?|pagu[eé]|pago|pagamos|se[ñn]a|lleg[oó]|retiro|entra|sale|ver|pedido|llev[eé]|ayuda|agreg\S*|carg\S*|anot\S*)(?=\s|$)/i.test(t) ? "/" + t : (tejPor(t.split(/\s+/)[0]) && /\d/.test(t) ? "/" + t : ""));
     (ya ? Promise.resolve() : lcEnviar(t, soy() || "euge")).then(function(){
       if (cmdT){ t = cmdT; }
       else {
