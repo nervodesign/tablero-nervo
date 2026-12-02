@@ -249,8 +249,12 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   var tSuave = null;
   /* al repintar, no perder dónde estabas: scroll de la página, scroll de cada tabla y el casillero en el que estabas parada */
   var _pintarBase = pintar;
+  var tEspera = null;
   pintar = function(){
-    var p = document.querySelector(".nvmovp"), sy = window.scrollY, sl = [], fi = -1, fs = null, ab = [];
+    /* si estás escribiendo en un casillero (ej: total cobrado), no repintar hasta que salgas: si no, se pierde lo escrito */
+    var p = document.querySelector(".nvmovp"), ae0 = document.activeElement;
+    if (p && ae0 && p.contains(ae0) && (ae0.tagName === "TEXTAREA" || (ae0.tagName === "INPUT" && !/^(checkbox|radio|button|submit|date|file|color|range)$/i.test(ae0.type || "")))){ clearTimeout(tEspera); tEspera = setTimeout(function(){ pintar(); }, 1200); return; }
+    var sy = window.scrollY, sl = [], fi = -1, fs = null, ab = [];
     if (p){
       sl = Array.prototype.map.call(p.querySelectorAll(".nvmov-tb"), function(e){ return e.scrollLeft; });
       var cs = p.querySelectorAll("input,select,textarea"), a = document.activeElement;
