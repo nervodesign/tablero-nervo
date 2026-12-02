@@ -3345,7 +3345,7 @@
   var PED = {}, WEB = {}, LOADED = false, BUSY = false, ROOT = null, SEG = null;
   var V = { vista: "", sub: "res", ver: {} };
   try { V.vista = localStorage.getItem(LSV) || ""; } catch(e){}
-  var EST = { nuevo: ["Nuevo", "#F3E4EA", "#8A4F65"], contactado: ["Contactado", "#E4ECF5", "#46618A"], confirmado: ["Confirmado", "#E2EBDB", "#3F5E31"], enviado: ["Enviado", "#ECE4DB", "#5A4334"], cancelado: ["Cancelado", "#F1EDE9", "#7A6D64"] };
+  var EST = { nuevo: ["Nuevo", "#F3E4EA", "#8A4F65"], contactado: ["Contactado", "#E4ECF5", "#46618A"], confirmado: ["Confirmado", "#E2EBDB", "#3F5E31"], enviado: ["Enviado", "#ECE4DB", "#5A4334"], cancelado: ["Cancelado", "#F1EDE9", "#7A6D64"], prueba: ["🧪 De prueba", "#EFEAF5", "#6A5A86"] }; /* "de prueba": no cuenta en los números */
 
   function N(){ return window.__nv || {}; }
   function ST(){ return N().S || {}; }
@@ -3422,7 +3422,7 @@
     var ab = abandonados();
     var sem = Date.now() - 7 * 864e5, vis7 = webs.filter(function(w){ return (w.ultima || 0) > sem; }).length;
     var mes = new Date(); mes = new Date(mes.getFullYear(), mes.getMonth(), 1).getTime();
-    var pm = peds.filter(function(p){ return (p.fecha || 0) >= mes && p.estado !== "cancelado"; });
+    var pm = peds.filter(function(p){ return (p.fecha || 0) >= mes && p.estado !== "cancelado" && p.estado !== "prueba"; });
     var nuevos = peds.filter(function(p){ return (p.estado || "nuevo") === "nuevo"; }).length;
     var h = '<div class="nmw-sum">' +
       '<div data-a="sub" data-v="ped" class="' + (V.sub === "ped" ? "on" : "") + '"><b>' + pm.length + '</b><small>pedidos este mes · ' + plata(pm.reduce(function(a, p){ return a + (Number(p.total) || 0); }, 0)) + '</small></div>' +
@@ -4537,7 +4537,7 @@
     var webs = Object.keys(WEB).map(function(k){ return WEB[k]; }), peds = Object.keys(PED).map(function(k){ return PED[k]; });
     var visit = webs.filter(function(w){ return (w.ultima || 0) >= ini; });
     var armaron = webs.filter(function(w){ return (w.carritoAt || 0) >= ini && ((w.carrito || []).length || (w.pedidos || []).length); });
-    var mand = peds.filter(function(p){ return (p.fecha || 0) >= ini && p.estado !== "cancelado"; });
+    var mand = peds.filter(function(p){ return (p.fecha || 0) >= ini && p.estado !== "cancelado" && p.estado !== "prueba"; });
     var ab = webs.filter(function(w){ return !w.oculto && (w.carrito || []).length && (w.carritoAt || 0) >= ini && (w.carritoAt || 0) < lim30; }).sort(function(a, b){ return (b.carritoAt || 0) - (a.carritoAt || 0); });
     var vv = (VIS || []).filter(function(v){ return String(v.d) >= dIni; }), totV = vv.reduce(function(a, v){ return a + (Number(v.n) || 0); }, 0);
     var porPid = {}; vv.forEach(function(v){ porPid[v.pid] = (porPid[v.pid] || 0) + (Number(v.n) || 0); });
