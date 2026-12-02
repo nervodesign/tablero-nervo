@@ -1497,6 +1497,7 @@
     return Promise.resolve("No sé hacer eso todavía 🙈");
   }
   /* ---------- tejedoras: cuenta clara ---------- */
+  function tjIco(t){ return t && t.tipo === "empleado" ? "📦" : "🧶"; }
   function tjHrs(h){ return (+h.horas || 0) * (+h.valor || 0) + (+h.cole || 0); }
   function tjCuenta(t){
     var hs = arr(t.horas);
@@ -1561,7 +1562,7 @@
     }).filter(function(x){ return x.q > 0; });
   }
   function fichaTej(t){
-    var L = ["🧶 " + t.nombre], ult = "", items = [];
+    var L = [tjIco(t) + " " + t.nombre], ult = "", items = [];
     arr(t.encargos).forEach(function(e){ arr(e.retiros).forEach(function(r){ if ((r.fecha || "") > ult){ ult = r.fecha || ""; items = []; } if ((r.fecha || "") === ult) items.push((+r.cant || 0) + " × " + String(e.que || "").replace(/^[•·\s]+/, "")); }); });
     if (items.length){
       var mt = arr(t.cargos).filter(function(c){ return (c.fecha || "") === ult; }).reduce(function(a, c){ return a + (+c.monto || 0); }, 0);
@@ -1576,7 +1577,7 @@
   }
   function retirarTej(t){
     var pe = tjPendientes(t);
-    if (!pe.length) return "🧶 " + t.nombre + "\nNo tenés nada para retirar ✓\n" + tjSaldo(tjCuenta(t));
+    if (!pe.length) return tjIco(t) + " " + t.nombre + "\nNo tenés nada para retirar ✓\n" + tjSaldo(tjCuenta(t));
     var m = pe.reduce(function(a, x){ return a + x.q * x.p; }, 0), sp = pe.some(function(x){ return !x.p; }), d = tjCuenta(t);
     var L = ["🧶 Para retirar de " + t.nombre + ":"].concat(pe.map(function(x){ return "• " + x.q + " × " + x.que + (x.nota ? " (" + x.nota.toLowerCase() + ")" : "") + (x.p ? " — " + plata(x.q * x.p) : " — sin precio"); }));
     if (m) L.push("Total: " + plata(m) + (sp ? " (sin contar lo que no tiene precio)" : ""));
@@ -1743,9 +1744,12 @@
       return;
     }
     if (m.acc && m.acc.tipo === "visto"){
+      var mot = x === "ok" && i != null && i !== "" && LUMOT[+i] ? LUMOT[+i] : "";
+      if (mot) m.elegido = mot;
       lcMarcar(m, x === "no" ? "no" : "ok");
-      var hasta = x === "no" ? hoyMas3() : "siempre";
-      sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, q: m.acc.q, hasta: hasta, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) toast("No se pudo guardar"); }, function(){ toast("No se pudo guardar"); });
+      var hasta = x === "no" || mot ? hoyMas3() : "siempre";
+      if (mot) V12OK[m.acc.ok] = { q: m.acc.q, hasta: hasta, motivo: mot };
+      sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, q: m.acc.q, hasta: hasta, motivo: mot, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) toast("No se pudo guardar"); }, function(){ toast("No se pudo guardar"); });
       return;
     }
     if (m.acc && m.acc.tipo === "pedok"){
@@ -1782,7 +1786,7 @@
           if (!tm) return; var idt = "luci-mv-" + mv.id;
           sb().from("registros").select("id").eq("tabla", "chat").eq("id", idt).then(function(x){
             if (x.error || (x.data && x.data.length)) return;
-            var now = Date.now(), data = { id: idt, adj: [], por: "luci", reac: {}, canal: "luci", texto: "Vi en #movimientos un pago de " + plata(mv.monto) + " a " + tm.nombre + " 🧶\n¿Lo cargo en su cuenta de Equipo?", creado: now, borrado: false, cambiado: now, acc: { tipo: "cmd", cmd: "pagotej", b: { tej: tm.id, monto: +mv.monto, nota: "desde #movimientos" } } };
+            var now = Date.now(), data = { id: idt, adj: [], por: "luci", reac: {}, canal: "luci", texto: "Vi en #movimientos un pago de " + plata(mv.monto) + " a " + tm.nombre + " " + tjIco(tm) + "\n¿Lo cargo en su cuenta de Equipo?", creado: now, borrado: false, cambiado: now, acc: { tipo: "cmd", cmd: "pagotej", b: { tej: tm.id, monto: +mv.monto, nota: "desde #movimientos" } } };
             sb().from("registros").upsert({ tabla: "chat", id: idt, data: data, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id", ignoreDuplicates: true }).then(function(w){ if (!w.error){ luciPush("Pago a " + tm.nombre + " para aprobar", idt); lcLeer(); } });
           });
           return;
@@ -1850,10 +1854,10 @@
         else if (a.tipo === "seg") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="seg">📋 Ver seguimientos</button></div>';
         else if (a.tipo === "reparto") bt = skRepHtml(m);
         else if (a.tipo === "sep") bt = skSepHtml(m);
-        else if (a.tipo === "visto") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Visto ✓ no avisar más</button><button data-lc="' + m.id + '" data-x="no">Avisame en 3 días</button></div>';
+        else if (a.tipo === "visto") bt = '<div class="bt">' + LUMOT.map(function(t, k){ return '<button data-lc="' + m.id + '" data-x="ok" data-i="' + k + '">' + t + '</button>'; }).join("") + '</div>';
         else if (a.tipo === "pedok") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Ya está pedido ✓</button><button data-lc="' + m.id + '" data-x="no">Todavía no</button></div>';
         else bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Sí, cargalo</button><button data-lc="' + m.id + '" data-x="no">No</button></div>';
-      } else if (a && m.est) bt = luQuien(m) + '<div class="est">' + (a.tipo === "grass" ? (m.est === "ok" ? "✓ Listo" : "✓ No vino nada para stock") : a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.est === "ok" ? "✓ Visto — no aviso más" : "⏰ Te aviso en 3 días") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? "✓ Aprobado" : "✕ Cancelado") + '</div>';
+      } else if (a && m.est) bt = luQuien(m) + '<div class="est">' + (a.tipo === "grass" ? (m.est === "ok" ? "✓ Listo" : "✓ No vino nada para stock") : a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.elegido ? "⏰ " + esc(m.elegido) + " — vuelvo a preguntar en 3 días" : m.est === "ok" ? "✓ Visto — no aviso más" : "⏰ Te aviso en 3 días") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? "✓ Aprobado" : "✕ Cancelado") + '</div>';
     return bt;
   }
   function lcPintar(){
@@ -1991,7 +1995,7 @@
     (ST().tejedoras || []).filter(function(t){ return !t.borrado && arr(t.cargos).some(function(c){ return c.fecha === hoy; }); }).forEach(function(t){
       var d = tjCuenta(t); if (d <= 0) return;
       var hoyM = arr(t.cargos).filter(function(c){ return c.fecha === hoy; }).reduce(function(a, c){ return a + (+c.monto || 0); }, 0);
-      luciDecir("luci-pago-" + t.id + "-" + hoy, "@Pau @Euge Hoy le retiraron a " + t.nombre + " por " + plata(hoyM) + " y le falta cobrar " + plata(d) + " 🧶\nAcuérdense de pagarle hoy. Cuando lo hagan escribime: pagué " + plata(d).replace("$ ", "") + " a " + t.nombre, "Falta pagarle " + plata(d) + " a " + t.nombre);
+      luciDecir("luci-pago-" + t.id + "-" + hoy, "@Pau @Euge Hoy le retiraron a " + t.nombre + " por " + plata(hoyM) + " y le falta cobrar " + plata(d) + " " + tjIco(t) + "\nAcuérdense de pagarle hoy. Cuando lo hagan escribime: pagué " + plata(d).replace("$ ", "") + " a " + t.nombre, "Falta pagarle " + plata(d) + " a " + t.nombre);
     });
   }
   var LU6 = 0;
@@ -2022,10 +2026,11 @@
   /* pedidos de clientes con más de 12 días sin entregar → aviso diario */
   var LU12 = 0, V12OK = {};
   function hoyMas3(){ var d = new Date(); d.setDate(d.getDate() + 3); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  var LUMOT = ["🧶 Esperando tejedora", "🚚 Esperando proveedor", "🙋 El cliente pidió esperar"];
   function luci12(forzar){
     if (!sb() || !(LOADED || ST().loaded) || !ST().bzData || (!forzar && Date.now() - LU12 < 15 * 60e3)) return []; LU12 = Date.now();
     var d = new Date(); if (!forzar && (finde() || d.getHours() < 9 || d.getHours() >= 21)) return [];
-    var B = ST().bzData, hoy = hoyISO(), lim = hoyMenos(12), viejo = hoyMenos(60), out = [], L = [];
+    var B = ST().bzData, hoy = hoyISO(), lim = hoyMenos(10), viejo = hoyMenos(60), out = [], L = [];
     [].concat(B.min || [], B.may || []).forEach(function(x){
       var e = luEnv(x).trim(), f = String(x.fecha || "").slice(0, 10);
       if (!e || /ENVIAD|ENTREGAD|CANCEL|RETIRAD/.test(e) || !f || f > lim || f < viejo) return;
