@@ -1642,12 +1642,13 @@
     luci("Anotado ✓ " + (elegidas.length === 1 ? "El pedido " + elegidas[0].acc.q : "Los pedidos " + elegidas.map(function(m){ return m.acc.q; }).join(", ")) + ": " + motivo + "\nNo pregunto más por 3 días. Si sigue igual, vuelvo a preguntar 😉");
     return true;
   }
-  function lcMandar(t){
+  function lcMandar(t, ya){
     t = String(t || "").trim(); if (!t) return;
     var cmdT = t.charAt(0) === "/" ? t : (/^(pagu[eé]|pago|pagamos|se[ñn]a|lleg[oó]|retiro|entra|sale|ver|pedido|llev[eé]|ayuda|agreg\S*|carg\S*|anot\S*)(?=\s|$)/i.test(t) ? "/" + t : (tejPor(t.split(/\s+/)[0]) && /\d/.test(t) ? "/" + t : ""));
-    lcEnviar(t, soy() || "euge").then(function(){
+    (ya ? Promise.resolve() : lcEnviar(t, soy() || "euge")).then(function(){
       if (cmdT){ t = cmdT; }
       else {
+        if (/\b(envi[eé]|mand[eé]|pas[eé])\b.*\bseguimientos?\b/i.test(t)){ var sp = segLista().filter(function(x){ return !avis(x); }); sp.forEach(function(x){ segMarcar(x.id); }); LC.tip = true; lcPintar(); setTimeout(function(){ LC.tip = false; luci(sp.length ? "Genial ✓ Marqué " + sp.length + (sp.length === 1 ? " seguimiento como avisado" : " seguimientos como avisados") + ". Ya no te los recuerdo 😉" : "Dale 👍 Ya estaban todos marcados como avisados."); }, 450); return; }
         if (/^(ver\s+|los\s+)?seguimientos?\b/i.test(t)){ segAbrir(); return; }
         if (/^(conteo|contar|d[ií]a cero|contar stock|conteo de stock)\b/i.test(t)){ c0Abrir(); return; }
         if (/^(luci[,:]?\s*)?(aprend[eé]|acordate|record[aá]|anot[aá] que|sab[eé] que)\b/i.test(t)){ luAprender(t); return; }
@@ -1863,6 +1864,22 @@
   setInterval(function(){ if (!document.hidden && (LC.open || !LC.sig)) lcLeer(); }, 5000);
   setInterval(function(){ if (!document.hidden && !LC.open) lcLeer(); }, 60000);
   window.__nvLuciChat = lcAbrir;
+  /* mensajes a Luci escritos desde la pantalla de Chats (no desde su panel): también los responde, en el equipo de quien escribió */
+  var LCEXT = Date.now() - 60e3, LCVISTOS = {}, LSLCX = "nvLuciExt";
+  try { LCVISTOS = JSON.parse(localStorage.getItem(LSLCX) || "{}") || {}; } catch(e){ LCVISTOS = {}; }
+  function lcExternos(){
+    var yo = soy(); if (!sb() || !yo || !(LOADED || ST().loaded)) return;
+    var desde = Math.max(LCEXT, Date.now() - 10 * 60e3) - 5000;
+    sb().from("registros").select("id,data").eq("tabla", "chat").eq("por", yo).gte("actualizado", new Date(desde).toISOString()).then(function(r){
+      (r && r.data || []).forEach(function(x){ var d = x.data || {};
+        if (d.canal !== "luci" || /^l[cu]/.test(x.id) || d.borrado || LCVISTOS[x.id] || !(+d.creado > LCEXT - 5000)) return;
+        LCVISTOS[x.id] = Date.now(); try { var lim = Date.now() - 864e5; Object.keys(LCVISTOS).forEach(function(k){ if (LCVISTOS[k] < lim) delete LCVISTOS[k]; }); localStorage.setItem(LSLCX, JSON.stringify(LCVISTOS)); } catch(e){}
+        try { if (LC.msgs.every(function(z){ return z.id !== x.id; })) LC.msgs.push(d); } catch(e){}
+        var tx = String(d.texto || "").trim(); if (tx && !/^📷/.test(tx)) lcMandar(tx, true);
+      });
+    }, function(){});
+  }
+  setInterval(function(){ try { lcExternos(); } catch(e){} }, 8000);
   window.__nvLuciCmd = function(t){ procesar(t); return LC.msgs; }; window.__nvLuciAcc = lcAccion; window.__nvLuciVer = { ctx: luContexto, ficha: fichaTej, retirar: retirarTej, todas: retirarTodas, quien: quien };
   /* ---------- Luci 18:00: pedidos sin armazón / sin stock ---------- */
   var LU_EXT = { aurora: ["mantua", "ravenna", "arezzo"], licari: ["vat", "roma", "pisa"], "la afortunada": ["gaetta"], grass: ["puglia", "cinque", "taormina", "liguria", "lombardia", "arauco", "brescia"] };
