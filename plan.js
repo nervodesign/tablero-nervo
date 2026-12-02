@@ -2374,14 +2374,38 @@
     });
     return best;
   }
-  function skCard(id, texto, items, aviso, siempre){
+  function skCard(id, texto, items, aviso, siempre, alCrear){
     if (finde() && !siempre) return Promise.resolve();
     return sb().from("registros").select("id").eq("tabla", "chat").eq("id", id).then(function(r){
       if (r.error || (r.data && r.data.length)) return; var now = Date.now();
       var data = { id: id, adj: [], por: "luci", reac: {}, canal: "luci", texto: texto, creado: now, borrado: false, cambiado: now };
       if (items) data.acc = items;
-      return sb().from("registros").upsert({ tabla: "chat", id: id, data: data, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id", ignoreDuplicates: true }).then(function(w){ if (!w.error){ luciPush(aviso || texto.split("\n")[0], id); lcLeer(); } });
+      return sb().from("registros").upsert({ tabla: "chat", id: id, data: data, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id", ignoreDuplicates: true }).then(function(w){ if (!w.error){ luciPush(aviso || texto.split("\n")[0], id); lcLeer(); if (alCrear) try { alCrear(); } catch(e){} } });
     });
+  }
+  /* falta stock en una venta: ¿ya está encargado/pedido? si no, qué hay que hacer (tejer / pedir armazones al herrero / pedir al proveedor) */
+  function skFalta(s, m, v, cli){
+    var nombre = s.producto, encargado = null, pedido = null;
+    (ST().tejedoras || []).filter(function(t){ return !t.borrado; }).forEach(function(t){
+      arr(t.encargos).forEach(function(e){ if (encargado || e.estado === "retirado" || skBuscar(e.que, "terminado") !== s) return;
+        var q = Math.max(0, (+e.cant || 0) - arr(e.retiros).reduce(function(a, r){ return a + (+r.cant || 0); }, 0)); if (q > 0) encargado = { quien: t.nombre, q: q }; });
+    });
+    if (!encargado) provs().forEach(function(pv){ if (pedido) return; pedidosDe(pv).forEach(function(dd){ if (pedido || !dd || dd.borrado || etapaDe(pv, dd) === "deposito") return;
+      if (lineas(dd).some(function(l){ return skBuscar(l, "terminado") === s; })) pedido = pv.proveedor; }); });
+    if (encargado) return { txt: m + " " + nombre + " → ya está encargado a " + encargado.quien + " (" + encargado.q + " en curso)" };
+    if (pedido) return { txt: m + " " + nombre + " → ya está pedido a " + pedido };
+    var a = skBuscar(nombre, "armazon"), hay = a ? Math.max(0, +a.cantidad || 0) : 0, t;
+    if (!a) t = "Pedir " + m + " " + nombre + " al proveedor";
+    else if (hay >= m) t = "Tejer " + m + " " + nombre;
+    else if (hay > 0) t = "Tejer " + hay + " " + nombre + " y pedir " + (m - hay) + " armazón" + (m - hay > 1 ? "es" : "") + " al herrero";
+    else t = "Pedir " + m + " armazón" + (m > 1 ? "es" : "") + " de " + nombre + " al herrero y tejer";
+    return { txt: m + " " + nombre + " → creé la tarea «" + t + "»" + (a ? (hay ? " (hay " + hay + " armazón" + (hay > 1 ? "es" : "") + ")" : " (no hay armazón)") : ""), tarea: t + " · venta " + v,
+      nota: "Venta " + v + (cli && cli !== v ? " (" + cli + ")" : "") + ": falta " + m + " " + nombre + " en stock." };
+  }
+  function skTareas(L){
+    var ya = (ST().tareas || []).map(function(t){ return String(t.titulo || ""); }), now = Date.now();
+    L.forEach(function(z, i){ if (!z.tarea || ya.indexOf(z.tarea) >= 0) return; ya.push(z.tarea);
+      guardarFila("tareas", { id: "lt" + now + i, titulo: z.tarea, fecha: hoyISO(), resp: "ambas", nota: z.nota, estado: "pendiente", creado: now, cambiado: now }); });
   }
   function skLin(x){ var s = stockId(x.sid); return "• " + (x.n > 0 ? "+" : "") + x.n + " " + (s ? s.producto : "?") + " (hay " + (+(s || {}).cantidad || 0) + " → " + Math.max(0, (+(s || {}).cantidad || 0) + x.n) + ")"; }
   /* 1) ventas: restan del stock terminado */
@@ -2393,10 +2417,10 @@
       /* desde el 1/12 a la tarde: lo que entró antes ya lo revisaron; avisa apenas entra cada venta nueva (aunque esté pendiente de revisar) */
       if (cre ? cre < SKCORTE : f <= "2026-12-01") return;
       var ps = arr(x.prods).length ? arr(x.prods) : String(x.productos || "").split(/\n|,/).filter(Boolean), cs = String(x.cant || "").split("\n").filter(function(l){ return /\[.\]/.test(l); });
-      var items = [], sin = [], esp = [], asig = {}, usa = {};
+      var items = [], sin = [], esp = [], espS = [], asig = {}, usa = {};
       ps.forEach(function(p, i){ var q = +((String(cs[i] || "").match(/\]\s*(\d+)/) || [])[1]) || 1, s = skBuscar(p, "terminado"); if (!s){ sin.push(q + " " + p); return; }
         var hay = Math.max(0, (+s.cantidad || 0) - (usa[s.id] || 0)), t = Math.min(q, hay); usa[s.id] = (usa[s.id] || 0) + t;
-        if (t) { items.push({ sid: s.id, n: -t }); asig[s.id] = (asig[s.id] || 0) + t; } if (q - t) esp.push((q - t) + " " + s.producto); });
+        if (t) { items.push({ sid: s.id, n: -t }); asig[s.id] = (asig[s.id] || 0) + t; } if (q - t){ esp.push((q - t) + " " + s.producto); espS.push({ s: s, m: q - t }); } });
       var v = x.venta || x.num || x.cliente || "", id = "luci-stv-" + String(v || x.id).replace(/\s+/g, "");
       /* finde: solo avisar si a esta compra le falta stock (el resto lo pregunta el lunes) */
       if (finde()){
@@ -2406,9 +2430,11 @@
         if (falta.length) skCard("luci-stf-" + String(v || x.id).replace(/\s+/g, ""), "⚠️ Entró la venta " + v + (x.cliente && x.cliente !== v ? " (" + x.cliente + ")" : "") + " y falta stock:\n" + falta.map(function(z){ return "• " + z; }).join("\n"), null, "Falta stock para la venta " + v, true);
       }
       if (!items.length && !esp.length) return;
-      var cab = "🛒 Entró la venta " + v + (x.cliente && x.cliente !== v ? " (" + x.cliente + ")" : "") + ".", pie = (esp.length ? "\nNo hay stock de: " + esp.join(", ") + " → queda esperando mercadería; cuando llegue se la asigno." : "") + (sin.length ? "\nNo encontré en stock: " + sin.join(", ") + "." : "");
-      if (!items.length){ skCard(id, cab + pie, null, "Venta " + v + ": esperando mercadería"); return; }
-      skCard(id, cab + " Resto del stock:\n" + items.map(skLin).join("\n") + pie + "\n¿Lo resto?", { tipo: "cmd", cmd: "stkmov", b: { items: items, motivo: "venta " + v, asig: { v: v, por: asig } } }, "Venta " + v + ": restar del stock");
+      var FL = espS.map(function(z){ return skFalta(z.s, z.m, v, x.cliente); });
+      var cab = "🛒 Entró la venta " + v + (x.cliente && x.cliente !== v ? " (" + x.cliente + ")" : "") + ".", pie = (FL.length ? "\nNo hay stock de:\n" + FL.map(function(z){ return "• " + z.txt; }).join("\n") : "") + (sin.length ? "\nNo encontré en stock: " + sin.join(", ") + "." : "");
+      var crear = function(){ skTareas(FL); };
+      if (!items.length){ skCard(id, cab + pie, null, "Venta " + v + ": falta stock", false, crear); return; }
+      skCard(id, cab + " Resto del stock:\n" + items.map(skLin).join("\n") + pie + "\n¿Lo resto?", { tipo: "cmd", cmd: "stkmov", b: { items: items, motivo: "venta " + v, asig: { v: v, por: asig } } }, "Venta " + v + ": restar del stock", false, crear);
     });
   }
   /* 2) retiros de tejedoras: preguntar cuántas van a stock y cuántas a pedidos */
