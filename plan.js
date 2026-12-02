@@ -2458,15 +2458,48 @@
           (d.origen ? '<small class="or">' + esc(d.origen) + '</small>' : "") + '</div>';
       }).join("") : '<p class="vac">' + (UP.vista === "pend" ? "No hay movimientos en dólares para revisar ✓" : "Nada por acá.") + '</p>') + '</div>';
   }
+  /* compra de USD: un solo paso carga los pesos que salen (Movimientos, para revisar) y los dólares a favor de Nervo (Movimientos USD, aprobado) */
+  function ucNum(v){ v = String(v || "").replace(/[^\d.,]/g, ""); if (/,/.test(v)) v = v.replace(/\./g, "").replace(",", "."); else if (/\.\d{3}(\.|$)/.test(v)) v = v.replace(/\./g, ""); return Number(v) || 0; }
+  function usdCompraAbrir(){
+    var vj = document.getElementById("nvUsdC"); if (vj) vj.remove();
+    var yo = soy() === "pau" ? "pau" : "euge", ov = document.createElement("div"); ov.id = "nvUsdC";
+    ov.innerHTML = '<div class="bx"><div class="hd"><b>💵 Compra de USD</b><button type="button" data-uc="no" class="x">✕</button></div>' +
+      '<label>Dólares que compraste<input id="ucU" inputmode="decimal" placeholder="Ej: 200"></label>' +
+      '<label>Pesos que salieron<input id="ucP" inputmode="numeric" placeholder="Ej: 327.000"></label>' +
+      '<div class="g2"><label>Fecha<input id="ucF" type="date" value="' + hoyISO() + '"></label>' +
+      '<label>Salieron de la cuenta de<select id="ucQ"><option value="euge"' + (yo === "euge" ? " selected" : "") + '>Euge</option><option value="pau"' + (yo === "pau" ? " selected" : "") + '>Pau</option></select></label></div>' +
+      '<div class="pv" id="ucV"></div><div class="bt"><button type="button" data-uc="no">Cancelar</button><button type="button" data-uc="ok" class="pri">Cargar</button></div></div>';
+    document.body.appendChild(ov);
+    function pv(){ var u = ucNum(document.getElementById("ucU").value), p = ucNum(document.getElementById("ucP").value), el = document.getElementById("ucV");
+      el.innerHTML = u && p ? 'Se va a cargar:<br>• <b>Movimientos</b>: −' + plata(p) + ' · Compra USD ' + u + ' <span>(queda para revisar)</span><br>• <b>Movimientos USD</b>: −' + u + ' USD, se descuentan de lo que hay para recuperar <span>(ya aprobado)</span><br><span>Cotización: ' + plata(Math.round(p / u)) + ' por dólar</span>' : '<span>Completá dólares y pesos.</span>'; }
+    ov.addEventListener("input", pv); pv();
+    ov.addEventListener("click", function(e){
+      if (e.target === ov){ ov.remove(); return; }
+      var b = e.target.closest("[data-uc]"); if (!b) return;
+      if (b.dataset.uc === "no"){ ov.remove(); return; }
+      var u = ucNum(document.getElementById("ucU").value), p = ucNum(document.getElementById("ucP").value), f = document.getElementById("ucF").value || hoyISO(), q = document.getElementById("ucQ").value;
+      if (!u){ toast("Poné cuántos dólares compraste"); return; } if (!p){ toast("Poné cuántos pesos salieron"); return; }
+      b.disabled = true; b.textContent = "Cargando…";
+      var cot = Math.round(p / u), now = Date.now();
+      sb().from("movimientos").insert({ msg_id: "usdc:" + now, msg_at: new Date().toISOString(), autor: soy() || q, texto: "Compra USD " + u + " · " + plata(p), adj: [], tipo: "otro", signo: "egreso", monto: p, fecha: f, por: q, cuenta: q,
+        contraparte: "COMPRA USD " + u, concepto: "Cotización " + plata(cot) + " por dólar", cat: "6.1 MKT - PUBLICIDAD DIGITAL", falta: [], estado: "pendiente" }).select().then(function(r){
+        if (r.error || !r.data || !r.data[0]){ b.disabled = false; b.textContent = "Cargar"; toast("No se pudo cargar: " + (r.error && r.error.message || "")); return; }
+        var d = { id: "usdm-" + r.data[0].id, fecha: f, concepto: "COMPRA " + u + " USD PARA RECUPERAR PUBLICIDAD", monto: -u, notas: plata(p) + " (" + plata(cot) + " por dólar)", origen: "Botón Compra de USD", por: soy() || q, creado: now, estado: "pendiente" };
+        return Promise.resolve(usdAprobar(d)).then(function(){ ov.remove(); UP.at = 0; usdPendLeer(); toast("Listo ✓ Cargué los pesos en Movimientos y descontó " + u + " USD de lo que hay para recuperar"); });
+      }, function(e){ b.disabled = false; b.textContent = "Cargar"; toast("No se pudo cargar"); });
+    });
+    setTimeout(function(){ var i = document.getElementById("ucU"); if (i) i.focus(); }, 30);
+  }
   function usdMontar(){
     var P = document.querySelector("section.nvmovp"); if (!P){ return; }
     var S = document.getElementById("nvUsdBlq");
     if (!S || !P.contains(S)){
       S = document.createElement("section"); S.id = "nvUsdBlq"; S.className = "nvmov-blq cerr";
-      S.innerHTML = '<button class="nvmov-blqh" type="button"><i class="nvmov-chev">›</i><b>🇺🇸 Movimientos USD</b><em class="ok">al día</em><small>Pagos de publicidad con dólares de Euge (+) y compras para recuperar (−) · al aprobar pasan a Dólares publicidad · Euge</small></button><div class="nvusd-b"></div>';
+      S.innerHTML = '<button class="nvmov-blqh" type="button"><i class="nvmov-chev">›</i><b>🇺🇸 Movimientos USD</b><em class="ok">al día</em><small>Pagos de publicidad con dólares de Euge (+) y compras para recuperar (−) · al aprobar pasan a Dólares publicidad · Euge</small></button><div class="nvusd-cbar"><button type="button" class="nvusd-cb">💵 Registrar compra de USD</button></div><div class="nvusd-b"></div>';
       P.appendChild(S);
       S.querySelector(".nvmov-blqh").onclick = function(){ UP.abierto = !UP.abierto; usdPintar(); };
       S.addEventListener("click", function(e){
+        if (e.target.closest(".nvusd-cb")){ usdCompraAbrir(); return; }
         var v = e.target.closest("[data-uv]"); if (v){ UP.vista = v.dataset.uv; usdPintar(); return; }
         var a = e.target.closest("[data-ua]"); if (!a) return; var row = a.closest("[data-id]"), d = UP.L.filter(function(x){ return x.id === row.dataset.id; })[0]; if (!d) return;
         if (a.dataset.ua === "ok"){ if (!(+d.monto)) { toast("Falta el monto en USD"); return; } a.disabled = true; usdAprobar(d); }
@@ -2485,6 +2518,14 @@
   (function(){ var s = document.createElement("style"); s.textContent = [
     "#nvUsdBlq .nvmov-blqh em.ok{background:#E2EBDB;color:#3F5E31;font-style:normal}",
     "#nvUsdBlq.cerr .nvusd-b{display:none}",
+    "#nvUsdBlq .nvusd-cbar{padding:0 14px 10px}.nvusd-cb{border:1px solid #E6DCD5;background:#fff;border-radius:10px;padding:8px 14px;font:inherit;font-size:13.5px;font-weight:600;color:#5A4334;cursor:pointer}.nvusd-cb:hover{background:#FBF8F5}",
+    "#nvUsdC{position:fixed;inset:0;background:rgba(40,28,20,.35);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}",
+    "#nvUsdC .bx{background:#fff;border-radius:16px;width:100%;max-width:420px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.2);font-family:inherit;color:#2A211C}",
+    "#nvUsdC .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}#nvUsdC .hd b{font-size:17px}#nvUsdC .x{border:0;background:none;font-size:16px;color:#9A8A82;cursor:pointer}",
+    "#nvUsdC label{display:block;font-size:12.5px;color:#7A6D64;margin-bottom:10px}#nvUsdC input,#nvUsdC select{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1px solid #E6DCD5;border-radius:10px;padding:9px 10px;font:inherit;font-size:15px;color:#2A211C;background:#fff}",
+    "#nvUsdC .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}",
+    "#nvUsdC .pv{background:#FBF8F5;border:1px solid #F0E8E2;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;margin:4px 0 12px}#nvUsdC .pv span{color:#9A8A82}",
+    "#nvUsdC .bt{display:flex;gap:8px;justify-content:flex-end}#nvUsdC .bt button{border:1px solid #E6DCD5;background:#fff;border-radius:10px;padding:9px 16px;font:inherit;font-size:14px;cursor:pointer;color:#5A4334}#nvUsdC .bt .pri{background:#5A4334;border-color:#5A4334;color:#fff;font-weight:600}",
     "#nvUsdBlq .nvusd-b{padding:6px 14px 14px}",
     ".nvusd-tabs{display:flex;gap:6px;margin:4px 0 10px}.nvusd-tabs button{border:1px solid #EAE2DC;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;color:#5A4334}.nvusd-tabs button.on{background:#F3E4EA;border-color:#EAD6DE;color:#8A4F65;font-weight:600}",
     ".nvusd-tb{border:1px solid #EFE7E1;border-radius:12px;overflow:hidden;background:#fff}",
