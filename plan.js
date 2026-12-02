@@ -1285,7 +1285,7 @@
   function luciUsd(){
     if (!sb() || Date.now() - LUUSD < 90e3) return; LUUSD = Date.now();
     var desde = new Date(Math.max(Date.now() - 3 * 864e5, Date.parse("2026-11-27T20:30:00Z"))).toISOString();
-    sb().from("movimientos").select("id,msg_id,texto,autor,monto,creado,adj").gte("creado", desde).order("id", { ascending: false }).limit(60).then(function(r){
+    sb().from("movimientos").select("id,msg_id,texto,autor,monto,creado,adj,cat,por,cuenta,contraparte,estado,signo").gte("creado", desde).order("id", { ascending: false }).limit(60).then(function(r){
       (r.data || []).forEach(function(mv){
         var t = String(mv.texto || ""), low = t.toLowerCase();
         if (!/(u\$s|us\$|usd|d[oó]lar)/i.test(t)) return;
@@ -1294,6 +1294,13 @@
         var compra = /compr[eéoó]|compra/i.test(low), publi = /publicidad|facebook|meta|instagram|\bfb\b|\bads?\b/i.test(low);
         if (!compra && !publi) return;
         var id = "usdm-" + mv.id, monto = compra ? -usd : usd;
+        /* compra de USD escrita en #movimientos: el movimiento en pesos queda completo (sale de la cuenta de quien escribió) */
+        if (compra && (!mv.estado || mv.estado === "pendiente") && (Number(mv.monto) > 0) && (!mv.cat || !mv.por || !/USD/.test(String(mv.contraparte || "")))){
+          var qq = /^(euge|pau)$/.test(mv.por || "") ? mv.por : (/^(euge|pau)$/.test(String(mv.autor || "").toLowerCase()) ? String(mv.autor).toLowerCase() : "");
+          var upd = { contraparte: "COMPRA USD " + usd, cat: mv.cat || "6.1 MKT - PUBLICIDAD DIGITAL", signo: "egreso", concepto: "Cotización " + plata(Math.round(Number(mv.monto) / usd)) + " por dólar", falta: qq ? [] : ["a quién se carga"] };
+          if (qq){ upd.por = qq; upd.cuenta = mv.cuenta || qq; }
+          sb().from("movimientos").update(upd).eq("id", mv.id).then(function(){}, function(){});
+        }
         sb().from("registros").select("id").eq("tabla", "fin_usd").eq("id", id).then(function(x0){
           if (x0.error || (x0.data && x0.data.length)) return;
           sb().from("registros").select("id").eq("tabla", "usd_pend").eq("id", id).then(function(x){
@@ -2495,7 +2502,7 @@
     var S = document.getElementById("nvUsdBlq");
     if (!S || !P.contains(S)){
       S = document.createElement("section"); S.id = "nvUsdBlq"; S.className = "nvmov-blq cerr";
-      S.innerHTML = '<button class="nvmov-blqh" type="button"><i class="nvmov-chev">›</i><b>🇺🇸 Movimientos USD</b><em class="ok">al día</em><small>Pagos de publicidad con dólares de Euge (+) y compras para recuperar (−) · al aprobar pasan a Dólares publicidad · Euge</small></button><div class="nvusd-cbar"><button type="button" class="nvusd-cb">💵 Registrar compra de USD</button></div><div class="nvusd-b"></div>';
+      S.innerHTML = '<button class="nvmov-blqh" type="button"><i class="nvmov-chev">›</i><b>🇺🇸 Movimientos USD</b><em class="ok">al día</em><small>Pagos de publicidad con dólares de Euge (+) y compras para recuperar (−) · al aprobar pasan a Dólares publicidad · Euge</small></button><div class="nvusd-b"></div>';
       P.appendChild(S);
       S.querySelector(".nvmov-blqh").onclick = function(){ UP.abierto = !UP.abierto; usdPintar(); };
       S.addEventListener("click", function(e){
