@@ -1368,6 +1368,11 @@
     return (ST().stock || []).filter(function(s){ if (s.borrado) return false; if (tipo && (s.tipo || "terminado") !== tipo) return false; var n = nrm(s.producto); return w.every(function(x){ return n.indexOf(x) >= 0; }); }).slice(0, 12);
   }
   function pedAbierto(pv){ var ds = pedidosDe(pv).filter(function(d){ return !d.borrado && etapaDe(pv, d) !== "deposito"; }); ds.sort(function(a, b){ return String(b.fecha || "").localeCompare(String(a.fecha || "")); }); return ds[0] || null; }
+  function pedsPago(pv){
+    var ds = pedidosDe(pv).filter(function(d){ if (d.borrado) return false; var tot = +d.total || 0; return tot ? tot - pagado(d) > 0 : etapaDe(pv, d) !== "deposito"; });
+    ds.sort(function(a, b){ return String(a.fecha || "").localeCompare(String(b.fecha || "")); }); return ds;
+  }
+  function pedOps(pv, ds){ return ds.slice(0, 6).map(function(d){ var tot = +d.total || 0, deb = Math.max(0, tot - pagado(d)); return [d.id, "Pedido del " + fcorta(d.fecha) + " · " + resumen(d, 1) + (tot ? " · debe " + plata(deb) : " · sin total")]; }); }
   function pedConDeuda(pv){ var ds = pedidosDe(pv).filter(function(d){ return !d.borrado && Math.max(0, (+d.total || 0) - pagado(d)) > 0; }); ds.sort(function(a, b){ return String(a.fecha || "").localeCompare(String(b.fecha || "")); }); return ds[0] || pedAbierto(pv); }
   function plataN2(t){ var v = plataN(t); if (v) return v; var m = String(t).match(/\b(\d{2,3})\s*(?:mil|k)\b/i); if (m) return +m[1] * 1000; m = String(t).match(/\b(\d{1,3}(?:[.,]\d{3})+|\d{4,})\b/); return m ? numAR(m[1]) : 0; }
 
@@ -1625,6 +1630,7 @@
       if (!d) return luci(pv.proveedor + " no tiene pedidos abiertos. Si es nuevo, usá /pedido " + pp[0] + " …");
       if (prov === "sena" || prov === "pague" || prov === "pago"){
         var monto = plataN2(resto); if (!monto) return luci("¿De cuánto fue? Ej: /" + m[1] + " " + pp[0] + " $200.000");
+        var cps = pedsPago(pv); if (cps.length > 1) return luci(pv.proveedor + " tiene " + cps.length + " pedidos abiertos. ¿En cuál cargo el pago de " + plata(monto) + "?", { tipo: "pedsel", cmd: "pago", b: { pv: pv.id, monto: monto, sena: prov === "sena" }, ops: pedOps(pv, cps) });
         return luci("Voy a cargar un pago de " + plata(monto) + " a " + pv.proveedor + " (pedido " + fcorta(d.fecha) + ": " + resumen(d, 1) + ").\n¿Lo cargo?", { tipo: "cmd", cmd: "pago", b: { pv: pv.id, d: d.id, monto: monto, sena: prov === "sena" } });
       }
       var e = prov === "retiro" ? (tipoDe(pv.proveedor, d) === "encargo" ? "retiro" : "traslado") : "deposito";
@@ -1749,6 +1755,7 @@
       ejecutar({ cmd: "stkmov", b: { items: [{ sid: m.acc.sid, n: k }] } }).then(function(t){ luci(t + (m.acc.n - k ? "\nLas otras " + (m.acc.n - k) + " quedan para pedidos 📦" : "")); });
       return;
     }
+    if (m.acc && m.acc.tipo === "pedsel"){ var opd = m.acc.ops[+i]; if (!opd) return; m.elegido = +i; lcMarcar(m, "ok"); ejecutar({ cmd: m.acc.cmd, b: Object.assign({}, m.acc.b, { d: opd[0] }) }).then(function(t){ luci(t); }, function(e){ luci("No pude guardarlo 🙈 (" + (e && e.message || e) + ")"); }); return; }
     if (m.acc && m.acc.tipo === "elegir"){ var op = m.acc.ops[+i]; if (!op) return; lcMarcar(m, "ok"); var b = m.acc.base; b.sid = op[0]; luciPropone(m.acc.cmd, b); return; }
     lcMarcar(m, "ok");
     ejecutar(m.acc).then(function(t){ luci(t); }, function(e){ luci("No pude guardarlo 🙈 (" + (e && e.message || e) + ")"); });
@@ -1774,12 +1781,13 @@
           });
           return;
         }
-        var d = pedAbierto(pv); if (!d) return;
+        var cps2 = pedsPago(pv), d = cps2.length ? cps2[0] : pedAbierto(pv); if (!d) return;
         var id = "luci-mv-" + mv.id;
         sb().from("registros").select("id").eq("tabla", "chat").eq("id", id).then(function(x){
           if (x.error || (x.data && x.data.length)) return;
           var now = Date.now(), t = "Vi en #movimientos un pago de " + plata(mv.monto) + " a " + pv.proveedor + " 💳\n¿Lo cargo al pedido del " + fcorta(d.fecha) + " (" + resumen(d, 1) + ")?";
           var data = { id: id, adj: [], por: "luci", reac: {}, canal: "luci", texto: t, creado: now, borrado: false, cambiado: now, acc: { tipo: "cmd", cmd: "pago", b: { pv: pv.id, d: d.id, monto: +mv.monto, nota: "desde #movimientos" } } };
+          if (cps2.length > 1){ data.texto = "Vi en #movimientos un pago de " + plata(mv.monto) + " a " + pv.proveedor + " 💳\nTiene " + cps2.length + " pedidos abiertos. ¿En cuál lo cargo?"; data.acc = { tipo: "pedsel", cmd: "pago", b: { pv: pv.id, monto: +mv.monto, nota: "desde #movimientos" }, ops: pedOps(pv, cps2) }; }
           sb().from("registros").upsert({ tabla: "chat", id: id, data: data, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id", ignoreDuplicates: true }).then(function(w){ if (!w.error){ luciPush("Pago a " + pv.proveedor + " para aprobar", id); lcLeer(); } });
         });
       });
@@ -1829,7 +1837,7 @@
   function lcBt(m){
     var a = m.acc, bt = "";
       if (a && !m.est){
-        if (a.tipo === "elegir") bt = '<div class="bt">' + a.ops.map(function(o, i){ return '<button data-lc="' + m.id + '" data-x="ok" data-i="' + i + '">' + esc(o[1]) + '</button>'; }).join("") + '<button data-lc="' + m.id + '" data-x="no">Ninguno</button></div>';
+        if (a.tipo === "elegir" || a.tipo === "pedsel") bt = '<div class="bt">' + a.ops.map(function(o, i){ return '<button data-lc="' + m.id + '" data-x="ok" data-i="' + i + '">' + esc(o[1]) + '</button>'; }).join("") + '<button data-lc="' + m.id + '" data-x="no">Ninguno</button></div>';
         else if (a.tipo === "tejstk"){ var oo = []; for (var k = a.n; k >= 0; k--) oo.push('<button' + (k === a.n ? ' class="dk"' : "") + ' data-lc="' + m.id + '" data-x="ok" data-i="' + k + '">' + (k === a.n ? "Todas a stock (" + k + ")" : k === 0 ? "Ninguna (todas a pedidos)" : k + " a stock · " + (a.n - k) + " a pedidos") + '</button>'); bt = '<div class="bt">' + oo.join("") + '</div>'; }
         else if (a.tipo === "grass") bt = grBt(m);
         else if (a.tipo === "conteo") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="c0">📦 Abrir conteo</button></div>';
