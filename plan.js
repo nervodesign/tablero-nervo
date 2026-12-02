@@ -2015,7 +2015,7 @@
         sr.addEventListener("click", function(e){ var b = e.target.closest && e.target.closest(".nvsg[data-sg]"); if (!b) return; e.stopPropagation(); e.preventDefault(); var id = b.dataset.sg; if (!window.confirm("¿Ya le mandaste el seguimiento al cliente?")) return; segMarcar(id); b.className = "nvsg ok"; b.removeAttribute("data-sg"); b.textContent = "📦 Seguimiento avisado ✓"; }, true); }
       sr.querySelectorAll("table.grid").forEach(function(tb){
         var hr = Array.prototype.find.call(tb.querySelectorAll("tr"), function(tr){ return tr.querySelector("th"); }); if (!hr) return;
-        var ths = Array.prototype.slice.call(hr.children), j = ths.findIndex(function(th){ return /^ENV[IÍ]O\b/.test(String(th.textContent || "").trim()); }); if (j < 0) return;
+        var ths = Array.prototype.slice.call(hr.children), j = ths.findIndex(function(th){ return /^ENV[IÍ]O\b/i.test(String(th.textContent || "").trim()); }); if (j < 0) return;
         tb.querySelectorAll("tr[data-id]").forEach(function(tr){
           var r = X[tr.dataset.id]; if (!r) return; var x = segDeVenta(r), td = tr.children.length === ths.length ? tr.children[j] : tr.children[j + 1]; if (!td || td.classList.contains("editing")) return;
           var c = td.querySelector(".nvsg"), want = !x ? "" : avis(x) ? "ok" : "pend"; if (!want){ if (c) c.remove(); return; }
