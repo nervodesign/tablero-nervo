@@ -2045,7 +2045,7 @@
       });
     });
   }
-  setInterval(function(){ try { segChips(); } catch(e){} }, 1500);
+  window.__nvSegChips = segChips; setInterval(function(){ try { segChips(); window.__nvSegErr = ""; } catch(e){ window.__nvSegErr = String(e && e.stack || e); } }, 1500);
   function segPintar(){
     var B = document.getElementById("nluSeg"); if (!B) return;
     var L = segLista(), pend = L.filter(function(x){ return !avis(x); }), dias = {};
