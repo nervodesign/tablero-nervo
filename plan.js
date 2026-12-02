@@ -2511,18 +2511,30 @@
   var SK_GEN = { colgante: 1, aplique: 1, velador: 1, de: 1, la: 1, el: 1, x: 1, kit: 0 };
   function skPal(s){ return nrm(s).split(" ").filter(function(w){ return w && w.length > 1 && !SK_GEN[w]; }); }
   /* busca el producto de stock que mejor coincide con un texto (todas las palabras del stock en el texto, o al revés) */
+  /* busca el producto de stock que coincide con la venta, producto por producto:
+     tiene que coincidir el modelo (Amapola, Toscana…); si los dos dicen color o medida, tienen que ser los mismos; si hay empate entre dos, no elige */
+  var SK_G2 = { colgante: 1, aplique: 1, velador: 1, de: 1, del: 1, la: 1, el: 1, x: 1, y: 1, con: 1, cm: 1, lampara: 1, alto: 1, medida: 1 };
+  var SK_SEC = { mesa: 1, pie: 1, papel: 1, kraft: 1, cordon: 1, hilo: 1, yute: 1, rattan: 1, tela: 1, set: 1, mini: 1, fibra: 1, madera: 1, tejido: 1, combinacion: 1, en: 1 };
+  var SK_COL = { negro: 1, tostado: 1, natural: 1, habano: 1, gris: 1, blanco: 1, crudo: 1, beige: 1, chocolate: 1, marron: 1, verde: 1, terracota: 1, miel: 1, oscuro: 1, claro: 1 };
+  function skTok(x){ var t = String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/(\d)\s*[x×]\s*(?=\d)/g, "$1 ").replace(/(\d)\s*cm\b/g, "$1").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim(), o = [];
+    t.split(" ").forEach(function(w){ if (w && (w.length > 1 || /\d/.test(w)) && !SK_G2[w] && o.indexOf(w) < 0) o.push(w); }); return o; }
+  function skIgual(a, b){ return a.length === b.length && a.every(function(z){ return b.indexOf(z) >= 0; }); }
   function skBuscar(txt, tipo){
-    var w = skPal(txt), ws = " " + w.join(" ") + " "; if (!w.length) return null;
+    var W = skTok(txt); if (!W.length) return null;
+    var cW = W.filter(function(z){ return SK_COL[z]; }), nW = W.filter(function(z){ return /^\d+$/.test(z); });
     var L = (ST().stock || []).filter(function(s){ return !s.borrado && s.producto && ((s.tipo || "terminado") === "armazon") === (tipo === "armazon"); });
-    var best = null, bp = 0;
+    var best = null, bp = -1e9, empate = false;
     L.forEach(function(s){
-      var p = skPal(s.producto); if (!p.length) return;
-      var dentro = p.filter(function(z){ return ws.indexOf(" " + z + " ") >= 0 || /\d/.test(z) && ws.indexOf(z.replace(/cm$/, "")) >= 0; }).length;
-      var todosTxt = w.every(function(z){ return p.indexOf(z) >= 0; });
-      var pts = dentro === p.length ? 100 + dentro * 10 - (p.length - dentro) : todosTxt ? 80 + w.length * 10 - (p.length - w.length) : 0;
-      if (pts > bp){ bp = pts; best = s; }
+      var P = skTok(s.producto); if (!P.length) return;
+      var m = P.filter(function(z){ return W.indexOf(z) >= 0; }), xP = P.filter(function(z){ return W.indexOf(z) < 0; }), xW = W.filter(function(z){ return P.indexOf(z) < 0; });
+      if (!P.some(function(z){ return !SK_COL[z] && !/\d/.test(z) && !SK_SEC[z] && W.indexOf(z) >= 0; })) return;
+      var cP = P.filter(function(z){ return SK_COL[z]; }), nP = P.filter(function(z){ return /^\d+$/.test(z); });
+      if (cW.length && cP.length && !skIgual(cW, cP)) return;
+      if (nW.length && nP.length && !skIgual(nW, nP)) return;
+      var sc = m.length * 10 - xP.length * 3 - xW.length * 3; if (!(sc > 0 || !xW.length)) return;
+      if (sc > bp){ bp = sc; best = s; empate = false; } else if (sc === bp && best && skTok(best.producto).sort().join(" ") !== P.slice().sort().join(" ")) empate = true;
     });
-    return best;
+    return empate ? null : best;
   }
   function skCard(id, texto, items, aviso, siempre, alCrear){
     if (finde() && !siempre) return Promise.resolve();
