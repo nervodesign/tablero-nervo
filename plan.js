@@ -4409,6 +4409,7 @@
   function toast(m){ var t = document.createElement("div"); t.className = "npl-toast"; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2200); }
   function nz(s){ return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
   function P(){ try { return window.__nvCatDatos().P || {}; } catch(e){ return {}; } }
+  function nq(t){ return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); }
   function prodsActivos(){ var p = P(); return Object.keys(p).map(function(k){ return p[k]; }).filter(function(x){ return x.activo !== "NO"; }).sort(function(a, b){ return (Number(a.orden) || 9999) - (Number(b.orden) || 9999); }); }
   function foto(p){ var g = (p.galeria || []).filter(function(x){ return x.t !== "vid"; })[0]; return g ? g.u : (p.foto ? "https://nervomayorista.com/" + p.foto + ".webp" : ""); }
   function lista(){ return Object.keys(SEC).map(function(k){ return SEC[k]; }).sort(function(a, b){ return (Number(a.orden) || 0) - (Number(b.orden) || 0); }); }
@@ -4492,6 +4493,7 @@
     var sh = document.createElement("div"); sh.id = "nmcSh"; sh.onclick = cerrar; document.body.appendChild(sh);
     var d = document.createElement("div"); d.id = "nmcDr"; d.innerHTML = '<div id="nmcIn"></div>'; document.body.appendChild(d);
     d.addEventListener("click", onDr); d.addEventListener("change", function(e){ leerForm(); if (e.target.id === "nms-tipo" || e.target.id === "nms-texto" || e.target.id === "nms-lim") prev(); });
+    d.addEventListener("input", function(e){ if (e.target.id !== "nms-bus" || !ED) return; ED.bus = e.target.value; var q = nq(ED.bus); [].forEach.call(document.querySelectorAll("#nms-res [data-q]"), function(n){ n.style.display = !q || n.dataset.q.indexOf(q) >= 0 ? "" : "none"; }); });
     prev();
   }
   function cerrar(){ ED = null; ["nmcSh", "nmcDr"].forEach(function(i){ var e = document.getElementById(i); if (e) e.remove(); }); if (window.__nvCatPintar) window.__nvCatPintar(); }
@@ -4510,18 +4512,24 @@
       (s.tipo === "filtro" ? '<label class="fl">Material o palabra<input class="in" id="nms-texto" value="' + esc(s.texto) + '" placeholder="Ej: kraft · rattan · seagrass · tela"></label>' : '<input type="hidden" id="nms-texto" value="' + esc(s.texto) + '">') +
       (!man ? '<label class="fl">Cuántos productos como máximo<input class="in" id="nms-lim" inputmode="numeric" value="' + (Number(s.limite) || 12) + '"></label>' : '<input type="hidden" id="nms-lim" value="' + (Number(s.limite) || 12) + '">');
     if (man){
-      h += '<div class="mut" style="margin-bottom:8px">Tocá los productos para sumarlos o sacarlos. El número es el orden en que aparecen.</div><div class="nmc-fotos" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">' +
-        prodsActivos().map(function(x){ var i = (s.productos || []).indexOf(x.id); return '<div class="nmc-f" data-c="pick" data-id="' + esc(x.id) + '" style="cursor:pointer;background-image:url(\'' + esc(foto(x)) + '\');' + (i >= 0 ? "border-color:#5A4334" : "opacity:.75") + '"><span class="t">' + (i >= 0 ? "<b>" + (i + 1) + "</b> · " : "") + esc(x.nombre.replace(/^(Colgante|Aplique|Velador) /, "")) + '</span></div>'; }).join("") + '</div>';
-      if ((s.productos || []).length > 1){
-        var bo = "padding:4px 10px;border:1px solid #D9D0C7;border-radius:6px;background:#fff;cursor:pointer;font-size:12px";
-        h += '<div class="sec">Orden en la web</div><div class="mut" style="margin:-2px 0 6px">Subí o bajá cada producto con las flechitas.</div>' + s.productos.map(function(id, i){ var x = p[id]; if (!x) return ""; return '<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #EEE9E4"><span style="flex:none;width:34px;height:42px;border-radius:6px;background:#EEE9E4 center/cover;background-image:url(\'' + esc(foto(x)) + '\')"></span><span style="flex:1;font-size:13px">' + (i + 1) + ". " + esc(x.nombre) + '</span><button type="button" data-c="sord" data-id="' + esc(id) + '" data-v="-1" style="' + bo + (i === 0 ? ";opacity:.3" : "") + '">▲</button><button type="button" data-c="sord" data-id="' + esc(id) + '" data-v="1" style="' + bo + (i === s.productos.length - 1 ? ";opacity:.3" : "") + '">▼</button></div>'; }).join("");
-      }
+      var sel = s.productos || [], fo = s.fotos || {}, bo = "flex:none;width:30px;height:30px;padding:0;border:1px solid #D9D0C7;border-radius:8px;background:#fff;cursor:pointer;font-size:12px;color:#5A4334";
+      h += '<div class="sec">En esta sección (' + sel.length + ')</div><div class="mut" style="margin:-2px 0 8px">Así se ven en la web, en este orden. Usá ▲▼ para moverlos y ✕ para sacarlos.</div>';
+      if (!sel.length) h += '<div class="mut" style="padding:16px;border:1px dashed #D9D0C7;border-radius:12px;text-align:center;margin-bottom:12px">Todavía no hay productos. Sumalos desde abajo 👇</div>';
+      else h += '<div style="border:1px solid #EFE7E1;border-radius:12px;padding:2px 10px;margin-bottom:14px">' + sel.map(function(id, i){
+        var x = p[id]; if (!x) return ""; var g = galS(x), act = fo[id] && g.indexOf(fo[id]) >= 0 ? fo[id] : (g[0] || foto(x));
+        return '<div style="padding:8px 0;border-bottom:1px solid #F5EFEA"><div style="display:flex;align-items:center;gap:8px"><b style="flex:none;width:18px;text-align:center;color:#7A6D64">' + (i + 1) + '</b><span style="flex:none;width:40px;height:50px;border-radius:6px;background:#EEE9E4 center/cover;background-image:url(\'' + esc(act) + '\')"></span><span style="flex:1;font-size:13px;line-height:1.25">' + esc(x.nombre) + '</span>' +
+          '<button type="button" data-c="sord" data-id="' + esc(id) + '" data-v="-1" title="Más adelante" style="' + bo + (i === 0 ? ";opacity:.25" : "") + '">▲</button><button type="button" data-c="sord" data-id="' + esc(id) + '" data-v="1" title="Más atrás" style="' + bo + (i === sel.length - 1 ? ";opacity:.25" : "") + '">▼</button><button type="button" data-c="pick" data-id="' + esc(id) + '" title="Sacar de la sección" style="' + bo + '">✕</button></div>' +
+          (g.length > 1 ? '<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:6px 0 0 26px"><small style="color:#7A6D64;margin-right:2px">Foto:</small>' + g.slice(0, 12).map(function(u){ return '<button type="button" data-c="sfoto" data-id="' + esc(id) + '" data-u="' + esc(u) + '" title="Usar esta foto en la sección" style="width:28px;height:35px;padding:0;border-radius:5px;cursor:pointer;background:#F3ECEA url(\'' + esc(u) + '\') center/cover;border:2px solid ' + (u === act ? "#5A4334" : "transparent") + '"></button>'; }).join("") + '</div>' : "") + '</div>';
+      }).join("") + '</div>';
+      var resto = prodsActivos().filter(function(x){ return sel.indexOf(x.id) < 0; }), qb = nq(ED.bus);
+      h += '<div class="sec">Sumar productos</div><input class="in" id="nms-bus" autocomplete="off" placeholder="Buscar… (ej: gaeta, kraft, aplique)" value="' + esc(ED.bus || "") + '" style="margin-bottom:8px"><div class="mut" style="margin:-2px 0 8px">Tocá un producto para sumarlo al final.</div><div class="nmc-fotos" id="nms-res" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">' +
+        resto.map(function(x){ var k = nq(x.nombre); return '<div class="nmc-f" data-c="pick" data-id="' + esc(x.id) + '" data-q="' + esc(k) + '" style="cursor:pointer;background-image:url(\'' + esc(foto(x)) + '\')' + (qb && k.indexOf(qb) < 0 ? ";display:none" : "") + '"><span class="t">＋ ' + esc(x.nombre.replace(/^(Colgante|Aplique|Velador) /, "")) + '</span></div>'; }).join("") + '</div>';
     } else {
       h += '<div class="mut" style="margin-bottom:8px">Así queda hoy (se actualiza sola):</div><div class="nmc-fotos" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">' +
         (ED.prev.length ? ED.prev.map(function(id){ var x = p[id]; return x ? '<div class="nmc-f" style="background-image:url(\'' + esc(foto(x)) + '\')"><span class="t">' + esc(x.nombre.replace(/^(Colgante|Aplique|Velador) /, "")) + '</span></div>' : ""; }).join("") : '<div class="mut">Ningún producto coincide todavía.</div>') + '</div>';
     }
     (function(){
-      var ids = man ? (s.productos || []) : (ED.prev || []), fo = s.fotos || {};
+      if (man) return; var ids = ED.prev || [], fo = s.fotos || {};
       var con = ids.map(function(id){ return p[id]; }).filter(function(x){ return x && galS(x).length > 1; });
       if (!con.length) return;
       h += '<div class="sec">Qué foto se ve de cada uno</div><div class="mut" style="margin:-2px 0 8px">Por defecto va la portada. Tocá otra foto para usarla en esta sección (la del producto no cambia).</div><div style="border:1px solid #EFE7E1;border-radius:12px;padding:4px 10px;margin-bottom:10px">' +
