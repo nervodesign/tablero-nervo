@@ -458,7 +458,9 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     return f ? "1.2 VENTA MIN. TARJETA FACTURADA" : "1.3 VENTA MIN. TARJETA NO FACTURADA";
   }
   function baseMin(){ var S = window.__nv && window.__nv.S; return (S && S.bzData && S.bzData.min) || []; }
-  function ventasWeb(){ return baseMin().filter(function(r){ if (!/REVISAR/i.test(r.env || "")) return false; return true; }); }
+  /* lo que se escribió en una venta web y todavía puede no haber llegado al servidor: se mantiene aunque se recarguen los datos */
+  var VOVL = {};
+  function ventasWeb(){ return baseMin().filter(function(r){ if (!/REVISAR/i.test(r.env || "")) return false; var o = VOVL[r.id]; if (o && Date.now() - o.t < 90000) Object.assign(r, o.c); return true; }); }
   /* venta de WhatsApp con la plantilla: /nueva venta Pau · Productos: · total: · datos de la persona */
   function leerVentaWA(tx){
     var s = String(tx || ""); if (!/productos?\s*:/i.test(s) && !/total\s*:/i.test(s)) return null;
@@ -516,11 +518,15 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     return w.concat(ch).sort(function(a, b){ return String(a.row.fecha || "").localeCompare(String(b.row.fecha || "")) || String(a.row.num || "").localeCompare(String(b.row.num || ""), "es", { numeric: true }); });
   }
   var tVen = {};
+  var tVenC = {};
   function guardarVenta(it, campos){
     Object.assign(it.row, campos);
     if (it.src === "web"){
+      /* se juntan todos los cambios (antes, si cambiabas dos cosas seguidas, se perdía la primera: por ej. el total cobrado) */
+      tVenC[it.id] = Object.assign(tVenC[it.id] || {}, campos);
+      VOVL[it.row.id] = { c: Object.assign((VOVL[it.row.id] && Date.now() - VOVL[it.row.id].t < 90000) ? VOVL[it.row.id].c : {}, campos), t: Date.now() };
       clearTimeout(tVen[it.id]); tVen[it.id] = setTimeout(function(){
-        var x = Object.assign({ id: it.row.id, cambiado: Date.now(), por: SOY }, campos);
+        var x = Object.assign({ id: it.row.id, cambiado: Date.now(), por: SOY }, tVenC[it.id] || campos); delete tVenC[it.id];
         try { google.script.run.withFailureHandler(function(e){ toast("No se pudo guardar la venta: " + (e && e.message || e)); }).baseGuardarVarios("base_min", [x]); } catch(e){}
       }, 400);
     } else {
