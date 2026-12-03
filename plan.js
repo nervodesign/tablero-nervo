@@ -3671,7 +3671,15 @@
     if (!LOADED) return h + '<div class="nmw-empty">Cargando…</div>';
     if (V.sub === "ped"){
       if (!peds.length) h += '<div class="nmw-empty">Todavía no entró ningún pedido desde nervomayorista.com. Cuando un mayorista mande el carrito, aparece acá y les avisa en el chat #may.</div>';
-      peds.forEach(function(p){
+      var COL; try { COL = JSON.parse(localStorage.getItem("nvMayCol") || "null"); } catch(x){} if (!COL || typeof COL !== "object") COL = { cancelado: 1, prueba: 1 };
+      var ORD = ["nuevo", "contactado", "confirmado", "enviado"].concat(Object.keys(EST).filter(function(k){ return ["nuevo", "contactado", "confirmado", "enviado", "cancelado", "prueba"].indexOf(k) < 0; }), ["cancelado", "prueba"]);
+      ORD.forEach(function(k){
+        var eg = EST[k]; if (!eg) return;
+        var gp = peds.filter(function(p){ return (EST[p.estado] ? p.estado : "nuevo") === k; }); if (!gp.length) return;
+        var cerr = !!COL[k], sum = gp.reduce(function(a, p){ return a + (Number(p.total) || 0); }, 0);
+        h += '<div data-a="colest" data-v="' + k + '" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:14px 2px 6px;user-select:none"><span style="width:14px;color:#7A6D64">' + (cerr ? "▸" : "▾") + '</span><span class="nmw-chip" style="margin:0;background:' + eg[1] + ';color:' + eg[2] + '">' + eg[0] + '</span><small style="color:#7A6D64">' + gp.length + (gp.length > 1 ? " pedidos" : " pedido") + " · " + plata(sum) + (cerr ? " · tocá para ver" : "") + '</small></div>';
+        if (cerr) return;
+      gp.forEach(function(p){
         var e = EST[p.estado || "nuevo"] || EST.nuevo, wa = waNum(p.tel);
         h += '<div class="nmw-card"><div class="nmw-h"><div class="bd"><b>' + esc(p.nombre || "Sin nombre") + '<span class="nmw-chip" style="background:' + e[1] + ';color:' + e[2] + '">' + e[0] + '</span>' + (p.wa ? '<span class="nmw-chip" style="background:#E2EBDB;color:#3F5E31">también por WhatsApp</span>' : "") + '</b>' +
           '<small>' + fecha(p.fecha) + " · " + [p.tel, p.mail].filter(Boolean).map(esc).join(" · ") + '</small></div><div class="tot">' + plata(p.total) + '<br><small>estimado</small></div></div>' +
@@ -3680,6 +3688,7 @@
           (p.mail ? '<a href="mailto:' + esc(p.mail) + '">Mail</a>' : "") +
           '<select data-a="est" data-id="' + p.id + '">' + Object.keys(EST).map(function(k){ return '<option value="' + k + '"' + ((p.estado || "nuevo") === k ? " selected" : "") + '>' + EST[k][0] + '</option>'; }).join("") + '</select>' +
           '<button data-a="nota" data-id="' + p.id + '">✎ Nota</button><button data-a="edit" data-id="' + p.id + '">✎ Editar pedido</button><button data-a="pdf" data-id="' + p.id + '">📄 Detalle PDF' + (p.num ? ' · N° ' + p.num : '') + '</button></div></div>';
+      });
       });
     } else if (V.sub === "car"){
       h += '<div class="nmw-info">Gente que armó un carrito y no lo mandó (hace más de 30 minutos). Si dejó el nombre o el teléfono en el formulario, aparece acá para escribirle.</div>';
@@ -3710,6 +3719,7 @@
     var el = e.target.closest("[data-a]"); if (!el || !ROOT.contains(el)) return;
     var a = el.dataset.a, id = el.dataset.id;
     if (a === "sub"){ V.sub = el.dataset.v; pintar(); }
+    if (a === "colest"){ var CL; try { CL = JSON.parse(localStorage.getItem("nvMayCol") || "null"); } catch(x){} if (!CL || typeof CL !== "object") CL = { cancelado: 1, prueba: 1 }; var kv = el.dataset.v; if (CL[kv]) delete CL[kv]; else CL[kv] = 1; try { localStorage.setItem("nvMayCol", JSON.stringify(CL)); } catch(x){} pintar(); return; }
     if (a === "edit" && window.__nvPedEd){ window.__nvPedEd(PED, id, guardar, pintar); return; }
     if (a === "pdf" && window.__nvPedPDF){ window.__nvPedPDF(PED, id, guardar); return; }
     if (a === "nota"){ var p = PED[id]; var n = window.prompt("Nota del pedido", p.nota || ""); if (n == null) return; p.nota = n.trim(); guardar("may_pedidos", p).then(pintar); }
@@ -4077,6 +4087,7 @@
     ED.gal.forEach(function(g, i){
       h += '<div class="nmc-f' + (g === por ? " por" : "") + '" data-gi="' + i + '"' + (g.t === "vid" ? "" : ' style="background-image:url(\'' + esc(g.u) + '\')"') + '>' + (g.t === "vid" ? '<video src="' + esc(g.u) + '" muted playsinline preload="metadata"></video>' : '<img src="' + esc(g.u) + '" alt="" style="display:none" data-c0="' + i + '">') +
         '<span class="t">' + (g === por ? "Portada" : g.t === "vid" ? "🎬 Video" : esc(g.et || "Foto")) + '</span>' +
+        (g.t !== "vid" && varsDe(ED.p).length ? '<select data-gcol="' + i + '" title="Esta foto es del color…" style="position:absolute;left:4px;right:4px;top:24px;font-size:10.5px;padding:2px;border-radius:4px;border:1px solid #D9D0C7;background:rgba(255,255,255,.95);max-width:calc(100% - 8px)"><option value="">Color: —</option>' + varsDe(ED.p).map(function(v){ return '<option value="' + esc(v) + '"' + (g.ec === v ? " selected" : "") + '>' + esc(VARS[v] ? VARS[v][0] : v) + '</option>'; }).join("") + '</select>' : "") +
         '<div class="bs"><button data-c="gizq" data-i="' + i + '" title="Mover antes">◀</button><button data-c="gpor" data-i="' + i + '" title="Poner de portada">★</button><button data-c="gsac" data-i="' + i + '" title="Sacar de la web">✕</button><button data-c="gder" data-i="' + i + '" title="Mover después">▶</button></div></div>';
     });
     h += '<label class="nmc-add">' + (SUBIENDO ? "Subiendo " + SUBIENDO + "…" : "+ Subir fotos<br>o videos") + '<input type="file" id="nmcUp" accept="image/*,video/mp4,video/quicktime,video/webm" multiple style="display:none"></label></div>';
@@ -4147,6 +4158,7 @@
   function onDrCh(e){
     var t = e.target; DIRTY = true;
     if (t.id === "nmcUp"){ var fs = [].slice.call(t.files || []); t.value = ""; leerForm(); fs.forEach(function(f){ SUBIENDO++; pintarDr(); subir(f, ED.p.id || "nuevo").then(function(g){ SUBIENDO--; if (ED && g){ ED.gal.push(g); ED.galTocada = true; } if (ED){ leerForm(); pintarDr(); } }); }); return; }
+    if (t.dataset && t.dataset.gcol != null){ var gg = ED.gal[+t.dataset.gcol]; if (gg){ if (t.value){ gg.ec = t.value; gg.et = VARS[t.value] ? VARS[t.value][0] : t.value; } else { delete gg.ec; } ED.galTocada = true; leerForm(); pintarDr(); } return; }
     if (t.id === "nmc-activo"){ ED.p.activo = t.checked ? "SI" : "NO"; }
     if (t.id === "nmc-badge"){ ED.bn = t.value === "__nueva"; repintar(); if (ED.bn) setTimeout(function(){ var b = document.getElementById("nmc-badgeNew"); if (b) b.focus(); }, 30); }
   }
@@ -4196,7 +4208,7 @@
       var f = document.getElementById("nmcIf"); if (!f || !f.contentWindow) return;
       leerForm();
       var keep = ED.p, p = clon(ED.p); ED.p = p; try { volcarMedidas(); } catch(e){} ED.p = keep;
-      if (ED.galTocada) p.galeria = ED.gal.filter(function(g){ return !g.falta; }).map(function(g){ return { u: g.u, t: g.t || "img" }; });
+      if (ED.galTocada) p.galeria = ED.gal.filter(function(g){ return !g.falta; }).map(function(g){ var o = { u: g.u, t: g.t || "img" }; if (g.ec) o.ec = g.ec; return o; });
       p.dest = (p.dest || []).map(function(x){ return String(x).trim(); }).filter(Boolean);
       p.ficha = (p.ficha || []).filter(function(x){ return String(x[0] || "").trim() || String(x[1] || "").trim(); });
       if (!p.id) p.id = "__nuevo"; if (!p.nombre) p.nombre = "Producto nuevo";
@@ -4212,7 +4224,7 @@
     if (!num(p.precio) && !medidasDe(p).rows.some(function(r){ return r.p; })){ toast("Falta el precio"); return; }
     p.dest = (p.dest || []).map(function(x){ return String(x).trim(); }).filter(Boolean);
     p.ficha = (p.ficha || []).map(function(x){ return [String(x[0] || "").trim(), String(x[1] || "").trim()]; }).filter(function(x){ return x[0] || x[1]; });
-    if (ED.galTocada) p.galeria = ED.gal.filter(function(g){ return !g.falta; }).map(function(g){ var o = { u: g.u, t: g.t || "img" }; if (g.et) o.et = g.et; return o; });
+    if (ED.galTocada) p.galeria = ED.gal.filter(function(g){ return !g.falta; }).map(function(g){ var o = { u: g.u, t: g.t || "img" }; if (g.et) o.et = g.et; if (g.ec) o.ec = g.ec; return o; });
     if (ED.nuevo){
       var b = slug(p.nombre), id = b, n = 2; while (P[id]) id = b + "-" + (n++); p.id = id;
       p.orden = lista().reduce(function(m, x){ return Math.max(m, Number(x.orden) || 0); }, 0) + 1; p.creado = Date.now(); p.creadoPor = soy() || "";
@@ -4500,6 +4512,10 @@
     if (man){
       h += '<div class="mut" style="margin-bottom:8px">Tocá los productos para sumarlos o sacarlos. El número es el orden en que aparecen.</div><div class="nmc-fotos" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">' +
         prodsActivos().map(function(x){ var i = (s.productos || []).indexOf(x.id); return '<div class="nmc-f" data-c="pick" data-id="' + esc(x.id) + '" style="cursor:pointer;background-image:url(\'' + esc(foto(x)) + '\');' + (i >= 0 ? "border-color:#5A4334" : "opacity:.75") + '"><span class="t">' + (i >= 0 ? "<b>" + (i + 1) + "</b> · " : "") + esc(x.nombre.replace(/^(Colgante|Aplique|Velador) /, "")) + '</span></div>'; }).join("") + '</div>';
+      if ((s.productos || []).length > 1){
+        var bo = "padding:4px 10px;border:1px solid #D9D0C7;border-radius:6px;background:#fff;cursor:pointer;font-size:12px";
+        h += '<div class="sec">Orden en la web</div><div class="mut" style="margin:-2px 0 6px">Subí o bajá cada producto con las flechitas.</div>' + s.productos.map(function(id, i){ var x = p[id]; if (!x) return ""; return '<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #EEE9E4"><span style="flex:none;width:34px;height:42px;border-radius:6px;background:#EEE9E4 center/cover;background-image:url(\'' + esc(foto(x)) + '\')"></span><span style="flex:1;font-size:13px">' + (i + 1) + ". " + esc(x.nombre) + '</span><button type="button" data-c="sord" data-id="' + esc(id) + '" data-v="-1" style="' + bo + (i === 0 ? ";opacity:.3" : "") + '">▲</button><button type="button" data-c="sord" data-id="' + esc(id) + '" data-v="1" style="' + bo + (i === s.productos.length - 1 ? ";opacity:.3" : "") + '">▼</button></div>'; }).join("");
+      }
     } else {
       h += '<div class="mut" style="margin-bottom:8px">Así queda hoy (se actualiza sola):</div><div class="nmc-fotos" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">' +
         (ED.prev.length ? ED.prev.map(function(id){ var x = p[id]; return x ? '<div class="nmc-f" style="background-image:url(\'' + esc(foto(x)) + '\')"><span class="t">' + esc(x.nombre.replace(/^(Colgante|Aplique|Velador) /, "")) + '</span></div>' : ""; }).join("") : '<div class="mut">Ningún producto coincide todavía.</div>') + '</div>';
@@ -4520,6 +4536,7 @@
     if (c === "cerrar") return cerrar();
     if (c === "modo"){ ED.s.modo = el.dataset.v; pintarDr(); }
     if (c === "pick"){ var a = ED.s.productos = ED.s.productos || [], i = a.indexOf(el.dataset.id); if (i >= 0) a.splice(i, 1); else a.push(el.dataset.id); pintarDr(); }
+    if (c === "sord"){ var ao = ED.s.productos || [], io = ao.indexOf(el.dataset.id), jo = io + Number(el.dataset.v); if (io >= 0 && jo >= 0 && jo < ao.length){ ao.splice(jo, 0, ao.splice(io, 1)[0]); var nIn = document.getElementById("nmcIn"), scs = []; for (var se = nIn; se; se = se.parentElement) if (se.scrollTop) scs.push([se, se.scrollTop]); pintarDr(); scs.forEach(function(q){ q[0].scrollTop = q[1]; }); } return; }
     if (c === "sfoto"){ var fo = ED.s.fotos = Object.assign({}, ED.s.fotos || {}), gs = galS(P()[el.dataset.id]); if (el.dataset.u === gs[0]) delete fo[el.dataset.id]; else fo[el.dataset.id] = el.dataset.u; pintarDr(); }
     if (c === "borrar"){ if (!confirm("¿Sacar esta sección de la web? (queda guardada, la podés volver a mostrar)")) return; ED.s.visible = false; guardar(ED.s).then(cerrar); }
     if (c === "ok"){
@@ -5575,4 +5592,52 @@
   if (window.__nvLuBadgeCss) return; window.__nvLuBadgeCss = 1;
   var s = document.createElement("style"); s.textContent = "#nluNav .g-lb{order:3}";
   (document.head || document.documentElement).appendChild(s);
+})();
+
+/* aviso: entró un pedido mayorista nuevo */
+(function(){
+  if (window.__nvMayAviso) return; window.__nvMayAviso = 1;
+  var VISTOS = null, KEY = "nvMayVistos";
+  function sb(){ return window.__sb; }
+  function plata(n){ return "$ " + Math.round(Number(n) || 0).toLocaleString("es-AR"); }
+  function esc(x){ return String(x == null ? "" : x).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function tarjeta(p){
+    var w = document.getElementById("nvMayAv"); if (!w){ w = document.createElement("div"); w.id = "nvMayAv"; w.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:100001;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 32px)"; document.body.appendChild(w); }
+    var c = document.createElement("div");
+    c.style.cssText = "background:#fff;border:1px solid #E3D9CF;border-left:4px solid #8A4F65;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:12px 14px;font:14px system-ui,sans-serif;color:#3a2e27;width:300px;max-width:100%";
+    c.innerHTML = '<div style="font-weight:600;margin-bottom:2px">🧺 Nuevo pedido mayorista</div><div>' + esc(p.nombre || "Sin nombre") + ' · ' + plata(p.total) + '</div><div style="display:flex;gap:8px;margin-top:10px"><button data-k="ver" style="flex:1;padding:7px;border:0;border-radius:8px;background:#5A4334;color:#fff;cursor:pointer">Ver</button><button data-k="x" style="padding:7px 12px;border:1px solid #D9D0C7;border-radius:8px;background:#fff;cursor:pointer">Cerrar</button></div>';
+    c.addEventListener("click", function(e){ var b = e.target.closest("[data-k]"); if (!b) return; if (b.dataset.k === "ver"){ try { var n = window.__nv || {}; if (n.setTab) n.setTab("mayoristas"); window.scrollTo(0, 0); } catch(x){} } c.remove(); });
+    w.appendChild(c);
+    try { if (window.Notification && Notification.permission === "granted" && document.hidden) new Notification("🧺 Nuevo pedido mayorista", { body: (p.nombre || "") + " · " + plata(p.total), tag: "may-" + p.id }); } catch(x){}
+  }
+  function push(p){
+    var id = "maypush-" + p.id, now = new Date().toISOString();
+    try {
+      sb().from("registros").upsert({ tabla: "luci_ok", id: id, data: { id: id, fecha: now }, borrado: false, actualizado: now, por: "luci" }, { onConflict: "tabla,id", ignoreDuplicates: true }).select("id").then(function(r){
+        if (r && !r.error && r.data && r.data.length) sb().functions.invoke("avisos", { body: { accion: "luci", texto: "🧺 Nuevo pedido mayorista: " + (p.nombre || "Sin nombre") + " · " + plata(p.total), tag: id } }).then(function(){}, function(){});
+      }, function(){});
+    } catch(x){}
+  }
+  function revisar(){
+    if (!sb() || document.hidden && VISTOS) return;
+    sb().from("registros").select("id,data,borrado").eq("tabla", "may_pedidos").order("actualizado", { ascending: false }).limit(200).then(function(r){
+      if (!r || r.error) return;
+      var rows = (r.data || []).filter(function(x){ return !x.borrado; });
+      if (VISTOS === null){
+        try { VISTOS = JSON.parse(localStorage.getItem(KEY) || "null"); } catch(x){}
+        if (!VISTOS || typeof VISTOS !== "object"){ VISTOS = {}; rows.forEach(function(x){ VISTOS[x.id] = 1; }); try { localStorage.setItem(KEY, JSON.stringify(VISTOS)); } catch(x){} return; }
+      }
+      var nuevos = rows.filter(function(x){ return !VISTOS[x.id]; });
+      if (!nuevos.length) return;
+      nuevos.forEach(function(x){
+        VISTOS[x.id] = 1; var p = x.data || {}; p.id = x.id;
+        var est = p.estado || "nuevo", viejo = p.fecha && Date.now() - p.fecha > 2 * 864e5;
+        if (est === "nuevo" && !viejo){ tarjeta(p); push(p); }
+      });
+      try { localStorage.setItem(KEY, JSON.stringify(VISTOS)); } catch(x){}
+    }, function(){});
+  }
+  setTimeout(revisar, 4000);
+  setInterval(revisar, 60000);
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) revisar(); });
 })();
