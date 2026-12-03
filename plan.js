@@ -1047,7 +1047,7 @@
   var ETQ = { cotizado:"Cotizado", pedido:"Pedido", sena:"Seña pagada", pagado:"Pagado", listo:"Listo", retiro:"Retiro pedido", traslado:"En traslado", deposito:"En depósito" };
   var ECO = { cotizado:["#ECE4DB","#5A4334"], pedido:["#ECE4DB","#5A4334"], sena:["#F3E4EA","#8A4F65"], pagado:["#F3E4EA","#8A4F65"], listo:["#ECE7F3","#6A4E86"], retiro:["#E0EEEB","#3C6E66"], traslado:["#E4ECF5","#46618A"], deposito:["#E2EBDB","#3F5E31"] };
   var COLS = [["Pedido",["cotizado","pedido"]],["Seña",["sena"]],["Listo / Pagado",["listo","pagado"]],["Retiro pedido",["retiro"]],["En traslado",["traslado"]],["En depósito",["deposito"]]];
-  function tipoDe(nom, d){ return (d && d.tipo) || (/aurora|licari|afortunada|herrer|gabriel/i.test(String(nom || "")) ? "encargo" : "directa"); }
+  function tipoDe(nom, d){ return (d && d.tipo) || (/aurora|licari|afortunada|herrer|gabriel|marieta/i.test(String(nom || "")) ? "encargo" : "directa"); }
   function etapaDe(pv, d){
     var t = tipoDe(pv && pv.proveedor, d), ok = FLU[t].map(function(x){ return x[0]; });
     if (d.etapa && ok.indexOf(d.etapa) >= 0) return d.etapa;
@@ -1424,6 +1424,8 @@
   var AYUDA = "Esto es lo que entiendo 👇\n" +
     "• /ver aurora · /ver iris · /ver toscana 65 → te cuento todo\n" +
     "• /pedido aurora 8 arezzo, 6 poli → pedido nuevo\n" +
+    "• /pedido Hikari Studio: 3 Ensui D70 $344.700 → si el proveedor no existe, lo creo\n" +
+    "• /proveedor Hikari Studio → proveedor nuevo\n" +
     "• /seña licari $200.000 · /pagué aurora $608.000 → cargo el pago\n" +
     "• /retiro licari → ya se pidió el retiro\n" +
     "• /llegó aurora → llegó al depósito\n" +
@@ -1515,6 +1517,13 @@
       var pv2 = provs().find(function(p){ return p.id === b.pv; }), d2 = pv2 && pedidosDe(pv2).find(function(x){ return x.id === b.d; });
       if (!d2) return Promise.resolve("No encontré ese pedido 🙈");
       aplicarEtapa(d2, b.e); return guardarProv(pv2).then(function(){ return "Listo ✓ " + pv2.proveedor + " → " + ETQ[b.e] + "."; });
+    }
+    if (acc.cmd === "provnuevo"){
+      var exP = provs().find(function(p){ return nrm(p.proveedor) === nrm(b.nombre); });
+      var pvN = exP || { id: uid("pv"), proveedor: b.nombre, alias: "", moneda: "ARS", nota: "", pedidos: [], creado: Date.now() };
+      if (!exP) (ST().proveedores = ST().proveedores || []).push(pvN);
+      if (b.det){ var ndN = { id: uid("pd"), orden: "", total: b.total || 0, vence: "", nota: "", pagos: [], estado: "espera", detalle: b.det, fecha: hoyISO(), retiro: "", retiroOk: false }; aplicarEtapa(ndN, FLU[tipoDe(pvN.proveedor)][0][0]); pvN.pedidos = pedidosDe(pvN).concat([ndN]); }
+      return guardarProv(pvN).then(function(){ LCMOV = 0; return "Listo ✓ " + (exP ? "" : "Creé a " + pvN.proveedor + " en proveedores") + (b.det ? (exP ? "Le anoté el pedido a " + pvN.proveedor : " y le anoté el pedido") + (b.total ? " (" + plata(b.total) + ")" : "") : "") + ". Cuando cargues el pago en #movimientos, te pregunto en qué pedido va 😉"; });
     }
     if (acc.cmd === "pedido"){
       var pv3 = provs().find(function(p){ return p.id === b.pv; }); if (!pv3) return Promise.resolve("No encontré ese proveedor 🙈");
@@ -1638,6 +1647,14 @@
     if (/^(agreg|carg|anot|sum|registr)/.test(c) && /^(un |el )?pagos?\b/i.test(r)){ c = "pague"; r = r.replace(/^(un |el )?pagos?\s*/i, ""); }
     if (c === "pagamos" || c === "pagaste" || c === "pague" || c === "pagar") c = "pague";
     if (c === "horas" || c === "hora" || (/^(agreg|carg|anot|sum|registr)/.test(c) && /^(las |unas )?horas?\b/i.test(r))) return horasCmd(c === "horas" || c === "hora" ? r : r.replace(/^(las |unas )?horas?\s*:?\s*/i, ""));
+    if ((c === "nuevo" || c === "nueva") && /^(pedido|proveedora?)\b/i.test(r)){ c = nrm(r.split(/\s+/)[0]); r = r.replace(/^\S+\s*/, ""); }
+    if (c === "proveedor" || c === "proveedora"){
+      var nmP = r.replace(/^(nuevo|nueva)\b\s*/i, "").replace(/^[:\-–]\s*/, "").trim();
+      if (!nmP) return luci("¿Cómo se llama? Ej: /proveedor Hikari Studio");
+      var yaP = provs().find(function(p){ return nrm(p.proveedor) === nrm(nmP); }) || provPor(nmP.split(/\s+/)[0]);
+      if (yaP) return luci("Ya tengo a " + yaP.proveedor + " en proveedores 👍 Para anotarle un pedido: /pedido " + nmP.split(/\s+/)[0].toLowerCase() + " 3 Ensui D70 $344.700");
+      return luci("Voy a crear el proveedor «" + nmP + "».\n¿Lo creo?", { tipo: "cmd", cmd: "provnuevo", b: { nombre: nmP } });
+    }
     if (c === "ayuda" || c === "comandos") return luci(AYUDA);
     if (c === "ver" || c === "info") return ver(r);
     if (c === "entra" || c === "sale") return elegir(c, { n: n }, stockPor(sinCant(r)));
@@ -1657,6 +1674,15 @@
         var mt = plataN2(resto); if (!mt) return luci("¿De cuánto fue? Ej: /" + m[1] + " " + pp[0] + " $30.000");
         var nt = resto.replace(/\$?\s*\d[\d.,]*\s*(mil|k)?/gi, " ").replace(/\b(a|al|de|pesos|porfa|por favor|carg[aá]lo|cargalo)\b/gi, " ").replace(/c[aá]rgalo/gi, " ").replace(/\s+/g, " ").trim();
         return luci("Voy a cargar un pago de " + plata(mt) + " a " + tq.nombre + " en Equipo" + (nt ? " (" + nt + ")" : "") + ".\n¿Lo cargo?", { tipo: "cmd", cmd: "pagotej", b: { tej: tq.id, monto: mt, nota: nt } });
+      }
+      if (!pv && prov === "pedido"){
+        var rr = r.replace(/^(nuevo|nueva)\b\s*/i, "").replace(/^(a|al|de|del|para)\s+/i, "").trim(), ci = rr.indexOf(":"), nmN, detN;
+        if (ci > 0){ nmN = rr.slice(0, ci).trim(); detN = rr.slice(ci + 1).trim(); }
+        else { var mm = rr.match(/^(.*?)(?=\s+(?:\d|\$|x\s*\d))/i); nmN = (mm ? mm[1] : rr).trim(); detN = rr.slice(nmN.length).trim(); }
+        nmN = nmN.split(/\s+/).slice(0, 4).join(" ").replace(/^\w/, function(x){ return x.toUpperCase(); });
+        if (!nmN) return luci("¿A qué proveedor? Ej: /pedido Hikari Studio: 3 Ensui D70 $344.700");
+        var totN = plataN(detN), detL = detN.replace(/\$\s*[\d.,]+/g, "").replace(/\s+/g, " ").trim() || "Pedido";
+        return luci("No tengo a «" + nmN + "» en proveedores.\n¿Lo creo y le anoto este pedido?\n" + detL + (totN ? "\nTotal " + plata(totN) : ""), { tipo: "cmd", cmd: "provnuevo", b: { nombre: nmN, det: detL, total: totN } });
       }
       if (!pv) return luci("¿De qué proveedor? No encontré «" + (pp[0] || "") + "» 🙈");
       if (prov === "pedido") return luci("Voy a anotar un pedido nuevo a " + pv.proveedor + ":\n" + (resto || "(sin detalle)") + (plataN(resto) ? "\nTotal " + plata(plataN(resto)) : "") + "\n¿Lo cargo?", { tipo: "cmd", cmd: "pedido", b: { pv: pv.id, det: resto.replace(/\$\s*[\d.,]+/, "").trim() || "Pedido", total: plataN(resto) } });
@@ -1733,7 +1759,7 @@
   }
   function lcMandar(t, ya){
     t = String(t || "").trim(); if (!t) return;
-    var cmdT = t.charAt(0) === "/" ? t : (/^(horas?|pagu[eé]|pago|pagamos|se[ñn]a|lleg[oó]|retiro|entra|sale|ver|pedido|llev[eé]|ayuda|agreg\S*|carg\S*|anot\S*)(?=\s|$)/i.test(t) ? "/" + t : (tejPor(t.split(/\s+/)[0]) && /\d/.test(t) ? "/" + t : ""));
+    var cmdT = t.charAt(0) === "/" ? t : (/^(horas?|pagu[eé]|pago|pagamos|se[ñn]a|lleg[oó]|retiro|entra|sale|ver|pedido|proveedora?|nuev[oa]\s+(?:pedido|proveedora?)|llev[eé]|ayuda|agreg\S*|carg\S*|anot\S*)(?=\s|$)/i.test(t) ? "/" + t : (tejPor(t.split(/\s+/)[0]) && /\d/.test(t) ? "/" + t : ""));
     (ya ? Promise.resolve() : lcEnviar(t, soy() || "euge")).then(function(){
       if (cmdT){ t = cmdT; }
       else {
