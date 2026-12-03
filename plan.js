@@ -1426,6 +1426,7 @@
     "• /pedido aurora 8 arezzo, 6 poli → pedido nuevo\n" +
     "• /pedido Hikari Studio: 3 Ensui D70 $344.700 → si el proveedor no existe, lo creo\n" +
     "• /proveedor Hikari Studio → proveedor nuevo\n" +
+    "• «cargame este proveedor» o «creame este pedido» + 📎 el remito (foto o PDF) o los datos pegados → lo leo y cargo todo\n" +
     "• /seña licari $200.000 · /pagué aurora $608.000 → cargo el pago\n" +
     "• /retiro licari → ya se pidió el retiro\n" +
     "• /llegó aurora → llegó al depósito\n" +
@@ -1517,6 +1518,26 @@
       var pv2 = provs().find(function(p){ return p.id === b.pv; }), d2 = pv2 && pedidosDe(pv2).find(function(x){ return x.id === b.d; });
       if (!d2) return Promise.resolve("No encontré ese pedido 🙈");
       aplicarEtapa(d2, b.e); return guardarProv(pv2).then(function(){ return "Listo ✓ " + pv2.proveedor + " → " + ETQ[b.e] + "."; });
+    }
+    if (acc.cmd === "docprov"){
+      var Pd = b.p || {}, its2 = b.items || [], pvD = b.ex ? provs().find(function(p){ return p.id === b.ex; }) : null, creoD = false, pedD = false;
+      if (!pvD) pvD = provs().find(function(p){ return nrm(p.proveedor) === nrm(Pd.nombre); }) || null;
+      if (!pvD){ pvD = { id: uid("pv"), proveedor: String(Pd.nombre).trim(), alias: Pd.alias || "", moneda: "ARS", nota: docDatos(Pd).join(" · "), pedidos: [], creado: Date.now() }; (ST().proveedores = ST().proveedores || []).push(pvD); creoD = true; }
+      var dupD = its2.length && pedidosDe(pvD).some(function(d){ return !d.borrado && ((b.nro && d.orden === b.nro) || (+d.total === +b.total && d.fecha === b.fecha)); });
+      if (its2.length && !dupD){
+        var ndD = { id: uid("pd"), orden: b.nro || "", total: b.total || 0, vence: "", nota: [b.nro ? "Remito " + b.nro : "", b.nota].filter(Boolean).join(" · "), pagos: [], estado: "espera", detalle: its2.map(function(x){ return "- " + docLinea(x); }).join("\n"), fecha: b.fecha || hoyISO(), retiro: "", retiroOk: false };
+        aplicarEtapa(ndD, FLU[tipoDe(pvD.proveedor)][0][0]); pvD.pedidos = pedidosDe(pvD).concat([ndD]); pedD = true;
+      }
+      var fi = fichas().find(function(f){ return f.pagarId === pvD.id; }) || fichas().find(function(f){ return provDe(f) === pvD; }), creoF = !fi;
+      fi = fi || { id: uid("f"), nombre: pvD.proveedor, productos: [], extras: [], notas: "" };
+      fi.pagarId = pvD.id; fi.extras = fi.extras || []; fi.productos = fi.productos || [];
+      [["contacto", Pd.contacto], ["tel", Pd.tel], ["direccion", Pd.direccion], ["ciudad", Pd.ciudad], ["web", Pd.web], ["pago", Pd.pago]].forEach(function(kv){ if (kv[1] && !fi[kv[0]]) fi[kv[0]] = String(kv[1]); });
+      [["Mail", Pd.mail], ["CUIT", Pd.cuit], ["Alias", Pd.alias]].forEach(function(kv){ if (kv[1] && !fi.extras.some(function(x){ return nrm(x.k) === nrm(kv[0]); })) fi.extras.push({ k: kv[0], v: String(kv[1]) }); });
+      its2.forEach(function(x){ if (!fi.productos.some(function(p){ return nrm(p.n) === nrm(x.producto); })) fi.productos.push({ n: x.producto }); });
+      return Promise.all([guardarProv(pvD), guardar(fi, true)]).then(function(){
+        LCMOV = 0;
+        return "Listo ✓ " + (creoD ? "Creé a " + pvD.proveedor + " en Proveedores" : "Actualicé a " + pvD.proveedor) + (pedD ? " y le cargué el pedido" + (b.total ? " de " + plata(b.total) : "") + " en A pagar" : "") + "." + (dupD ? " Ese pedido ya estaba cargado, no lo dupliqué." : "") + (pedD ? "\nCuando lo pagues, cargalo en #movimientos y te pregunto en qué pedido va 😉" : "");
+      });
     }
     if (acc.cmd === "provnuevo"){
       var exP = provs().find(function(p){ return nrm(p.proveedor) === nrm(b.nombre); });
@@ -1759,6 +1780,12 @@
   }
   function lcMandar(t, ya){
     t = String(t || "").trim(); if (!t) return;
+    if (!ya && /^\/?\s*(carg|cre|agend|sum|anot|agreg|registr|pas)\S*\s+(me\s+|nos\s+)?(este|esta|estos|un|una|el|la|al|a)?\s*(nuevo\s+|nueva\s+)?(proveedor|proveedora|pedido|remito|presupuesto)\b/i.test(t)){
+      var largoD = t.length > 45 || /\n/.test(t);
+      lcEnviar(t, soy() || "euge").then(function(){ if (largoD) luDoc(t, null); else { LC.docEspera = Date.now(); luci("Dale 🙌 Mandame el remito o los datos con 📎 (foto o PDF), o pegámelos acá en un mensaje."); } });
+      return;
+    }
+    if (!ya && LC.docEspera && Date.now() - LC.docEspera < 10 * 60e3 && t.length > 30 && t.charAt(0) !== "/"){ lcEnviar(t, soy() || "euge").then(function(){ luDoc(t, null); }); return; }
     var cmdT = t.charAt(0) === "/" ? t : (/^(horas?|pagu[eé]|pago|pagamos|se[ñn]a|lleg[oó]|retiro|entra|sale|ver|pedido|proveedora?|nuev[oa]\s+(?:pedido|proveedora?)|llev[eé]|ayuda|agreg\S*|carg\S*|anot\S*)(?=\s|$)/i.test(t) ? "/" + t : (tejPor(t.split(/\s+/)[0]) && /\d/.test(t) ? "/" + t : ""));
     (ya ? Promise.resolve() : lcEnviar(t, soy() || "euge")).then(function(){
       if (cmdT){ t = cmdT; }
@@ -2375,7 +2402,43 @@
   }
   function usdCargados(){ return sb().from("registros").select("data,borrado").eq("tabla", "fin_usd").limit(2000).then(function(r){ return (r.data || []).filter(function(x){ return !x.borrado && x.data; }).map(function(x){ return x.data; }); }); }
   function dDias(a, b){ return Math.abs((Date.parse(a) - Date.parse(b)) / 864e5); }
+  function archA64(file){ return new Promise(function(res, rej){ var fr = new FileReader(); fr.onerror = rej; fr.onload = function(){ res(String(fr.result || "").split(",").pop()); }; fr.readAsDataURL(file); }); }
+  function docDatos(P){ P = P || {}; return [P.contacto, P.tel && "Tel " + P.tel, P.mail, P.cuit && "CUIT " + P.cuit, [P.direccion, P.ciudad].filter(Boolean).join(", "), P.web, P.alias && "Alias " + P.alias].filter(Boolean); }
+  function docLinea(x){ return x.cant + " " + x.producto + (x.detalle ? " (" + x.detalle + ")" : "") + (+x.precio ? " a " + plata(x.precio) : ""); }
+  function luDoc(txt, file){
+    var run = window.google && google.script && google.script.run; if (!run){ luci("Ahora no puedo leer eso 🙈 Probá en un rato."); return; }
+    LC.docEspera = 0;
+    if (file) lcEnviar("📎 " + (txt || file.name || "Te mandé un archivo"), soy() || "euge");
+    LC.tip = true; lcPintar();
+    var esPdf = file && (/pdf/i.test(file.type || "") || /\.pdf$/i.test(file.name || ""));
+    var pr = !file ? Promise.resolve(null) : esPdf ? archA64(file).then(function(b){ return { mime: "application/pdf", data: b }; }) : fotoA64(file).then(function(b){ return { mime: "image/jpeg", data: b }; });
+    pr.then(function(img){
+      var q = "Sos la asistente de compras de Nervo Design (iluminación y deco, Córdoba). Nervo Design es el CLIENTE: los datos de Nervo Design, María Eugenia Abdon o Paula Abdon NO son del proveedor. " +
+        "Leé " + (img ? "el archivo (remito, presupuesto, factura o datos de contacto)" + (txt ? " y el mensaje" : "") : "el mensaje") + " y devolvé SOLO un JSON, sin texto extra: " +
+        '{"proveedor":{"nombre":"","contacto":"","tel":"","mail":"","cuit":"","direccion":"","ciudad":"","web":"","alias":"","pago":""},"items":[{"cant":0,"producto":"","detalle":"","precio":0}],"total":0,"fecha":"AAAA-MM-DD","nro":"","nota":""}. ' +
+        "Reglas: no inventes nada; lo que no aparece va vacío o 0. nombre = el nombre comercial del proveedor. precio = precio unitario en pesos, número sin puntos. total = total a pagar del pedido. Ignorá renglones vacíos o en $0. Si solo hay datos del proveedor, items va []. nro = número de remito o presupuesto solo si aparece como tal (ej: R-01731, N° 245); nunca uses la fecha. nota = condición importante en pocas palabras (ej: se confirma con la seña)." +
+        (LSAB.l.length ? "\nCosas que ya sabemos (si un producto tiene otro nombre en Nervo, usá el de Nervo en producto y poné el del proveedor en detalle): " + LSAB.l.slice(-40).join(" | ") : "") +
+        (txt ? "\n\nMENSAJE: " + String(txt).slice(0, 3500) : "");
+      run.withSuccessHandler(function(r){
+        LC.tip = false; lcPintar();
+        var m = String(r && r.t || "").match(/\{[\s\S]*\}/), J = null; try { J = JSON.parse(m ? m[0] : "null"); } catch(e){ J = null; }
+        if (!J || !J.proveedor || !String(J.proveedor.nombre || "").trim()){ luci("No pude leer bien de qué proveedor es 🙈 ¿Me lo mandás de nuevo o me escribís el nombre?"); return; }
+        var P = J.proveedor, nm = String(P.nombre).trim(), ex = provs().find(function(p){ return nrm(p.proveedor) === nrm(nm); }) || provPor(nm.split(/\s+/)[0]);
+        var its = (J.items || []).filter(function(x){ return x && String(x.producto || "").trim() && (+x.cant || 0) > 0; }).map(function(x){ return { cant: +x.cant, producto: String(x.producto).trim(), detalle: String(x.detalle || "").trim(), precio: Math.round(+x.precio || 0) }; });
+        var tot = Math.round(+J.total || 0) || its.reduce(function(a, x){ return a + x.cant * x.precio; }, 0), fe = /^\d{4}-\d{2}-\d{2}$/.test(J.fecha || "") ? J.fecha : hoyISO(), nro = String(J.nro || "").trim();
+        var dup = ex && its.length && pedidosDe(ex).some(function(d){ return !d.borrado && ((nro && d.orden === nro) || (+d.total === tot && d.fecha === fe)); });
+        var dd = docDatos(P);
+        luci((ex ? "Proveedor: " + ex.proveedor + " (ya lo tengo ✓)" : "Proveedor nuevo: " + nm) + (dd.length ? "\n" + dd.join(" · ") : "") +
+          (its.length ? "\n\nPedido" + (nro ? " " + nro : "") + " del " + fcorta(fe) + ":\n" + its.map(function(x){ return "• " + docLinea(x); }).join("\n") + (tot ? "\nTotal a pagar: " + plata(tot) : "") : "") +
+          (J.nota ? "\n📝 " + J.nota : "") + (dup ? "\n\n⚠️ Ese pedido parece que ya está cargado." : "") + "\n\n¿Lo cargo así?",
+          { tipo: "cmd", cmd: "docprov", b: { p: P, ex: ex ? ex.id : "", items: its, total: tot, nro: nro, nota: String(J.nota || ""), fecha: fe } });
+      }).withFailureHandler(function(e){ LC.tip = false; lcPintar(); var s2 = String(e && e.message || e); luci(/429|quota/i.test(s2) ? "Hoy ya usé todas mis consultas de IA 🙈 Mañana vuelvo a poder." : "No pude leerlo 🙈 Probá de nuevo."); })
+        .luciIA(q, "{}", [], img);
+    }, function(){ LC.tip = false; lcPintar(); luci("No pude abrir ese archivo 🙈"); });
+  }
   function luFoto(file, txt){
+    var esPdf0 = /pdf/i.test(file.type || "") || /\.pdf$/i.test(file.name || "");
+    if (esPdf0 || /proveedor|pedido|remito|presupuesto|factura|cotizaci/i.test(txt || "") || (LC.docEspera && Date.now() - LC.docEspera < 10 * 60e3 && !/facebook|meta|publicidad|usd|d[oó]lar/i.test(txt || ""))) return luDoc(txt, file);
     var run = window.google && google.script && google.script.run; if (!run){ luci("Ahora no puedo ver fotos 🙈 Probá en un rato."); return; }
     lcEnviar("📷 " + (txt || "Te mandé una captura"), soy() || "euge");
     LC.tip = true; lcPintar();
@@ -2407,8 +2470,8 @@
   function luFotoMontar(){
     var P = LC.pane; if (!P || P.querySelector(".cam")) return;
     var f = P.querySelector("form"), ta = P.querySelector("textarea"); if (!f) return;
-    var b = document.createElement("button"); b.type = "button"; b.className = "cam"; b.title = "Mandar una foto"; b.textContent = "📷";
-    var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.style.display = "none";
+    var b = document.createElement("button"); b.type = "button"; b.className = "cam"; b.title = "Mandar foto o PDF (remitos, pedidos, datos de proveedores)"; b.textContent = "📎";
+    var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*,application/pdf"; inp.style.display = "none";
     b.onclick = function(){ inp.click(); };
     inp.onchange = function(){ var fl = inp.files && inp.files[0]; if (!fl) return; var t = ta.value.trim(); ta.value = ""; inp.value = ""; luFoto(fl, t); };
     f.insertBefore(inp, f.firstChild); f.insertBefore(b, f.firstChild);
