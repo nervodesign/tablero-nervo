@@ -1792,6 +1792,7 @@
       else {
         if (/\b(envi[eé]|mand[eé]|pas[eé])\b.*\bseguimientos?\b/i.test(t)){ var sp = segLista().filter(function(x){ return !avis(x); }); sp.forEach(function(x){ segMarcar(x.id); }); LC.tip = true; lcPintar(); setTimeout(function(){ LC.tip = false; luci(sp.length ? "Genial ✓ Marqué " + sp.length + (sp.length === 1 ? " seguimiento como avisado" : " seguimientos como avisados") + ". Ya no te los recuerdo 😉" : "Dale 👍 Ya estaban todos marcados como avisados."); }, 450); return; }
         if (/^(ver\s+|los\s+)?seguimientos?\b/i.test(t)){ segAbrir(); return; }
+        if (/\b(tra[eé]|traer|busc[aá]|buscar)\b.*\bgu[ií]as?\b/i.test(t)){ luci("Dale, busco las guías en el mail 🔎"); segTraer(null).then(function(){ setTimeout(function(){ segAbrir(); }, 1500); }); return; }
         if (/^(conteo|contar|d[ií]a cero|contar stock|conteo de stock)\b/i.test(t)){ c0Abrir(); return; }
         if (/^(luci[,:]?\s*)?(aprend[eé]|acordate|record[aá]|anot[aá] que|sab[eé] que)\b/i.test(t)){ luAprender(t); return; }
         if (luMotivo(t)) return;
@@ -2199,7 +2200,7 @@
     var B = document.getElementById("nluSeg"); if (!B) return;
     var L = segLista(), pend = L.filter(function(x){ return !avis(x); }), dias = {};
     L.forEach(function(x){ var f = segFecha(x); (dias[f] = dias[f] || []).push(x); });
-    var h = '<div class="sh"><button class="x" data-sg="cerrar">✕</button><b>Seguimientos</b><small>' + (pend.length ? pend.length + " para mandar · tocá WhatsApp y se abre el chat con el mensaje listo" : "Todo mandado ✓ ¡Bien ahí!") + '</small></div><div class="sl">';
+    var h = '<div class="sh"><button class="x" data-sg="cerrar">✕</button><b>Seguimientos</b><small>' + (pend.length ? pend.length + " para mandar · tocá WhatsApp y se abre el chat con el mensaje listo" : "Todo mandado ✓ ¡Bien ahí!") + '</small><button class="tr" data-sg="traer">🔄 Traer guías del mail</button></div><div class="sl">';
     if (!L.length) h += '<p class="vac">No hay envíos con guía en los últimos días.</p>';
     Object.keys(dias).sort().reverse().forEach(function(f){
       h += '<div class="dia">' + (f === hoyISO() ? "Hoy" : fcorta(f)) + '</div>';
@@ -2212,6 +2213,12 @@
     h += '</div>' + (pend.length > 1 ? '<button class="all" data-sg="todos">Copiar todos los mensajes juntos</button>' : "");
     B.innerHTML = h;
   }
+  function segTraer(btn){
+    if (!window.__nvTraerGuias){ toast("Recargá el tablero y probá de nuevo"); return Promise.resolve(); }
+    if (btn){ btn.disabled = true; btn.textContent = "Buscando en el mail…"; }
+    var fin = function(){ if (btn){ btn.disabled = false; btn.textContent = "🔄 Traer guías del mail"; } setTimeout(function(){ try { segPintar(); } catch(e){} }, 1500); };
+    return Promise.resolve(window.__nvTraerGuias()).then(fin, fin);
+  }
   function segAbrir(){
     var P = LC.pane || document.body;
     var B = document.getElementById("nluSeg");
@@ -2219,6 +2226,7 @@
       B.onclick = function(e){
         var b = e.target.closest("[data-sg]"); if (!b) return; var a = b.dataset.sg, x = segLista().filter(function(z){ return z.id === b.dataset.id; })[0];
         if (a === "cerrar"){ B.remove(); return; }
+        if (a === "traer"){ segTraer(b); return; }
         if (a === "cp" && x){ segCopiar(segMsg(x)); return; }
         if (a === "ok" && x){ segMarcar(x.id); return; }
         if (a === "wa" && x){ setTimeout(function(){ if (!avis(x) && window.confirm("¿Ya le mandaste el seguimiento a " + (x.nombre || "este cliente") + "?")) segMarcar(x.id); }, 1500); return; }
@@ -2230,6 +2238,7 @@
   (function(){ var s = document.createElement("style"); s.textContent = [
     "#nluSeg{position:absolute;inset:0;z-index:5;background:#FFFCFA;display:flex;flex-direction:column;font-family:Outfit,system-ui,sans-serif}",
     "#nluSeg .sh{padding:14px 16px 10px;border-bottom:1px solid #EFE4E0;background:#fff;position:relative}#nluSeg .sh b{font-size:17px;font-weight:600}#nluSeg .sh small{display:block;color:#8A7A72;font-size:13px;margin-top:2px;padding-right:30px}",
+    "#nluSeg .tr{margin-top:8px;padding:7px 12px;border-radius:10px;border:1px solid #E6D8D3;background:#fff;font:inherit;font-size:13px;cursor:pointer;color:#5A4334}#nluSeg .tr:disabled{opacity:.6}",
     "#nluSeg .x{position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:50%;border:1px solid #EFE4E0;background:#fff;font-size:15px;cursor:pointer;color:#5A4334}",
     "#nluSeg .sl{flex:1;overflow:auto;padding:10px 14px 14px}#nluSeg .dia{font-size:12px;font-weight:600;color:#8A4F65;text-transform:uppercase;letter-spacing:.06em;margin:10px 2px 6px}",
     "#nluSeg .it{border:1px solid #EFE4E0;border-radius:14px;padding:10px 12px;margin-bottom:8px;background:#fff}#nluSeg .it b{font-size:14.5px;font-weight:600}#nluSeg .it small{display:block;color:#8A7A72;font-size:12.5px;margin:2px 0 8px;word-break:break-all}",
