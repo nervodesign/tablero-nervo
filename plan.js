@@ -2183,7 +2183,10 @@
     L.forEach(function(x){
       if (!/^vc/.test(x.id) || !x.guia || x.venta || !x.nombre || (+x.cambiado || 0) < lim) return;
       var r = segPorNombre(x.nombre, ids); if (!r) return;
-      x.venta = String(r.num || r.venta); guardarFila("seguimiento", Object.assign({}, x));
+      x.venta = String(r.num || r.venta);
+      var Wn = segPal(x.nombre), Cn = segPal(r.cliente);
+      if (!Wn.every(function(w){ return Cn.indexOf(w) >= 0; })){ x.aclara = "En Vía Cargo figura «" + String(x.nombre).trim() + "»"; x.nombre = String(r.cliente || "").replace(/\]\(.*?\)/g, "").replace(/[\[\]\n\t]+/g, " ").replace(/\s+/g, " ").trim() || x.nombre; }
+      guardarFila("seguimiento", Object.assign({}, x));
     });
     L.forEach(function(x){
       if (!/^vc/.test(x.id) || !x.guia || !x.venta) return; var r = segVenta(x.venta); if (!r || ids[r.id]) return;
@@ -2228,7 +2231,7 @@
       h += '<div class="dia">' + (f === hoyISO() ? "Hoy" : fcorta(f)) + '</div>';
       dias[f].forEach(function(x){
         var ok = avis(x), tel = segTel(x.tel);
-        h += '<div class="it' + (ok ? " ok" : "") + '"><b>' + esc(x.nombre || "Cliente") + (x.venta ? ' · ' + esc(x.venta) : "") + '</b><small>' + esc(x.empresa || "") + ' · ' + esc(x.guia) + (ok ? " · ya mandado ✓" : "") + '</small>' +
+        h += '<div class="it' + (ok ? " ok" : "") + '"><b>' + esc(x.nombre || "Cliente") + (x.venta ? ' · ' + esc(x.venta) : "") + '</b><small>' + esc(x.empresa || "") + ' · ' + esc(x.guia) + (ok ? " · ya mandado ✓" : "") + (x.aclara ? '<br><i style="font-size:11.5px;color:#A0938B">' + esc(x.aclara) + '</i>' : "") + '</small>' +
           (ok ? "" : '<div class="r">' + (tel ? '<a class="wa" data-sg="wa" data-id="' + esc(x.id) + '" href="https://wa.me/' + tel + '?text=' + encodeURIComponent(segMsg(x)) + '" target="_blank" rel="noopener">WhatsApp</a>' : '<span class="no">Sin teléfono</span>') + '<button data-sg="cp" data-id="' + esc(x.id) + '">Copiar</button><button data-sg="ok" data-id="' + esc(x.id) + '">✓ Enviado</button></div>') + '</div>';
       });
     });
