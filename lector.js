@@ -126,6 +126,8 @@
     if (r.tipo !== "venta" && r.tipo !== "mayorista" && r.tipo !== "sena" && /etiqueta/i.test(String(r.texto || "") + " " + (r.contraparte || ""))){ if (/v[ií]a\s*cargo/i.test(String(r.texto || "") + " " + (r.contraparte || ""))) r.contraparte = "ETIQUETAS VIA CARGO"; var c42 = cat("4.2"); if (c42) return c42; }
     /* proveedores de reventa: siempre 3.1 COMPRA PRODUCTOS - REVENTA */
     if (r.tipo !== "venta" && r.tipo !== "mayorista" && r.tipo !== "sena"){ var pv = norm((r.contraparte || "") + " " + String(r.texto || "").split(/\n/)[0]).match(/\b(AURORA|LICARI|GRASS|TIKKA|MEKK|ENTRANCE|HIKARI|MARIETAS?)\b/); if (pv){ r.contraparte = pv[1]; var c31 = cat("3.1"); if (c31) return c31; } }
+    /* kits eléctricos: 3.4 INSUMO - KITS ELÉCTRICOS */
+    if (r.tipo !== "venta" && r.tipo !== "mayorista" && r.tipo !== "sena"){ var ke = norm((r.contraparte || "") + " " + String(r.texto || "").split(/\n/)[0]).match(/\b(FERROLUX)\b/); if (ke){ r.contraparte = ke[1]; var c34 = cat("3.4"); if (c34) return c34; } }
     if (r.tipo === "sueldo"){
       var q = quien(r.contraparte || "");
       if (q === "euge") return cat("2.2"); if (q === "pau") return cat("2.1");
