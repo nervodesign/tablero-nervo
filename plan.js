@@ -2159,10 +2159,32 @@
      Y si la venta ya está ENVIADO, el seguimiento queda marcado como avisado */
   var SEGSY = 0;
   function segVenta(v){ var B = ST().bzData, n = String(v || "").replace(/\s+/g, " ").trim().toUpperCase(); if (!B || !n) return null; return (B.min || []).filter(function(r){ return String(r.num || "").toUpperCase() === n || String(r.venta || "").toUpperCase() === n; })[0] || null; }
+  function segLev(a, b){ if (Math.abs(a.length - b.length) > 2) return 9; var d = []; for (var i = 0; i <= a.length; i++){ d[i] = [i]; for (var j = 1; j <= b.length; j++) d[i][j] = i ? Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) : j; } return d[a.length][b.length]; }
+  function segPal(t){ return nrm(String(t || "").replace(/\]\(.*?\)/g, " ").replace(/[\[\]\/]+/g, " ")).replace(/[^a-z ]/g, " ").split(" ").filter(function(w){ return w.length > 2; }); }
+  function segPorNombre(nm, ids){
+    var B = ST().bzData; if (!B) return null; var W = segPal(nm); if (!W.length) return null;
+    var desde = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), usadas = {};
+    Object.keys(ids || {}).forEach(function(k){ var y = ids[k]; if (y && y.guia && y.venta) usadas[String(y.venta).toUpperCase()] = 1; });
+    var best = null, bs = 0, empate = false;
+    (B.min || []).forEach(function(r){
+      if (String(r.fecha || "") < desde || /CANCEL|ENTREGAD/i.test(String(r.env || "")) || usadas[String(r.num || "").toUpperCase()]) return;
+      var C = segPal(r.cliente), sc = 0;
+      W.forEach(function(w){ if (C.some(function(c){ return c === w || (w.length > 4 && c.length > 4 && segLev(w, c) <= (Math.min(w.length, c.length) >= 7 ? 2 : 1)); })) sc++; });
+      if (sc < 2 && !(W.length === 1 && sc === 1)) return;
+      if (sc > bs){ bs = sc; best = r; empate = false; } else if (sc === bs) empate = true;
+    });
+    return empate ? null : best;
+  }
   function segSync(){
     if (!sb() || !(LOADED || ST().loaded) || !ST().bzData || Date.now() - SEGSY < 60e3) return; SEGSY = Date.now();
     var L = (ST().seguimiento || []).filter(function(x){ return x && !x.borrado; }), ids = {}; L.forEach(function(x){ ids[x.id] = x; });
     var lim = Date.now() - 10 * 864e5, LOC = window.__nvLocal;
+    /* guías de Vía Cargo sin venta: buscar la venta por el nombre del destinatario (aunque esté mal escrito) */
+    L.forEach(function(x){
+      if (!/^vc/.test(x.id) || !x.guia || x.venta || !x.nombre || (+x.cambiado || 0) < lim) return;
+      var r = segPorNombre(x.nombre, ids); if (!r) return;
+      x.venta = String(r.num || r.venta); guardarFila("seguimiento", Object.assign({}, x));
+    });
     L.forEach(function(x){
       if (!/^vc/.test(x.id) || !x.guia || !x.venta) return; var r = segVenta(x.venta); if (!r || ids[r.id]) return;
       var nu = Object.assign({}, x, { id: r.id, nota: "guía de Vía Cargo (" + x.id + ")" }); ids[r.id] = nu;
