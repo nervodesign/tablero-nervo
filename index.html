@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796381594225"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796381730719"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -4917,7 +4917,8 @@ function renderPres(list){
     for(let p=1;p<=doc.numPages;p++){ const pg=await doc.getPage(p); const tc=await pg.getTextContent(); t+=" "+tc.items.map(x=>x.str).join(" "); }
     t=t.replace(/\s+/g," ");
     return t.split(/GU[IÍ]A\s*:/i).slice(1).map(c=>({ guia:(c.match(/^\s*(\d{9,14})/)||[])[1]||"", web:(c.match(/TIENDA\s*NUBE\s*:?\s*#?\s*(\d{3,6})/i)||[])[1]||it.web||"", tel:(c.match(/TELEF\w*\s*:?\s*(\d{8,13})/i)||[])[1]||"", nombre:((c.match(/CD\s+DESTINO\s+(?:CD\s+)?([A-ZÁÉÍÓÚÑ]{2,}(?:\s+[A-ZÁÉÍÓÚÑ]{2,}){1,3})/)||[])[1]||"").trim(), dni:"", fecha:it.fecha })).filter(x=>x.guia); }
-  window.__nvTraerGuias=function(){ try{ S.agRun=0; }catch(e){} return evAutoGuias(true); };
+  window.__nvTraerGuias=function(){ try{ S.agRun=0; }catch(e){} const go=()=>evAutoGuias(true); if(S.envios) return go(); return call("envios","",false).then(d=>{ if(!S.envios) S.envios=d; return go(); }, ()=>{ toast("No pude leer los envíos 🙈 Probá de nuevo."); }); };
+  setInterval(()=>{ try{ if(document.hidden||!Array.isArray(S.seguimiento)) return; if(!S.envios){ call("envios","",false).then(d=>{ if(!S.envios) S.envios=d; evAutoGuias(); }).catch(()=>{}); } else evAutoGuias(); }catch(e){} }, 120000);
   function evAutoGuias(force){
     if(!S.envios||!Array.isArray(S.seguimiento)) return; const agN=new Date(), agD=agN.getDay(); let agLast=0; try{ agLast=+(localStorage.getItem("nvAgLast")||0); }catch(e){} agLast=Math.max(agLast,S.agRun||0); if(!force){ if(agLast&&Date.now()-agLast<((agD===2||agD===4)?180000:600000)) return; } try{ localStorage.setItem("nvAgLast",String(Date.now())); }catch(e){} S.agRun=Date.now();
     return call("mailEnvios").then(async L=>{ if(!Array.isArray(L)||!L.length){ if(force) toast("No hay guías nuevas en el mail ✓"); return 0; }
