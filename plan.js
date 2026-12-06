@@ -1047,8 +1047,9 @@
   var ETQ = { cotizado:"Cotizado", pedido:"Pedido", sena:"Seña pagada", pagado:"Pagado", listo:"Listo", retiro:"Retiro pedido", traslado:"En traslado", deposito:"En depósito" };
   var ECO = { cotizado:["#ECE4DB","#5A4334"], pedido:["#ECE4DB","#5A4334"], sena:["#F3E4EA","#8A4F65"], pagado:["#F3E4EA","#8A4F65"], listo:["#ECE7F3","#6A4E86"], retiro:["#E0EEEB","#3C6E66"], traslado:["#E4ECF5","#46618A"], deposito:["#E2EBDB","#3F5E31"] };
   var COLS = [["Pedido",["cotizado","pedido"]],["Seña",["sena"]],["Listo / Pagado",["listo","pagado"]],["Retiro pedido",["retiro"]],["En traslado",["traslado"]],["En depósito",["deposito"]]];
-  function tipoDe(nom, d){ return (d && d.tipo) || (/aurora|licari|afortunada|herrer|gabriel|marieta/i.test(String(nom || "")) ? "encargo" : "directa"); }
+  function tipoDe(nom, d){ if (d) letHid(d); return (d && d.tipo) || (/aurora|licari|afortunada|herrer|gabriel|marieta/i.test(String(nom || "")) ? "encargo" : "directa"); }
   function etapaDe(pv, d){
+    letHid(d);
     var t = tipoDe(pv && pv.proveedor, d), ok = FLU[t].map(function(x){ return x[0]; });
     if (d.etapa && ok.indexOf(d.etapa) >= 0) return d.etapa;
     if (d.etapa === "deposito" || d.estado === "entregado") return "deposito";
@@ -1061,12 +1062,12 @@
   function estadoDeEtapa(e){ return e === "deposito" ? "entregado" : (e === "cotizado" || e === "pedido") ? "espera" : "curso"; }
   function aplicarEtapa(d, e){
     if (d.etapa === e) return;
-    d.etapa = e; d.estado = estadoDeEtapa(e); d.etapaAt = Date.now();
+    d.etapa = e; d.estado = estadoDeEtapa(e); d.etapaAt = Date.now(); try { letGuardar(d); } catch(x){}
     d.hist = (d.hist || []).concat([{ e: e, t: Date.now(), por: soy() }]).slice(-20);
     delete d.luciZz;
   }
   function setEtapa(pv, d, e){ aplicarEtapa(d, e); toast("Luci: " + pv.proveedor + " → " + ETQ[e]); return guardarProv(pv); }
-  function diasEn(d){ var t = d.etapaAt || (d.fecha ? new Date(d.fecha + "T12:00:00").getTime() : Date.now()); return Math.floor((Date.now() - t) / 864e5); }
+  function diasEn(d){ letHid(d); var t = d.etapaAt || (d.fecha ? new Date(d.fecha + "T12:00:00").getTime() : Date.now()); return Math.floor((Date.now() - t) / 864e5); }
   function provs(){ return (ST().proveedores || []).filter(function(p){ return p && !p.borrado && p.proveedor; }); }
   function pedidosDe(pv){ var x = pv.pedidos; if (typeof x === "string"){ try { x = JSON.parse(x); } catch(e){ x = []; } pv.pedidos = x; } return Array.isArray(x) ? x : []; }
   function fichaDe(pv){ return fichas().find(function(f){ return provDe(f) === pv; }) || { nombre: pv.proveedor, pagarId: pv.id, _ps: 1 }; }
@@ -1077,14 +1078,17 @@
   /* "Ya lo sabemos": Luci no vuelve a avisar de ese pedido mientras no cambie (estado, vencimiento o saldo) */
   function sabeK(e, d, sal){ return [e, d.vence || "", Math.round(sal || 0)].join("|"); }
   /* "Ya lo sabemos" y "Recordame mañana" se guardan aparte (el tablero no guarda campos extra dentro de los pedidos y se borraban) */
-  var LSB = {}, LZZ = {};
+  var LSB = {}, LZZ = {}, LET = {};
+  function letHid(d){ if (!d || !d.id || !LET) return; var x = LET[d.id]; if (x && x.e && (!d.etapa || (+x.at || 0) > (+d.etapaAt || 0))){ d.etapa = x.e; d.etapaAt = +x.at || d.etapaAt; d.estado = estadoDeEtapa(x.e); if (x.tipo) d.tipo = x.tipo; } }
+  function letGuardar(d){ if (!d || !d.id || !d.etapa || !sb()) return; var data = { id: "et-" + d.id, e: d.etapa, at: d.etapaAt || Date.now(), tipo: d.tipo || "", por: soy(), fecha: hoyISO() }; LET[d.id] = data;
+    sb().from("registros").upsert({ tabla: "luci_ok", id: data.id, data: data, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) toast("No se guardó, revisá la conexión"); }, function(){}); }
   function lsbLeer(){
     if (!sb()) return;
     if (!ST0.f) try { stkDia0().then(function(f){ if (f) try { luRepintar(); } catch(e){} }); } catch(e){}
-    sb().from("registros").select("id,data").eq("tabla", "luci_ok").or("id.like.sabe-%,id.like.zz-%").limit(3000).then(function(r){
-      if (r.error) return; var a = {}, z = {};
-      (r.data || []).forEach(function(x){ var dd = x.data || {}; if (/^sabe-/.test(x.id)) a[x.id.slice(5)] = dd.k; else if (/^zz-/.test(x.id)) z[x.id.slice(3)] = dd.hasta; });
-      var cambio = JSON.stringify(a) !== JSON.stringify(LSB) || JSON.stringify(z) !== JSON.stringify(LZZ); LSB = a; LZZ = z; if (cambio) try { luRepintar(); } catch(e){}
+    sb().from("registros").select("id,data").eq("tabla", "luci_ok").or("id.like.sabe-%,id.like.zz-%,id.like.et-%").order("actualizado", { ascending: false }).limit(6000).then(function(r){
+      if (r.error) return; var a = {}, z = {}, et = {};
+      (r.data || []).forEach(function(x){ var dd = x.data || {}; if (/^sabe-/.test(x.id)) a[x.id.slice(5)] = dd.k; else if (/^zz-/.test(x.id)) z[x.id.slice(3)] = dd.hasta; else if (/^et-/.test(x.id)) et[x.id.slice(3)] = dd; });
+      var cambio = JSON.stringify(a) !== JSON.stringify(LSB) || JSON.stringify(z) !== JSON.stringify(LZZ) || JSON.stringify(et) !== JSON.stringify(LET); LSB = a; LZZ = z; LET = et; if (cambio) try { luRepintar(); } catch(e){}
     }, function(){});
   }
   setTimeout(lsbLeer, 1500); setInterval(lsbLeer, 60000);
@@ -1156,7 +1160,7 @@
       function(hj, cerrar){
         hj.querySelector("#luX").onclick = cerrar;
         hj.querySelector("#luSt").onclick = function(ev){ var b = ev.target.closest("[data-e]"); if (!b) return; cerrar(); setEtapa(pv, d, b.dataset.e); };
-        hj.querySelector(".nlu-tipo").onclick = function(ev){ var b = ev.target.closest("[data-t]"); if (!b) return; d.tipo = b.dataset.t; var ok = FLU[d.tipo].map(function(x){ return x[0]; }); if (d.etapa && ok.indexOf(d.etapa) < 0) d.etapa = etapaDe(pv, d); [].forEach.call(hj.querySelectorAll("[data-t]"), function(x){ x.classList.toggle("on", x === b); }); hj.querySelector("#luSt").innerHTML = chips(); guardarProv(pv); };
+        hj.querySelector(".nlu-tipo").onclick = function(ev){ var b = ev.target.closest("[data-t]"); if (!b) return; d.tipo = b.dataset.t; var ok = FLU[d.tipo].map(function(x){ return x[0]; }); if (d.etapa && ok.indexOf(d.etapa) < 0) d.etapa = etapaDe(pv, d); try { letGuardar(d); } catch(x){} [].forEach.call(hj.querySelectorAll("[data-t]"), function(x){ x.classList.toggle("on", x === b); }); hj.querySelector("#luSt").innerHTML = chips(); guardarProv(pv); };
         hj.querySelector("#luPed").onclick = function(){ cerrar(); formPedido(f, d); };
         var r = hj.querySelector("#luRet"); if (r) r.onclick = function(){ cerrar(); retiro(f); };
         hj.querySelector("#luZz").onclick = function(){ cerrar(); d.luciZz = hoyISO(); toast("Dale, te lo vuelvo a recordar mañana"); lsbGuardar("zz-", d, { hasta: hoyISO() }); };
@@ -1836,8 +1840,16 @@
       return;
     }
     if (m.acc && m.acc.tipo === "pedok"){
-      lcMarcar(m, x === "no" ? "no" : "ok");
+      lcMarcar(m, x === "no" ? "no" : x === "tarea" ? "tarea" : "ok");
       if (x === "no"){ luci("Dale, mañana a las 18 te lo vuelvo a recordar 😉"); return; }
+      if (m.acc.k){ var kp = "lokp-" + String(m.acc.k).replace(/[^\w:]/g, ""); sb().from("registros").upsert({ tabla: "luci_ok", id: kp, data: { id: kp, v: m.acc.v || [], txt: m.acc.txt, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(){}, function(){}); }
+      if (x === "tarea"){
+        var tt = String(m.acc.txt || "").replace(/^No hay stock de (.+?) → pedir a (.+)$/i, "Pedir $1 a $2").replace(/^No hay armazón (.+)$/i, "Pedir armazón $1 al herrero").replace(/^No hay /i, "Conseguir "), now2 = Date.now();
+        tt += (m.acc.v && m.acc.v.length ? " · " + m.acc.v.join(", ") : "");
+        guardarFila("tareas", { id: "lt" + now2, titulo: tt, fecha: hoyISO(), resp: "ambas", nota: "Lo pidió Luci: " + (m.acc.txt || ""), estado: "pendiente", creado: now2, cambiado: now2 });
+        sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, txt: m.acc.txt, tarea: tt, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(){ luci("Listo ✓ Creé la tarea «" + tt + "» en Tareas. No te lo vuelvo a recordar 😉"); });
+        return;
+      }
       sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, txt: m.acc.txt, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(){ luci("Genial, lo taché ✓ (" + (soy() === "pau" ? "Pau" : "Euge") + ": " + m.acc.txt.replace(/^No hay /, "") + " pedido)"); });
       return;
     }
@@ -1939,9 +1951,9 @@
         else if (a.tipo === "reparto") bt = skRepHtml(m);
         else if (a.tipo === "sep") bt = skSepHtml(m);
         else if (a.tipo === "visto") bt = '<div class="bt">' + LUMOT.map(function(t, k){ return '<button data-lc="' + m.id + '" data-x="ok" data-i="' + k + '">' + t + '</button>'; }).join("") + '</div>';
-        else if (a.tipo === "pedok") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Ya está pedido ✓</button><button data-lc="' + m.id + '" data-x="no">Todavía no</button></div>';
+        else if (a.tipo === "pedok") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Ya lo pedimos ✓</button><button data-lc="' + m.id + '" data-x="tarea">📝 Crear tarea</button><button data-lc="' + m.id + '" data-x="no">Todavía no</button></div>';
         else bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Sí, cargalo</button><button data-lc="' + m.id + '" data-x="no">No</button></div>';
-      } else if (a && m.est) bt = luQuien(m) + '<div class="est">' + (a.tipo === "grass" ? (m.est === "ok" ? "✓ Listo" : "✓ No vino nada para stock") : a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.elegido ? "⏰ " + esc(m.elegido) + " — vuelvo a preguntar en 3 días" : m.est === "ok" ? "✓ Visto — no aviso más" : "⏰ Te aviso en 3 días") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? "✓ Aprobado" : "✕ Cancelado") + '</div>';
+      } else if (a && m.est) bt = luQuien(m) + '<div class="est">' + (a.tipo === "grass" ? (m.est === "ok" ? "✓ Listo" : "✓ No vino nada para stock") : a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : m.est === "tarea" ? "✓ Tarea creada" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.elegido ? "⏰ " + esc(m.elegido) + " — vuelvo a preguntar en 3 días" : m.est === "ok" ? "✓ Visto — no aviso más" : "⏰ Te aviso en 3 días") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? "✓ Aprobado" : "✕ Cancelado") + '</div>';
     return bt;
   }
   function lcPintar(){
@@ -2091,15 +2103,15 @@
     if (!ST().bzData) return Promise.resolve();
     var fs = luFaltantes(); if (!fs.length) return Promise.resolve();
     var hoy = hoyISO(), cab = "luci-18-" + hoy;
-    return sb().from("registros").select("id").eq("tabla", "luci_ok").then(function(r){
-      var ok = {}; (r.data || []).forEach(function(x){ ok[x.id] = 1; });
-      fs = fs.filter(function(f){ return !ok[luOkId(f)]; }); if (!fs.length) return;
+    return sb().from("registros").select("id,data").eq("tabla", "luci_ok").or("id.like.lok-%,id.like.lokp-%").limit(6000).then(function(r){
+      var ok = {}, okp = {}; (r.data || []).forEach(function(x){ ok[x.id] = 1; if (/^lokp-/.test(x.id) && x.data && x.data.v) okp[x.id.slice(5)] = x.data.v; });
+      fs = fs.filter(function(f){ var pv0 = okp[f.k.replace(/[^\w:]/g, "")]; return !ok[luOkId(f)] && !(pv0 && f.v.every(function(v){ return pv0.indexOf(v) >= 0; })); }); if (!fs.length) return;
       return sb().from("registros").select("id").eq("tabla", "chat").eq("id", cab).then(function(x){
         if (x.error || (x.data && x.data.length)) return;
         var now = Date.now(), filas = [{ tabla: "chat", id: cab, data: { id: cab, adj: [], por: "luci", reac: {}, canal: "luci", texto: "@Pau @Euge Chicas, no se olviden de los pedidos 🙏\n" + fs.map(function(f){ return "• " + f.txt; }).join("\n") + "\nCuando esté pedido, tocá el botón así lo tacho.", creado: now, borrado: false, cambiado: now }, borrado: false, actualizado: new Date(now).toISOString(), por: "luci" }];
         fs.forEach(function(f, i){
           var id = "luci-18-" + hoy + "-" + i, t = now + i + 1;
-          filas.push({ tabla: "chat", id: id, data: { id: id, adj: [], por: "luci", reac: {}, canal: "luci", texto: f.txt + " (faltan " + (f.q - f.hay) + ")\nPara: " + f.v.join(", "), creado: t, borrado: false, cambiado: t, acc: { tipo: "pedok", ok: luOkId(f), txt: f.txt } }, borrado: false, actualizado: new Date(t).toISOString(), por: "luci" });
+          filas.push({ tabla: "chat", id: id, data: { id: id, adj: [], por: "luci", reac: {}, canal: "luci", texto: f.txt + " (faltan " + (f.q - f.hay) + ")\nPara: " + f.v.join(", "), creado: t, borrado: false, cambiado: t, acc: { tipo: "pedok", ok: luOkId(f), txt: f.txt, k: f.k, v: f.v } }, borrado: false, actualizado: new Date(t).toISOString(), por: "luci" });
         });
         return sb().from("registros").upsert(filas, { onConflict: "tabla,id", ignoreDuplicates: true }).then(function(w){ if (!w.error){ luciPush("Chicas, no se olviden de los pedidos: " + fs.map(function(f){ return f.txt.replace(/^No hay /, ""); }).join(", "), cab); lcLeer(); } });
       });
