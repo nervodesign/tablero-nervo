@@ -1296,7 +1296,8 @@
         var usd = usdDe(t);
         if (!usd){ if (/facebook|meta|publicidad|\bads?\b/i.test(t)) usdFotoMov(mv, t); return; }
         var compra = /compr[eéoó]|compra/i.test(low), publi = /publicidad|facebook|meta|instagram|\bfb\b|\bads?\b/i.test(low);
-        if (!compra && !publi) return;
+        var otroU = !compra && !publi, descU = String(mv.contraparte || t.replace(/^\/?\s*pag[oó]?\s*(euge|pau)?\s*/i, "")).replace(/\b\d+([.,]\d+)?\s*(usd|u\$s|us\$)/ig, " ").replace(/\b(usd|u\$s|us\$|d[oó]lares?)\b/ig, " ").replace(/\s+/g, " ").trim().toUpperCase() || "OTROS";
+        if (otroU && !/^\/?\s*pag/i.test(t)) return;
         var id = "usdm-" + mv.id, monto = compra ? -usd : usd;
         /* compra de USD escrita en #movimientos: el movimiento en pesos queda completo (sale de la cuenta de quien escribió) */
         if (compra && (!mv.estado || mv.estado === "pendiente") && (Number(mv.monto) > 0) && (!mv.cat || !mv.por || !/USD/.test(String(mv.contraparte || "")))){
@@ -1309,10 +1310,10 @@
           if (x0.error || (x0.data && x0.data.length)) return;
           sb().from("registros").select("id").eq("tabla", "usd_pend").eq("id", id).then(function(x){
             if (x.error || (x.data && x.data.length)) return;
-            usdPendNuevo({ id: id, fecha: String(mv.creado || "").slice(0, 10) || hoyISO(), concepto: compra ? "COMPRA " + usd + " USD PARA RECUPERAR PUBLICIDAD" : "PAGO " + usd + " USD PUBLICIDAD", monto: monto, notas: "", origen: "desde #movimientos · " + (mv.autor || "") + ": " + t.slice(0, 100), por: mv.autor || "" }).then(function(ok){
+            usdPendNuevo({ id: id, fecha: String(mv.creado || "").slice(0, 10) || hoyISO(), concepto: compra ? "COMPRA " + usd + " USD PARA RECUPERAR PUBLICIDAD" : otroU ? "PAGO " + usd + " USD " + descU : "PAGO " + usd + " USD PUBLICIDAD", monto: monto, notas: "", origen: "desde #movimientos · " + (mv.autor || "") + ": " + t.slice(0, 100), por: mv.autor || "" }).then(function(ok){
               if (!ok) return;
               var sinPesos = compra && !(Number(mv.monto) > 0) && !/\$\s*[\d.]{4,}/.test(t);
-              luciDecir("luci-usd-" + mv.id, (compra ? "Vi la compra de " + usd + " USD" : "Vi " + usd + " USD de publicidad") + " en #movimientos 💵\nLa dejé para aprobar en Movimientos → 🇺🇸 Movimientos USD." + (sinPesos ? "\n¿Cuántos pesos salieron? Escribilo en #movimientos (ej: compré 100 usd $180.000)." : ""), compra ? "Compra de " + usd + " USD para aprobar" : usd + " USD de publicidad para aprobar");
+              luciDecir("luci-usd-" + mv.id, (compra ? "Vi la compra de " + usd + " USD" : otroU ? "Vi un pago de " + usd + " USD (" + descU.toLowerCase() + ")" : "Vi " + usd + " USD de publicidad") + " en #movimientos 💵\nLa dejé para aprobar en Movimientos → 🇺🇸 Movimientos USD." + (sinPesos ? "\n¿Cuántos pesos salieron? Escribilo en #movimientos (ej: compré 100 usd $180.000)." : ""), compra ? "Compra de " + usd + " USD para aprobar" : usd + " USD de publicidad para aprobar");
             });
           });
         });
@@ -1325,10 +1326,12 @@
     var adj = arr(mv.adj).filter(function(a){ return a && a.id && /image/i.test((a.t || "") + " " + (a.n || "")); })[0]; if (!adj) return;
     var run = window.google && google.script && google.script.run; if (!run) return;
     var id = "luci-usdf-" + mv.id;
-    sb().from("registros").select("id").eq("tabla", "chat").eq("id", id).then(function(x){
-      if (x.error || (x.data && x.data.length)) return;
-      var marca = { tabla: "chat", id: id, data: { id: id, adj: [], por: "luci", reac: {}, canal: "luci", texto: "👀 Estoy leyendo la captura de Facebook que subiste en #movimientos…", creado: Date.now(), borrado: false, cambiado: Date.now() }, borrado: false, actualizado: new Date().toISOString(), por: "luci" };
-      sb().from("registros").upsert(marca, { onConflict: "tabla,id", ignoreDuplicates: true }).then(function(w){
+    sb().from("registros").select("id,data").eq("tabla", "chat").eq("id", id).then(function(x){
+      if (x.error) return; var prev = x.data && x.data[0] && x.data[0].data;
+      if (prev && !(/^(👀 Estoy leyendo|⚠️ No pude leer)/.test(String(prev.texto || "")) && Date.now() - (+prev.cambiado || +prev.creado || 0) > 10 * 60e3)) return;
+      var marca = { tabla: "chat", id: id, data: { id: id, adj: [], por: "luci", reac: {}, canal: "luci", texto: "👀 Estoy leyendo la captura de Facebook que subiste en #movimientos…", creado: (prev && prev.creado) || Date.now(), borrado: false, cambiado: Date.now() }, borrado: false, actualizado: new Date().toISOString(), por: "luci" };
+      var falla = function(){ marca.data.texto = "⚠️ No pude leer la captura de Facebook de #movimientos. Lo vuelvo a intentar en un rato."; marca.data.cambiado = Date.now(); sb().from("registros").upsert(marca, { onConflict: "tabla,id" }).then(function(){ lcLeer(); }, function(){}); };
+      sb().from("registros").upsert(marca, { onConflict: "tabla,id" }).then(function(w){
         if (w.error) return;
         run.withSuccessHandler(function(du){
           var b64 = String(du || "").split(",").pop(); if (!b64) return;
@@ -1340,11 +1343,12 @@
               var C = R[0].concat(R[1]), usados = {}, falta = [];
               L.forEach(function(z){ var hit = C.filter(function(c){ return !usados[c.id] && Math.abs((+c.monto || 0) - (+z.usd)) < 0.02 && dDias(c.fecha, z.fecha) <= 3; })[0]; if (hit) usados[hit.id] = 1; else falta.push(z); });
               return Promise.all(falta.map(function(z){ return usdPendNuevo({ fecha: z.fecha, concepto: "PAGO " + (+z.usd) + " USD PUBLICIDAD", monto: +z.usd, notas: /proceso/i.test(z.estado || "") ? "figuraba en proceso" : "", origen: "Facebook · captura en #movimientos (" + (mv.autor || "") + ")", por: mv.autor || "" }); })).then(function(){
+                marca.data.texto = "✓ Leí la captura de Facebook de #movimientos."; marca.data.cambiado = Date.now(); sb().from("registros").upsert(marca, { onConflict: "tabla,id" }).then(function(){}, function(){});
                 luci(!L.length ? "Leí la captura de #movimientos pero no vi pagos de Facebook 🤔" : !falta.length ? "Leí la captura de #movimientos: los " + L.length + " pagos de Facebook ya estaban cargados ✓" : "Leí la captura de #movimientos 👀 Faltaban " + falta.length + ":\n" + falta.map(function(z){ return "• " + fcorta(z.fecha) + " · " + String((+z.usd).toFixed(2)).replace(".", ",") + " USD"; }).join("\n") + "\nLos dejé para aprobar en Movimientos → 🇺🇸 Movimientos USD 💵\n(El movimiento en pesos lo pueden descartar: esto va solo en dólares.)");
               });
             });
-          }).withFailureHandler(function(){}).luciIA(q, "{}", [], { mime: "image/jpeg", data: b64 });
-        }).withFailureHandler(function(){}).fotoB64(adj.id);
+          }).withFailureHandler(falla).luciIA(q, "{}", [], { mime: "image/jpeg", data: b64 });
+        }).withFailureHandler(falla).fotoB64(adj.id);
       });
     });
   }
