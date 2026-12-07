@@ -1306,6 +1306,8 @@
           if (qq){ upd.por = qq; upd.cuenta = mv.cuenta || qq; }
           sb().from("movimientos").update(upd).eq("id", mv.id).then(function(){}, function(){});
         }
+        /* pago solo en dólares (sin pesos): va a Movimientos USD y sale de la lista de pesos */
+        if (!compra) if (!(Number(mv.monto) > 0) && !/\$\s*[\d.]{4,}/.test(String(mv.texto || "")) && (!mv.estado || mv.estado === "pendiente")) sb().from("movimientos").update({ estado: "descartado", cambiado: new Date().toISOString(), cambiado_por: "luci" }).eq("id", mv.id).then(function(){}, function(){});
         sb().from("registros").select("id").eq("tabla", "fin_usd").eq("id", id).then(function(x0){
           if (x0.error || (x0.data && x0.data.length)) return;
           sb().from("registros").select("id").eq("tabla", "usd_pend").eq("id", id).then(function(x){
@@ -1343,7 +1345,7 @@
               var C = R[0].concat(R[1]), usados = {}, falta = [];
               L.forEach(function(z){ var hit = C.filter(function(c){ return !usados[c.id] && Math.abs((+c.monto || 0) - (+z.usd)) < 0.02 && dDias(c.fecha, z.fecha) <= 3; })[0]; if (hit) usados[hit.id] = 1; else falta.push(z); });
               return Promise.all(falta.map(function(z){ return usdPendNuevo({ fecha: z.fecha, concepto: "PAGO " + (+z.usd) + " USD PUBLICIDAD", monto: +z.usd, notas: /proceso/i.test(z.estado || "") ? "figuraba en proceso" : "", origen: "Facebook · captura en #movimientos (" + (mv.autor || "") + ")", por: mv.autor || "" }); })).then(function(){
-                marca.data.texto = "✓ Leí la captura de Facebook de #movimientos."; marca.data.cambiado = Date.now(); sb().from("registros").upsert(marca, { onConflict: "tabla,id" }).then(function(){}, function(){});
+                marca.data.texto = "✓ Leí la captura de Facebook de #movimientos."; marca.data.cambiado = Date.now(); if (L.length) if (!(Number(mv.monto) > 0) && !/\$\s*[\d.]{4,}/.test(String(mv.texto || "")) && (!mv.estado || mv.estado === "pendiente")) sb().from("movimientos").update({ estado: "descartado", cambiado: new Date().toISOString(), cambiado_por: "luci" }).eq("id", mv.id).then(function(){}, function(){}); sb().from("registros").upsert(marca, { onConflict: "tabla,id" }).then(function(){}, function(){});
                 luci(!L.length ? "Leí la captura de #movimientos pero no vi pagos de Facebook 🤔" : !falta.length ? "Leí la captura de #movimientos: los " + L.length + " pagos de Facebook ya estaban cargados ✓" : "Leí la captura de #movimientos 👀 Faltaban " + falta.length + ":\n" + falta.map(function(z){ return "• " + fcorta(z.fecha) + " · " + String((+z.usd).toFixed(2)).replace(".", ",") + " USD"; }).join("\n") + "\nLos dejé para aprobar en Movimientos → 🇺🇸 Movimientos USD 💵\n(El movimiento en pesos lo pueden descartar: esto va solo en dólares.)");
               });
             });
