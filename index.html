@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796751659714"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796758399842"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -6727,7 +6727,7 @@ const BZY=()=>G.bzYear||(()=>{ try{ return localStorage.getItem("nvBzYear"); }ca
   const CH_CANALES=[["min","Minoristas","#E2BE55","🛍️"],["may","Mayoristas","#93AFC0","🏬"],["recl","Reclamos / devoluciones","#E39C98","⚠️"],["prov","Proveedores / pagos","#AF98C6","💳"],["env","Envíos","#9DB38F","🚚"],["mej","Mejoras software","#B9A49A","🛠️"],["fac","Facturas","#C9A27E","🧾"]];
   const CH_P={euge:"#B07A55",pau:"#5E8C6A"};
   S.chat=S.chat||{m:[],last:0,busy:false,ok:false,err:"",draft:{},canal:(()=>{ try{ return localStorage.getItem("ch_canal")||"min"; }catch(e){ return "min"; } })()};
-  function chVisto(){ try{ return JSON.parse(localStorage.getItem("ch_visto")||"{}"); }catch(e){ return {}; } }
+  function chVisto(){ let v={}; try{ v=JSON.parse(localStorage.getItem("ch_visto")||"{}")||{}; }catch(e){} try{ const s=((S.chat&&S.chat.vistos)||{})[S.soy]||{}; Object.keys(s).forEach(k=>{ if((+s[k]||0)>(v[k]||0)) v[k]=+s[k]; }); }catch(e){} return v; }
   function chSetVisto(c){ const v=chVisto(); v[c]=Date.now(); try{ localStorage.setItem("ch_visto",JSON.stringify(v)); }catch(e){} }
   function chNoLeidos(c){ const v=chVisto(); return S.chat.m.filter(x=>x.canal===c&&!x.borrado&&x.por!==S.soy&&Number(x.creado)>(v[c]||0)).length; }
   function chBadge(){ const e=document.querySelector("#n-chat"); if(!e) return; const n=CH_CANALES.reduce((a,[c])=>a+chNoLeidos(c),0); e.textContent=n; if(n) e.removeAttribute("data-zero"); else e.setAttribute("data-zero",""); }
@@ -6823,7 +6823,7 @@ const BZY=()=>G.bzYear||(()=>{ try{ return localStorage.getItem("nvBzYear"); }ca
       ui.chl.append(w); });
     const misL=L.filter(x=>x.por===S.soy); const ult=misL[misL.length-1]; if(ult&&L[L.length-1]===ult){ const otra=S.soy==="euge"?"pau":"euge"; const vt=((S.chat.vistos||{})[otra]||{})[c]||0; ui.chl.append(el("div","chvt"+(vt>=ult.creado?" ok":""), vt>=ult.creado?"✓✓ Visto por "+(NAMES[otra]||otra):"✓ Enviado")); }
     if(near||ui.first){ ui.chl.scrollTop=ui.chl.scrollHeight; ui.first=false; }
-    chSetVisto(c); chVistoServer(c); chBadge(); }
+    CH_CANALES.forEach(([k])=>{ chSetVisto(k); chVistoServer(k); }); chBadge(); }
   function chEditar(x,w,hd){ if(w.querySelector(".chedf")) return; const tx=hd.nextElementSibling; const tieneTx=String(x.texto||"").trim(); const f=el("div","chedf"); const ta=el("textarea","chedta"); ta.value=x.texto||""; ta.rows=Math.min(8,Math.max(2,String(x.texto||"").split("\n").length+1));
     const bx=el("div","chedb"); const no=el("button","chedno","Cancelar"); no.type="button"; const ok=el("button","chedok","Guardar"); ok.type="button"; bx.append(no,ok); f.append(ta,bx);
     if(tx&&tieneTx) tx.style.display="none"; hd.after(f); ta.focus();
@@ -6883,7 +6883,7 @@ const BZY=()=>G.bzYear||(()=>{ try{ return localStorage.getItem("nvBzYear"); }ca
       if(!men&&!preg&&!dm) return false;
       const ctx=chP(x); const resp=L.some(y=>y.por===me&&y.creado>x.creado&&y.canal===x.canal&&(chP(y)===ctx||chP(y)===x.id));
       return !resp; }).sort((a,b)=>b.creado-a.creado); }
-  const chBadge0=chBadge; chBadge=function(){ chBadge0(); try{ const e=document.querySelector("#n-chat"); if(!e) return; const v=chVisto(); const ids=new Set(); CH_CANALES.forEach(([c])=>{ S.chat.m.filter(x=>x.canal===c&&!x.borrado&&x.por!==S.soy&&Number(x.creado)>(v[c]||0)).forEach(x=>ids.add(x.id)); }); chPendResp().forEach(x=>ids.add(x.id)); const n=ids.size; e.textContent=n; if(n) e.removeAttribute("data-zero"); else e.setAttribute("data-zero",""); e.classList.toggle("chresp",chPendResp().length>0); }catch(err){} };
+  const chBadge0=chBadge; chBadge=function(){ chBadge0(); try{ const e=document.querySelector("#n-chat"); if(!e) return; const v=chVisto(); const ids=new Set(); CH_CANALES.forEach(([c])=>{ S.chat.m.filter(x=>x.canal===c&&!x.borrado&&x.por!==S.soy&&Number(x.creado)>(v[c]||0)).forEach(x=>ids.add(x.id)); }); const n=ids.size; e.textContent=n; if(n) e.removeAttribute("data-zero"); else e.setAttribute("data-zero",""); e.classList.remove("chresp"); }catch(err){} };
   const chTexto0=chTexto; chTexto=function(t){ const b=chTexto0(t); try{ chMenciones(b); }catch(e){} return b; };
   function chMenciones(box){ const W=document.createTreeWalker(box,NodeFilter.SHOW_TEXT); const ns=[]; while(W.nextNode()) ns.push(W.currentNode);
     const rx=/(@(?:euge|pau|todas))/i;
