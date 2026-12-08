@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796743855853"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796747229330"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -6253,7 +6253,7 @@ function chk(k,r,f,max,solo){ const box=el("div","ck"); const txt=String(r[f]||"
   let seq=DB.min.reduce((a,r)=>{ const n=Number(String(r.num||"").replace(/[^0-9]/g,"")); return /WEB/i.test(r.num||"")?a:Math.max(a,n||0); },0)+1;
 const BZY=()=>G.bzYear||(()=>{ try{ return localStorage.getItem("nvBzYear"); }catch(e){ return null; } })()||today.slice(0,4);
   const bzFin=(k,r)=>k==="min"?/ENVIAD|ENTREGAD|CANCEL|ARCHIV|RETIRAD|DEVOL/i.test(String(r.env||"")):k==="may"?/ENTREGAD|RETIRAD|CANCELAD|NUNCA PAGO/i.test([].concat(r.estado||[]).join(" ")):true;
-  const bzAn=(r,k)=>{ const f=String(r.fecha||""); const y=/^\d{4}/.test(f)?f.slice(0,4):(+r.creado?String(new Date(+r.creado).getFullYear()):"2026"); const Y=BZY(); return y===Y||(y<Y&&(k==="min"||k==="may")&&!bzFin(k,r)); };
+  const bzAn=(r,k)=>{ const f=String(r.fecha||""); const y=/^\d{4}/.test(f)?f.slice(0,4):(+r.creado?String(new Date(+r.creado).getFullYear()):"2026"); const Y=BZY(); return y===Y; };
   function bzSaldo27(){ const SIc=CATS.find(c=>/^7\.4/.test(String(c).trim()))||"7.4 FINANCIERO - SALDO INICIAL";
     const calcS=k=>{ const all=DB[k]||[]; const SI=r=>/^7\.4/.test(String(r.cat||"").trim()); const an=all.filter(r=>SI(r)&&r.fecha&&r.fecha<"2027-01-01").sort((a,b)=>a.fecha.localeCompare(b.fecha)).pop(); let s=an?(Number(an.total)||0):0; const d=an?an.fecha:""; all.forEach(r=>{ if(!SI(r)&&r.fecha&&r.fecha>=d&&r.fecha<"2027-01-01") s+=Number(r.total)||0; }); return Math.round(s*100)/100; };
     const se=calcS("euge"), sp=calcS("pau"), antes=today<"2027-01-01";
@@ -6449,13 +6449,13 @@ const BZY=()=>G.bzYear||(()=>{ try{ return localStorage.getItem("nvBzYear"); }ca
     const L=all.filter(r=>!SI(r)&&(!S.mes||(r.fecha||"").slice(0,7)===S.mes)&&(S.mes||(r.fecha||"").slice(0,4)===BZY()));
     const G={}; L.forEach(r=>{ const g=grupoDe(r.cat); G[g]=(G[g]||0)+T(r); });
     const ing=L.filter(r=>String(r.cat).trim().startsWith("1.")).reduce((a,r)=>a+T(r),0), egr=L.filter(r=>!String(r.cat).trim().startsWith("1.")).reduce((a,r)=>a+T(r),0);
-    const hoy=saldoAntes("9999-99"); const w=el("div","fsum"+(S.mes?"":" y"));
+    const fut=BZY()>today.slice(0,4); const hoy=fut?all.filter(r=>(r.fecha||"").slice(0,4)===BZY()).reduce((a,r)=>a+T(r),0):saldoAntes("9999-99"); const w=el("div","fsum"+(S.mes?"":" y"));
     const K=S.mes?(()=>{ const ini=saldoAntes(S.mes+"-01"), fin=saldoAntes(nextM(S.mes)+"-01"); const act=S.mes===today.slice(0,7); return [["Saldo inicial del mes",ini,"neu"],["Ingresos del mes",ing,"pos"],["Egresos del mes",egr,"neg"],[act?"Saldo hoy":"Saldo al cierre del mes",fin,"big"+(fin<0?" neg":"")]]; })()
-      : [["Ingresos "+BZY(),ing,"pos"],["Egresos "+BZY(),egr,"neg"],["Saldo hoy",hoy,"big"+(hoy<0?" neg":"")]];
+      : [["Ingresos "+BZY(),ing,"pos"],["Egresos "+BZY(),egr,"neg"],[fut?"Saldo "+BZY():"Saldo hoy",hoy,"big"+(hoy<0?" neg":"")]];
     { const MN=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"]; const mh=el("div","fmes"); if(S.mes){ mh.append(el("b",null,"MES "+(+S.mes.slice(5))), el("span",null,MN[+S.mes.slice(5)-1]+" "+S.mes.slice(0,4)+(S.mes===today.slice(0,7)?" · mes en curso":""))); } else { mh.append(el("b",null,"AÑO "+BZY()), el("span",null,"todos los meses")); } w.append(mh); }
     K.forEach(([l,v,c])=>{ const b=el("div","fk "+c); b.append(el("b",null,money(v)), el("span",null,l)); w.append(b); });
     const d=el("div","fgr"); Object.entries(G).sort().forEach(([g,v])=>{ const r=el("div"); r.append(el("span",null,g), el("b",v<0?"neg":"pos",money(v))); d.append(r); }); w.append(d);
-    const se=saldoDe("euge"), sp=saldoDe("pau"); const tot=el("div","ftot"); tot.append(el("span",null,"Plata de Nervo hoy"), el("b",null,"Euge "+money(se)), el("i",null,"+"), el("b",null,"Pau "+money(sp)), el("i",null,"="), el("b","big"+(se+sp<0?" neg":""),money(se+sp))); w.append(tot);
+    const se=saldoDe("euge"), sp=saldoDe("pau"); const tot=el("div","ftot"); tot.append(el("span",null,"Plata de Nervo hoy"), el("b",null,"Euge "+money(se)), el("i",null,"+"), el("b",null,"Pau "+money(sp)), el("i",null,"="), el("b","big"+(se+sp<0?" neg":""),money(se+sp))); if(!fut) w.append(tot);
     const nota=el("p","fnota",S.mes?"El saldo arranca del saldo inicial del trimestre (como en Airtable) y suma solo los movimientos de cada mes, así no se duplica la plata.":"Saldo hoy = último saldo inicial cargado + todo lo que se movió después."); w.append(nota); return w; }
   
   
