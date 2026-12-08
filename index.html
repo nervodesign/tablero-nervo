@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796747404908"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796747455354"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -6315,7 +6315,7 @@ const BZY=()=>G.bzYear||(()=>{ try{ return localStorage.getItem("nvBzYear"); }ca
     if(t.fin) box.append(finResumen()); if(t.usd) box.append(usdResumen());
     
     const vs=el("div","views"); t.views.forEach(v=>{ const n=rows(v).length; const b=el("button","vw"+(S.view[S.tab]===v?" on":"")); b.append(el("span",null,v.trim()), el("small",null,String(n))); if(O.envio.some(x=>x[0]===v)||O.mest.some(x=>x[0]===v)){ b.style.setProperty("--c",optCol(S.tab==="min"?"envio":"mest",v)); b.classList.add("dot"); } b.onclick=()=>{ S.view[S.tab]=v; render(); }; vs.append(b); }); box.append(vs);
-    if(S.tab==="min"||S.tab==="may"){ const sw=el("div","mods"); [["tablero","▦ Tablero"],["lista","☰ Lista por estado"],["tabla","▤ Tabla"]].filter(z=>!(MOB()&&z[0]==="tabla")).forEach(([m,l])=>{ const b=el("button","md"+(S.modo[S.tab]===m?" on":""),l); b.onclick=()=>{ S.modo[S.tab]=m; render(); }; sw.append(b); }); bar.insertBefore(sw,sr); }
+    if(S.tab==="min"||S.tab==="may"){ S.modo[S.tab]="lista"; }
     if((S.tab==="min"||S.tab==="may")&&S.modo[S.tab]==="tablero"&&!S.q){ vs.remove(); box.append(kanban()); return; }
     if((S.tab==="min"||S.tab==="may")&&S.modo[S.tab]==="lista") vs.remove();
     const g=el("div","gridw"); g.id="grid"; box.append(g); drawGrid();
