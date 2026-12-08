@@ -3129,8 +3129,13 @@
   }
   /* Luci "latente" en el menú: puntito que late + cuántas cosas tiene esperando */
   function gLuciPend(){ try { return (LC.msgs || []).filter(function(m){ return m && m.acc && !m.est && m.acc.tipo !== "seg" && m.acc.tipo !== "conteo"; }).length; } catch(e){ return 0; } }
+  function gDing(){ try { var C = window.__nvAC || (window.__nvAC = new (window.AudioContext || window.webkitAudioContext)()); if (C.state === "suspended") C.resume();
+    [[880, 0], [1320, 0.13]].forEach(function(f){ var o = C.createOscillator(), g = C.createGain(), t0 = C.currentTime + f[1]; o.type = "sine"; o.frequency.value = f[0]; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35); o.connect(g); g.connect(C.destination); o.start(t0); o.stop(t0 + 0.4); }); } catch(e){} }
+  function gLuciVisto(){ try { var ms = LC.msgs || []; if (!ms.length) return; var ul = ms.reduce(function(a, m){ return m && m.por === "luci" && (m.creado || 0) > a ? m.creado : a; }, 0), aca = gModo() === "luci" || LC.open;
+      if (aca && ul > (LC.visto || 0)){ LC.visto = Date.now(); localStorage.setItem("nvLuciVisto", String(LC.visto)); }
+      var np = gLuciPend(); if (LC._np != null && np > LC._np && !aca) gDing(); LC._np = np; } catch(e){} }
   function gLuciBadge(){
-    var n = gLuciPend(), els = [document.getElementById("nluNav")].concat([].slice.call(document.querySelectorAll(".nvmas-i")).filter(function(b){ var t = b.querySelector(".nvmas-t"); return t && t.textContent.trim() === "Luci"; }));
+    gLuciVisto(); var n = gLuciPend(), els = [document.getElementById("nluNav")].concat([].slice.call(document.querySelectorAll(".nvmas-i")).filter(function(b){ var t = b.querySelector(".nvmas-t"); return t && t.textContent.trim() === "Luci"; }));
     els.forEach(function(el){ if (!el) return; var b = el.querySelector(".g-lb");
       if (!n){ if (b) b.remove(); el.classList.remove("g-late"); return; }
       el.classList.add("g-late"); if (!b){ b = document.createElement("span"); b.className = "g-lb"; el.appendChild(b); } if (b.textContent !== String(n)) b.textContent = n; });
@@ -3138,7 +3143,7 @@
   /* burbuja de Luci: salta cuando dice algo nuevo, y una vez por día si hay cosas esperando */
   function gNombre(){ var x = soy(); return x === "pau" ? "Pau" : x === "euge" ? "Euge" : "chicas"; }
   function gBurbuja(){
-    var bb = document.getElementById("gLuB"), hoy = hoyISO(), msg = "", key = "";
+    var bb = document.getElementById("gLuB"), hoy = hoyISO(), msg = "", key = ""; if (bb) bb.remove(); return;
     if (LC.open || gModo() === "luci" || !(LC.msgs || []).length){ if (bb) bb.remove(); return; }
     var nuevos = LC.msgs.filter(function(m){ return m.por === "luci" && (m.creado || 0) > (LC.visto || 0); });
     var cerr = ""; try { cerr = localStorage.getItem("nvLuBCer") || ""; } catch(e){}
