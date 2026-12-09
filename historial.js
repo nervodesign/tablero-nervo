@@ -61,8 +61,8 @@
     var segPor = {}; (b.seguimiento || []).forEach(function(s){ var k = norm(s.venta); if (k) segPor[k] = s; });
     /* minoristas */
     var min = (b.base_min || []).map(function(r){
-      var Q = String(r.cant || "").split("\n").map(function(l){ var x = /^\s*\[[ xX]?\]\s*(\d+)/.exec(l); return x ? Number(x[1]) : null; }).filter(function(x){ return x != null; });
-      var prods = J(r.prods).map(function(p, i){ return { p: String(p).split(" · ")[0].trim(), q: Q[i] != null ? Q[i] : 1 }; });
+      var QL = String(r.cant || "").split("\n").map(function(l){ var x = /^\s*\[[ xX]?\]\s*(\d+)\s*(.*)$/.exec(l); return x ? { q: Number(x[1]), v: md(x[2]).replace(/^[-–·:\s]+/, "").trim() } : null; }).filter(function(x){ return x; });
+      var prods = J(r.prods).map(function(p, i){ var L = QL[i] || null; return { p: String(p).split(" · ")[0].trim(), q: L ? L.q : 1, v: L ? L.v : "" }; });
       var fac0 = num(r.facturar), cob = num(r.cobrado), fac = fac0 || cob;
       var num_ = String(r.venta || r.num || "").trim();
       var sg = segPor[norm(num_)] || segPor[norm(r.num)] || null;
@@ -177,6 +177,7 @@
     "#nhist .nh-r .mo,#nhist .nh-r .nu{text-align:right;font-variant-numeric:tabular-nums}#nhist .nh-r .mo{font-weight:500}#nhist .nh-r .dt{font-variant-numeric:tabular-nums;color:var(--ink2)}#nhist .nh-r .ng{color:var(--bad)}",
     "#nhist .nh-r.hd{background:var(--soft);cursor:default;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:500;position:sticky;top:0;z-index:1}#nhist .nh-r.hd>div{cursor:pointer;user-select:none}#nhist .nh-r.hd>div:hover{color:var(--ink)}",
     "#nhist .nh-r.ft{background:var(--soft);cursor:default;font-weight:600}",
+    "#nhist .nh-r{align-items:start}#nhist .nh-r>div.li{white-space:normal;padding-top:9px;padding-bottom:9px}#nhist .nh-li{display:flex;gap:8px;align-items:baseline;line-height:1.35;padding:2px 0}#nhist .nh-li b{flex:none;min-width:22px;height:20px;padding:0 6px;border-radius:6px;background:var(--soft);border:1px solid var(--line);font-size:11.5px;font-weight:600;display:inline-grid;place-items:center;font-variant-numeric:tabular-nums}#nhist .nh-li span{min-width:0}",
     "#nhist .nh-st{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;background:var(--soft);color:var(--ink2);border:1px solid var(--line)}#nhist .nh-st.ok{background:var(--okT);color:var(--ok);border-color:transparent}#nhist .nh-st.ro{background:var(--rosaT);color:var(--ink);border-color:transparent}#nhist .nh-st.ce{background:var(--celT);color:var(--ink);border-color:transparent}",
     "#nhist .nh-mas{display:block;margin:14px auto 0}",
     "#nhist .nh-nota{font-size:12px;color:var(--mut);margin:10px 2px 0}",
@@ -186,7 +187,7 @@
     "#nhist .nh-yrs,#nhist .nh-ms,#nhist .nh-tabs{display:none}#nhist .nh-sel{display:flex}#nhist .nh-k{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#nhist .nh-g.b{grid-template-columns:1fr}",
     "#nhist .nh-card{padding:16px;border-radius:18px}#nhist .nh-kt{padding:14px 14px 10px}#nhist .nh-kv{font-size:21px}",
     "#nhist .nh-t{border:0;border-radius:0}#nhist .nh-r.hd{display:none!important}#nhist .nh-r{display:flex!important;flex-wrap:wrap;align-items:baseline;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;padding:11px 13px;background:var(--card)}#nhist .nh-r:first-child{border-top:1px solid var(--line)}#nhist .nh-hb{grid-template-columns:minmax(0,1.4fr) minmax(0,.6fr) 108px 32px;gap:8px;font-size:12.5px}",
-    "#nhist .nh-r>div{display:none;padding:0}#nhist .nh-r>.p1{display:block;order:1;flex:1 0 calc(100% - 130px);font-weight:500}#nhist .nh-r>.p3{display:block;order:2;flex:0 0 auto;max-width:130px;text-align:right;padding-left:10px}#nhist .nh-r>.p2{display:block;order:3;flex:0 0 auto;color:var(--mut);font-size:12px;margin-top:4px;margin-right:10px}",
+    "#nhist .nh-r>div{display:none;padding:0}#nhist .nh-r>.p1{display:block;order:1;flex:1 0 calc(100% - 130px);font-weight:500}#nhist .nh-r>.p3{display:block;order:2;flex:0 0 auto;max-width:130px;text-align:right;padding-left:10px}#nhist .nh-r>.p4{display:block;order:4;flex:1 0 100%;margin-top:6px;font-size:12.5px}#nhist .nh-r>.p2{display:block;order:3;flex:0 0 auto;color:var(--mut);font-size:12px;margin-top:4px;margin-right:10px}",
     "#nhist .nh-r.op>div{display:block;padding:2px 0;flex:1 0 100%;max-width:none;text-align:left;order:9}#nhist .nh-r.op>.p1{order:0}#nhist .nh-r.op{display:block!important}#nhist .nh-r.op>div::before{content:attr(data-l);display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-top:6px}",
     "#nhist .nh-r.ft{border-radius:14px}}"
   ].join("");
@@ -194,13 +195,15 @@
 
   /* ---------- tablas ---------- */
   function chip(t){ t = String(t || "").trim(); if (!t) return ""; var c = /enviad|entregad|finaliz|lista|pagad|abonad|complet|retirad/i.test(t) ? "ok" : /mayor/i.test(t) ? "ce" : /minor/i.test(t) ? "ro" : ""; var s = h("span", "nh-st" + (c ? " " + c : ""), t); return s; }
-  function prodsTxt(r){ return r.prods.map(function(p){ return (p.q > 1 ? p.q + " × " : "") + p.p; }).join(" · "); }
+  function prodsTxt(r){ return r.prods.map(function(p){ return p.q + " " + p.p + (p.v ? " · " + cap(p.v) : ""); }); }
+  function pedidoTxt(r){ return String(r.pedido || "").split("\n").map(function(l){ return l.replace(/^\s*\*\s*/, "").trim(); }).filter(function(l){ return l && !/^total\b/i.test(l); }); }
   function TABLAS(){ return {
     min: { nom: "Minoristas", rows: function(y, m){ return D.min.filter(function(r){ return enP(r.f, y, m); }); }, tot: "fac",
-      cols: [["f","Fecha","d",.8,"p2"],["num","Venta","t",.8,"p2"],["cli","Cliente","t",1.5,"p1"],["_prods","Productos","t",2.4],["metodo","Cobro","t",1.1],["cobro","Cobró","t",.7],["fac","Venta $","m",1,"p3"],["cob","Cobrado","m",1],["env","Envío","c",1]],
+      cols: [["f","Fecha","d",.8,"p2"],["num","Venta","t",.8,"p2"],["cli","Cliente","t",1.5,"p1"],["_prods","Productos","l",2.6,"p4"],["metodo","Cobro","t",1.1],["cobro","Cobró","t",.7],["fac","Venta $","m",1,"p3"],["cob","Cobrado","m",1],["env","Envío","c",1]],
       get: function(r, k){ return k === "_prods" ? prodsTxt(r) : r[k]; } },
     may: { nom: "Mayoristas", rows: function(y, m){ return D.may.filter(function(r){ return enP(r.f, y, m); }); }, tot: "t",
-      cols: [["f","Fecha","d",.8,"p2"],["num","Orden","t",.8],["cli","Cliente","t",1.5,"p1"],["pedido","Pedido","t",2.6],["sena","Seña","m",.9],["saldo","Saldo","m",.9],["t","Total","m",1,"p3"],["estado","Estado","c",1],["canal","Canal","t",.8]] },
+      get: function(r, k){ return k === "_ped" ? pedidoTxt(r) : r[k]; },
+      cols: [["f","Fecha","d",.8,"p2"],["num","Orden","t",.8],["cli","Cliente","t",1.5,"p1"],["_ped","Pedido","l",2.8,"p4"],["sena","Seña","m",.9],["saldo","Saldo","m",.9],["t","Total","m",1,"p3"],["estado","Estado","c",1],["canal","Canal","t",.8]] },
     env: { nom: "Envíos", rows: function(y, m){ return D.min.filter(function(r){ return enP(r.f, y, m) && (r.menv || r.guia); }); },
       cols: [["f","Compra","d",.8,"p2"],["num","Venta","t",.8],["cli","Cliente","t",1.4,"p1"],["menv","Empresa","t",.9],["tipo","Tipo","t",.8],["suc","Destino","t",1.8],["guia","Guía","t",1.1],["enviado","Enviado","d",.8],["env","Estado","c",1,"p3"]] },
     cli: { nom: "Clientes", rows: function(y, m){ var k = {}; D.min.filter(function(r){ return enP(r.f, y, m); }).forEach(function(r){ var id = "Minorista|" + norm(r.cli); if (!k[id]) k[id] = { cli: r.cli, tipo: "Minorista", n: 0, t: 0, pri: r.f, ult: r.f, mail: r.mail, tel: r.tel }; var c = k[id]; c.n++; c.t += r.fac; if (r.f < c.pri) c.pri = r.f; if (r.f > c.ult) c.ult = r.f; if (!c.mail) c.mail = r.mail; if (!c.tel) c.tel = r.tel; });
@@ -229,11 +232,12 @@
     else if (tp === "u"){ d.textContent = (v < 0 ? "−" : "") + "US$ " + Math.abs(v || 0).toLocaleString("es-AR"); if (v < 0) d.classList.add("ng"); }
     else if (tp === "d") d.textContent = fmtF(v);
     else if (tp === "c"){ var ch = chip(v); if (ch) d.append(ch); else d.textContent = "—"; }
+    else if (tp === "l"){ d.classList.add("li"); var L = Array.isArray(v) ? v : [String(v || "")]; if (!L.length || !L.join("")) d.textContent = "—"; L.forEach(function(x){ var m = /^(\d+)\s+(.*)$/.exec(x), row = h("div", "nh-li"); if (m){ row.append(h("b", null, m[1]), h("span", null, m[2])); } else row.append(h("span", null, x)); d.append(row); }); }
     else { d.textContent = v === "" || v == null ? "—" : String(v); d.title = String(v || ""); }
     return d;
   }
   function csv(T, rows){
-    var L = [T.cols.map(function(c){ return c[1]; })].concat(rows.map(function(r){ return T.cols.map(function(c){ var v = T.get ? T.get(r, c[0]) : r[c[0]]; return v == null ? "" : String(v); }); }));
+    var L = [T.cols.map(function(c){ return c[1]; })].concat(rows.map(function(r){ return T.cols.map(function(c){ var v = T.get ? T.get(r, c[0]) : r[c[0]]; return v == null ? "" : Array.isArray(v) ? v.join(" | ") : String(v); }); }));
     var txt = "﻿" + L.map(function(l){ return l.map(function(x){ return '"' + x.replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
     var a = h("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" })); a.download = "nervo-" + norm(T.nom).replace(/ /g, "-") + "-" + V.y + (V.m ? "-" + ("0" + V.m).slice(-2) : "") + ".csv"; document.body.append(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
