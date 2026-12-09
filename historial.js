@@ -117,13 +117,23 @@
 
   /* ---------- cálculo de un período ---------- */
   function enP(f, y, m){ f = String(f || ""); if (!cerrado(f)) return false; if (f.slice(0, 4) !== String(y)) return false; return !m || +f.slice(5, 7) === m; }
+  var TIPOS = /^(colgantes?|apliques?|veladore?s?|lamparas?|lampara de pie|pantallas?)\s+/;
+  function modelo(n){
+    var base = String(n || "").split(/ · | - | – /)[0].replace(/\(.*?\)/g, " ").replace(/\b\d+([.,]\d+)?\s*(x\s*\d+([.,]\d+)?\s*)+(cm|mts?)?.*$/i, "");
+    var nn = norm(base), tipo = TIPOS.test(nn), k = (" " + nn.replace(TIPOS, "") + " ").replace(/ (de|del|con) /g, " ").trim(), k0;
+    do { k0 = k; k = k.replace(/\s+(negr[oa]s?|blanc[oa]s?|natural|tostad[oa]|crud[oa]|gris|beige|dorad[oa]|kraft|rafia|yute|hilo|papel|microtull|chico|grande|mediano|mini)$/, ""); } while (k !== k0 && k.indexOf(" ") > 0);
+    var w = base.replace(/\s+/g, " ").trim().split(" "); while (w.length > 2 && /^(negr[oa]s?|blanc[oa]s?|natural|tostad[oa]|crud[oa]|gris|beige|dorad[oa]|kraft|rafia|yute|hilo|papel|microtull|chico|grande|mediano|mini|de)$/.test(norm(w[w.length - 1]))) w.pop();
+    return { k: k, tipo: tipo, nom: cap(w.join(" ")) };
+  }
   function resumen(y, m){
     var mi = D.min.filter(function(r){ return enP(r.f, y, m); }), ma = D.may.filter(function(r){ return enP(r.f, y, m); }), fi = D.fin.filter(function(r){ return enP(r.f, y, m); });
     var fac = mi.reduce(function(a, r){ return a + r.fac; }, 0), com = mi.reduce(function(a, r){ return a + r.com; }, 0), mayT = ma.reduce(function(a, r){ return a + r.t; }, 0);
     var grp = {}, gas = 0, cobros = {}, entra = 0;
     fi.forEach(function(r){ var mm = /^(\d+)\./.exec(r.cat); if (mm && mm[1] === "1"){ entra += r.t; return; } if (!r.g) return; grp[r.g] = (grp[r.g] || 0) - r.t; gas -= r.t; });
     mi.forEach(function(r){ var k = r.metodo || "Sin dato"; cobros[k] = (cobros[k] || 0) + r.fac; });
-    var pu = {}; mi.forEach(function(r){ r.prods.forEach(function(p){ var k = norm(p.p); if (!k) return; if (!pu[k]) pu[k] = { p: p.p, q: 0 }; pu[k].q += p.q; }); });
+    var pu = {}; function suma(nombre, q, may){ var M = modelo(nombre); if (!M.k) return; if (!pu[M.k]) pu[M.k] = { p: M.nom, q: 0, qm: 0, qn: 0, n: 0 }; var x = pu[M.k]; x.n++; if (M.tipo && !/^(colgante|aplique|velador|lampara|kit)/.test(norm(x.p))) x.p = M.nom; x.q += q; if (may) x.qm += q; else x.qn += q; }
+    mi.forEach(function(r){ r.prods.forEach(function(p){ suma(p.p, p.q, false); }); });
+    ma.forEach(function(r){ String(r.pedido || "").split("\n").forEach(function(l){ var x = /^\s*\*?\s*(\d+)\s*(?:u\.?|unid\w*|x)?\s+(.+)$/i.exec(l); if (x && !/^total/i.test(x[2])) suma(x[2], Number(x[1]), true); }); });
     var top = Object.keys(pu).map(function(k){ return pu[k]; }).sort(function(a, b){ return b.q - a.q; });
     var cl = {}; mi.forEach(function(r){ cl["m" + norm(r.cli)] = 1; }); ma.forEach(function(r){ cl["M" + norm(r.cli)] = 1; });
     var tot = fac + mayT;
@@ -187,8 +197,8 @@
     "#nhist .nh-yrs,#nhist .nh-ms,#nhist .nh-tabs{display:none}#nhist .nh-sel{display:flex}#nhist .nh-k{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#nhist .nh-g.b{grid-template-columns:1fr}",
     "#nhist .nh-card{padding:16px;border-radius:18px}#nhist .nh-kt{padding:14px 14px 10px}#nhist .nh-kv{font-size:21px}",
     "#nhist .nh-t{border:0;border-radius:0}#nhist .nh-r.hd{display:none!important}#nhist .nh-r{display:flex!important;flex-wrap:wrap;align-items:baseline;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;padding:11px 13px;background:var(--card)}#nhist .nh-r:first-child{border-top:1px solid var(--line)}#nhist .nh-hb{grid-template-columns:minmax(0,1.4fr) minmax(0,.6fr) 108px 32px;gap:8px;font-size:12.5px}",
-    "#nhist .nh-r>div{display:none;padding:0}#nhist .nh-r>.p1{display:block;order:1;flex:1 0 calc(100% - 130px);font-weight:500}#nhist .nh-r>.p3{display:block;order:2;flex:0 0 auto;max-width:130px;text-align:right;padding-left:10px}#nhist .nh-r>.p4{display:block;order:4;flex:1 0 100%;margin-top:6px;font-size:12.5px}#nhist .nh-r>.p2{display:block;order:3;flex:0 0 auto;color:var(--mut);font-size:12px;margin-top:4px;margin-right:10px}",
-    "#nhist .nh-r.op>div{display:block;padding:2px 0;flex:1 0 100%;max-width:none;text-align:left;order:9}#nhist .nh-r.op>.p1{order:0}#nhist .nh-r.op{display:block!important}#nhist .nh-r.op>div::before{content:attr(data-l);display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-top:6px}",
+    "#nhist .nh-r>div{display:none;padding:0}#nhist .nh-r>.nhp1{display:block;order:1;flex:1 0 calc(100% - 130px);font-weight:500}#nhist .nh-r>.nhp3{display:block;order:2;flex:0 0 auto;max-width:130px;text-align:right;padding-left:10px}#nhist .nh-r>.nhp4{display:block;order:4;flex:1 0 100%;margin-top:6px;font-size:12.5px}#nhist .nh-r>.nhp2{display:block;order:3;flex:0 0 auto;color:var(--mut);font-size:12px;margin-top:4px;margin-right:10px}",
+    "#nhist .nh-r.op>div{display:block;padding:2px 0;flex:1 0 100%;max-width:none;text-align:left;order:9}#nhist .nh-r.op>.nhp1{order:0}#nhist .nh-r.op{display:block!important}#nhist .nh-r.op>div::before{content:attr(data-l);display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-top:6px}",
     "#nhist .nh-r.ft{border-radius:14px}}"
   ].join("");
   function estilos(){ if (document.getElementById("nh-css")) return; var s = h("style"); s.id = "nh-css"; s.textContent = CSS; document.head.append(s); }
@@ -199,31 +209,33 @@
   function pedidoTxt(r){ return String(r.pedido || "").split("\n").map(function(l){ return l.replace(/^\s*\*\s*/, "").trim(); }).filter(function(l){ return l && !/^total\b/i.test(l); }); }
   function TABLAS(){ return {
     min: { nom: "Minoristas", rows: function(y, m){ return D.min.filter(function(r){ return enP(r.f, y, m); }); }, tot: "fac",
-      cols: [["f","Fecha","d",.8,"p2"],["num","Venta","t",.8,"p2"],["cli","Cliente","t",1.5,"p1"],["_prods","Productos","l",2.6,"p4"],["metodo","Cobro","t",1.1],["cobro","Cobró","t",.7],["fac","Venta $","m",1,"p3"],["cob","Cobrado","m",1],["env","Envío","c",1]],
+      cols: [["f","Fecha","d",.8,"nhp2"],["num","Venta","t",.8,"nhp2"],["cli","Cliente","t",1.5,"nhp1"],["_prods","Productos","l",2.6,"nhp4"],["metodo","Cobro","t",1.1],["cobro","Cobró","t",.7],["fac","Venta $","m",1,"nhp3"],["cob","Cobrado","m",1],["env","Envío","c",1]],
       get: function(r, k){ return k === "_prods" ? prodsTxt(r) : r[k]; } },
     may: { nom: "Mayoristas", rows: function(y, m){ return D.may.filter(function(r){ return enP(r.f, y, m); }); }, tot: "t",
       get: function(r, k){ return k === "_ped" ? pedidoTxt(r) : r[k]; },
-      cols: [["f","Fecha","d",.8,"p2"],["num","Orden","t",.8],["cli","Cliente","t",1.5,"p1"],["_ped","Pedido","l",2.8,"p4"],["sena","Seña","m",.9],["saldo","Saldo","m",.9],["t","Total","m",1,"p3"],["estado","Estado","c",1],["canal","Canal","t",.8]] },
+      cols: [["f","Fecha","d",.8,"nhp2"],["num","Orden","t",.8],["cli","Cliente","t",1.5,"nhp1"],["_ped","Pedido","l",2.8,"nhp4"],["sena","Seña","m",.9],["saldo","Saldo","m",.9],["t","Total","m",1,"nhp3"],["estado","Estado","c",1],["canal","Canal","t",.8]] },
     env: { nom: "Envíos", rows: function(y, m){ return D.min.filter(function(r){ return enP(r.f, y, m) && (r.menv || r.guia); }); },
-      cols: [["f","Compra","d",.8,"p2"],["num","Venta","t",.8],["cli","Cliente","t",1.4,"p1"],["menv","Empresa","t",.9],["tipo","Tipo","t",.8],["suc","Destino","t",1.8],["guia","Guía","t",1.1],["enviado","Enviado","d",.8],["env","Estado","c",1,"p3"]] },
+      cols: [["f","Compra","d",.8,"nhp2"],["num","Venta","t",.8],["cli","Cliente","t",1.4,"nhp1"],["menv","Empresa","t",.9],["tipo","Tipo","t",.8],["suc","Destino","t",1.8],["guia","Guía","t",1.1],["enviado","Enviado","d",.8],["env","Estado","c",1,"nhp3"]] },
     cli: { nom: "Clientes", rows: function(y, m){ var k = {}; D.min.filter(function(r){ return enP(r.f, y, m); }).forEach(function(r){ var id = "Minorista|" + norm(r.cli); if (!k[id]) k[id] = { cli: r.cli, tipo: "Minorista", n: 0, t: 0, pri: r.f, ult: r.f, mail: r.mail, tel: r.tel }; var c = k[id]; c.n++; c.t += r.fac; if (r.f < c.pri) c.pri = r.f; if (r.f > c.ult) c.ult = r.f; if (!c.mail) c.mail = r.mail; if (!c.tel) c.tel = r.tel; });
         D.may.filter(function(r){ return enP(r.f, y, m); }).forEach(function(r){ var id = "Mayorista|" + norm(r.cli); if (!k[id]) k[id] = { cli: r.cli, tipo: "Mayorista", n: 0, t: 0, pri: r.f, ult: r.f, mail: "", tel: "" }; var c = k[id]; c.n++; c.t += r.t; if (r.f < c.pri) c.pri = r.f; if (r.f > c.ult) c.ult = r.f; });
         return Object.keys(k).map(function(x){ return k[x]; }); }, tot: "t", orden: ["t", -1],
-      cols: [["cli","Cliente","t",1.6,"p1"],["tipo","Tipo","c",.8,"p2"],["n","Compras","n",.6],["t","Total comprado","m",1,"p3"],["pri","Primera","d",.8],["ult","Última","d",.8],["mail","Mail","t",1.4],["tel","Teléfono","t",1]] },
+      cols: [["cli","Cliente","t",1.6,"nhp1"],["tipo","Tipo","c",.8,"nhp2"],["n","Compras","n",.6],["t","Total comprado","m",1,"nhp3"],["pri","Primera","d",.8],["ult","Última","d",.8],["mail","Mail","t",1.4],["tel","Teléfono","t",1]] },
     fin: { nom: "Finanzas", rows: function(y, m){ return D.fin.filter(function(r){ return enP(r.f, y, m); }); }, tot: "t",
-      cols: [["f","Fecha","d",.8,"p2"],["cta","Cuenta","c",.6],["catL","Categoría","t",1.4],["con","Concepto","t",2.2,"p1"],["nota","Notas","t",1.2],["t","Monto","m",1,"p3"]] },
+      cols: [["f","Fecha","d",.8,"nhp2"],["cta","Cuenta","c",.6],["catL","Categoría","t",1.4],["con","Concepto","t",2.2,"nhp1"],["nota","Notas","t",1.2],["t","Monto","m",1,"nhp3"]] },
     usd: { nom: "Dólares", rows: function(y, m){ return D.usd.filter(function(r){ return enP(r.f, y, m); }); }, tot: "t", usd: 1,
-      cols: [["f","Fecha","d",.8,"p2"],["con","Concepto","t",2.4,"p1"],["nota","Notas","t",1.4],["t","USD","u",.8,"p3"]] },
+      cols: [["f","Fecha","d",.8,"nhp2"],["con","Concepto","t",2.4,"nhp1"],["nota","Notas","t",1.4],["t","USD","u",.8,"nhp3"]] },
     prov: { nom: "Proveedores", rows: function(y, m){ return D.prov.filter(function(r){ return enP(r.f, y, m); }); }, tot: "t",
-      cols: [["f","Fecha","d",.8,"p2"],["prov","Proveedor","t",1.1,"p1"],["det","Pedido","t",2.6],["t","Total","m",1,"p3"],["pag","Pagado","m",1],["falta","Falta","m",.9],["estado","Estado","c",.9]] },
+      cols: [["f","Fecha","d",.8,"nhp2"],["prov","Proveedor","t",1.1,"nhp1"],["det","Pedido","t",2.6],["t","Total","m",1,"nhp3"],["pag","Pagado","m",1],["falta","Falta","m",.9],["estado","Estado","c",.9]] },
     prod: { nom: "Producción", rows: function(y, m){ return D.prod.filter(function(r){ return enP(r.f, y, m); }); }, tot: "t",
-      cols: [["f","Fecha","d",.8,"p2"],["quien","Quién","t",.9,"p1"],["tipo","Qué","c",.8],["det","Detalle","t",2.4],["cant","Cant.","t",.6],["extra","Estado","t",1],["t","Monto","m",1,"p3"]] },
+      cols: [["f","Fecha","d",.8,"nhp2"],["quien","Quién","t",.9,"nhp1"],["tipo","Qué","c",.8],["det","Detalle","t",2.4],["cant","Cant.","t",.6],["extra","Estado","t",1],["t","Monto","m",1,"nhp3"]] },
     fact: { nom: "Facturación", rows: function(y, m){ return D.fact.filter(function(r){ return enP(r.f, y, m); }); }, tot: "t",
-      cols: [["f","Fecha","d",.8,"p2"],["pv","Punto de venta","t",.8],["nro","N°","t",.7,"p1"],["doc","Cliente (doc.)","t",1.1],["cae","CAE","t",1.3],["obs","Obs.","t",1.4],["t","Total","m",1,"p3"]] },
+      cols: [["f","Fecha","d",.8,"nhp2"],["pv","Punto de venta","t",.8],["nro","N°","t",.7,"nhp1"],["doc","Cliente (doc.)","t",1.1],["cae","CAE","t",1.3],["obs","Obs.","t",1.4],["t","Total","m",1,"nhp3"]] },
+    pro: { nom: "Productos", rows: function(y, m){ return resumen(y, m).top.map(function(x, i){ return { pos: i + 1, p: x.p, q: x.q, qn: x.qn, qm: x.qm, n: x.n }; }); }, orden: ["q", -1],
+      cols: [["pos","#","n",.35,"nhp2"],["p","Producto","t",2.4,"nhp1"],["q","Unidades","n",.8,"nhp3"],["qn","Minorista","n",.8],["qm","Mayorista","n",.8],["n","Ventas","n",.7]] },
     stk: { nom: "Stock", foto: 1, rows: function(){ return D.stock.slice(); }, tot: null, orden: ["cat", 1],
-      cols: [["cat","Categoría","t",1,"p2"],["p","Producto","t",2.6,"p1"],["tipo","Tipo","t",.8],["nota","Nota","t",1.4],["q","Cantidad","n",.6,"p3"]] }
+      cols: [["cat","Categoría","t",1,"nhp2"],["p","Producto","t",2.6,"nhp1"],["tipo","Tipo","t",.8],["nota","Nota","t",1.4],["q","Cantidad","n",.6,"nhp3"]] }
   }; }
-  var ORDEN_TABS = ["min","may","env","cli","fin","usd","prov","prod","fact","stk"];
+  var ORDEN_TABS = ["min","may","pro","env","cli","fin","usd","prov","prod","fact","stk"];
 
   function celda(c, v, T){
     var tp = c[2], d = h("div", tp === "m" || tp === "u" ? "mo" : tp === "n" ? "nu" : tp === "d" ? "dt" : null);
@@ -373,9 +385,10 @@
     var g1 = h("div", "nh-g a"), cb = h("div", "nh-card"), ct = h("div", "nh-ct"), C = tema();
     var lg = h("div", "nh-lg"); [["Minorista", C.ro], ["Mayorista", C.ce]].forEach(function(z){ var s = h("span"), ii = h("i"); ii.style.background = z[1]; s.append(ii, document.createTextNode(z[0])); lg.append(s); });
     var tt = h("div"); tt.append(h("h3", null, "ventas por mes"), h("span", null, "Tocá un mes para ver su detalle")); ct.append(tt, lg); cb.append(ct); barras(cb, y); g1.append(cb);
-    var ctop = h("div", "nh-card"), ct2 = h("div", "nh-ct"); ct2.append(h("h3", null, "lo más vendido"), h("span", null, "minorista · unidades")); ctop.append(ct2);
+    var ctop = h("div", "nh-card"), ct2 = h("div", "nh-ct"); ct2.append(h("h3", null, "lo más vendido"), h("span", null, "unidades · minorista + mayorista")); ctop.append(ct2);
     if (!R.top.length) ctop.append(h("div", "nh-vac", "Sin productos cargados en este período."));
-    R.top.slice(0, 7).forEach(function(x, i){ var r = h("div", "nh-tp"), nm = h("span", null, cap(x.p)); nm.title = x.p; r.append(h("span", "r", String(i + 1).padStart(2, "0")), nm, h("b", null, x.q + " u.")); ctop.append(r); });
+    R.top.slice(0, 7).forEach(function(x, i){ var r = h("div", "nh-tp"), nm = h("span", null, cap(x.p)); nm.title = x.p; nm.title = x.p + (x.qm ? " · " + (x.q - x.qm) + " minorista, " + x.qm + " mayorista" : ""); r.append(h("span", "r", String(i + 1).padStart(2, "0")), nm, h("b", null, x.q + " u.")); ctop.append(r); });
+    if (R.top.length > 7){ var vt = h("button", "nh-pill", "Ver los " + R.top.length + " productos"); vt.type = "button"; vt.style.marginTop = "12px"; vt.onclick = function(){ V.tab = "pro"; V.sort = null; V.q = ""; V.lim = 120; guardarV(); pintar(); var t = document.querySelector("#nhist .nh-tabs") || document.querySelector("#nhist .nh-sel select"); var c = t && t.closest(".nh-card"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }; ctop.append(vt); }
     g1.append(ctop); W.append(g1);
     /* gastos + cobros */
     var g2 = h("div", "nh-g b"), cg = h("div", "nh-card"), c3 = h("div", "nh-ct"); c3.append(h("h3", null, "en qué se fue la plata"), h("span", null, plata(R.gas))); cg.append(c3);
