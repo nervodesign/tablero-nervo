@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796758399842"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796828565992"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -6220,7 +6220,7 @@ function renderPres(list){
   const fmt=s=>{ if(!s) return ""; const [y,m,d]=s.split("-"); return d+"/"+m+"/"+y.slice(2); };
   const addD=(s,n)=>{ const d=new Date(s+"T12:00:00"); d.setDate(d.getDate()+n); return ymd(d); };
   const COL={orangeLight2:"#E3D3EC",purpleLight2:"#DCD5F0",redLight2:"#F3D3CF",yellowLight2:"#EADBCB",cyanLight2:"#D2E4EC",pinkLight2:"#F0D3DE",greenLight2:"#D5E6CF",blueLight2:"#D3DFEE",tealLight2:"#CFE6DD",grayLight2:"#E5DED6"};
-  const BZC=cfgDe("base_opts")||{}; const O=JSON.parse(JSON.stringify(Object.assign({},BZ_OPTS0,BZC.O||{}))); if(Array.isArray(O.etq)&&!O.etq.some(z=>String(z[0]).trim().toUpperCase()==="RETIRA GASTÓN")) O.etq.push(["RETIRA GASTÓN","tealLight2"]); const PRODS=(G.preciosweb||[]).map(x=>[x.nombre,Number(x.pmin)||0]).filter(x=>x[0]).sort((a,b)=>a[0].localeCompare(b[0]));
+  const BZC=cfgDe("base_opts")||{}; const O=JSON.parse(JSON.stringify(Object.assign({},BZ_OPTS0,BZC.O||{}))); if(Array.isArray(O.etq)&&!O.etq.some(z=>String(z[0]).trim().toUpperCase()==="RETIRA GASTÓN")) O.etq.push(["RETIRA GASTÓN","tealLight2"]); if(Array.isArray(O.mest)) [["ESPERANDO SEÑA","pinkLight2"],["POR REVISAR","yellowLight2"]].forEach(z=>{ if(!O.mest.some(y=>String(y[0]).trim().toUpperCase()===z[0])) O.mest.unshift(z); }); const PRODS=(G.preciosweb||[]).map(x=>[x.nombre,Number(x.pmin)||0]).filter(x=>x[0]).sort((a,b)=>a[0].localeCompare(b[0]));
   const optCol=(f,v)=>{ const o=(O[f]||[]).find(x=>x[0]===v); return o?COL[o[1]]||"#eee":"#eee"; };
   const pill=(f,v)=>{ const p=el("span","pill",v); p.style.background=optCol(f,v); return p; };
 const nm=s=>String(s||"").replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").replace(/\s+/g," ").trim();
@@ -6296,6 +6296,7 @@ const BZY=()=>G.bzYear||(()=>{ try{ return localStorage.getItem("nvBzYear"); }ca
   function bzScrollSave(){ const se=document.scrollingElement||document.documentElement; const host=ROOT.host||null; return {w:se.scrollTop, h:host?host.scrollTop:0, g:[...ROOT.querySelectorAll(".gridw")].map(x=>[x.scrollTop,x.scrollLeft])}; }
   function bzScrollRestore(v){ if(!v) return; const ap=()=>{ const se=document.scrollingElement||document.documentElement; if(Math.abs(se.scrollTop-v.w)>2) se.scrollTop=v.w; const host=ROOT.host||null; if(host&&v.h) host.scrollTop=v.h; [...ROOT.querySelectorAll(".gridw")].forEach((x,i)=>{ const p=v.g[i]; if(p){ x.scrollTop=p[0]; x.scrollLeft=p[1]; } }); }; ap(); requestAnimationFrame(ap); }
   function render(){ const _sv=bzScrollSave(); try{ return render0(); } finally{ bzScrollRestore(_sv); try{ bzNav2(ROOT,S); }catch(e){ console.error(e); } } }
+  window.__nvBzRender=()=>{ try{ if(ROOT.isConnected) render(); }catch(e){ console.error(e); } };
   function render0(){ if(S.tab==="res"||S.tab==="etq"||S.tab==="hist"||S.tab==="cli"||S.tab==="avs"){ ROOT.querySelectorAll(".bt").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===S.tab)); $("#main").replaceChildren(); $("#main").style.display="none"; return; } $("#main").style.display="";
     ROOT.querySelectorAll(".bt").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===S.tab));
     const t=T[S.tab], box=$("#main"); box.replaceChildren();
@@ -6311,8 +6312,9 @@ const BZY=()=>G.bzYear||(()=>{ try{ return localStorage.getItem("nvBzYear"); }ca
     const nb=el("button","btn pri","+ "+(S.tab==="min"?"Nueva venta":S.tab==="may"?"Nuevo pedido":"Nuevo movimiento")); nb.onclick=()=>openForm(null); bar.append(nb);
     box.append(bar);
     if(S.tab==="min"){ const pend=DB.min.filter(r=>r.env==="PENDIENTE DE REVISAR").length; if(pend){ const a=el("div","alert"); a.append(el("b",null,pend+" ventas de la web entraron solas y esperan revisión"), el("span",null," · llegan desde Tienda Nube con productos, cliente y total ya cargados"), el("div","alert-red","⚠ En las ventas con tarjeta, cargá el TOTAL COBRADO (lo que llega después de la comisión).")); a.onclick=()=>{ S.view.min="PENDIENTE DE REVISAR"; render(); }; box.append(a); } }
-    if(S.tab==="min"||S.tab==="may") box.append(estDash(S.tab));
+    if(S.tab==="min"||(S.tab==="may"&&!window.__nvMay27)) box.append(estDash(S.tab));
     if(t.fin) box.append(finResumen()); if(t.usd) box.append(usdResumen());
+    if(S.tab==="may"&&window.__nvMay27){ try{ window.__nvMay27.pintar(box,{rows:DB.may.filter(r=>bzAn(r,"may")),q:S.q,editar:r=>openForm(r),soy:G.soy}); return; }catch(e){ console.error(e); } }
     
     const vs=el("div","views"); t.views.forEach(v=>{ const n=rows(v).length; const b=el("button","vw"+(S.view[S.tab]===v?" on":"")); b.append(el("span",null,v.trim()), el("small",null,String(n))); if(O.envio.some(x=>x[0]===v)||O.mest.some(x=>x[0]===v)){ b.style.setProperty("--c",optCol(S.tab==="min"?"envio":"mest",v)); b.classList.add("dot"); } b.onclick=()=>{ S.view[S.tab]=v; render(); }; vs.append(b); }); box.append(vs);
     if(S.tab==="min"||S.tab==="may"){ S.modo[S.tab]="lista"; }
@@ -6321,7 +6323,7 @@ const BZY=()=>G.bzYear||(()=>{ try{ return localStorage.getItem("nvBzYear"); }ca
     const g=el("div","gridw"); g.id="grid"; box.append(g); drawGrid();
   }
   
-  const KCOL={min:{f:"env",key:"envio",cols:["PARA HACER","EN PROCESO","PARA EMBALAR","LISTO PARA ENVIAR"]}, may:{f:"estado",key:"mest",cols:["PARA HACER","EN PROCESO","PARA EMBALAR","LISTA"]}};
+  const KCOL={min:{f:"env",key:"envio",cols:["PARA HACER","EN PROCESO","PARA EMBALAR","LISTO PARA ENVIAR"]}, may:{f:"estado",key:"mest",cols:["POR REVISAR","ESPERANDO SEÑA","PARA HACER","EN PROCESO","PARA EMBALAR","LISTA"]}};
   function kanban(){ const k=S.tab, K=KCOL[k]; const w=el("div","kb");
     const val=r=>{ const v=r[K.f]; return Array.isArray(v)?v[0]:v; };
     const setv=(r,v)=>{ if(Array.isArray(r[K.f])) r[K.f]=[v]; else r[K.f]=v; if(r.web&&v!=="PENDIENTE DE REVISAR") r.web=false; };
