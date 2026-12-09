@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796830453721"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1796830604578"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -6234,7 +6234,7 @@ function richBar(ta,x,f){ const w=el("div","rtw"); const bar=el("div","rtb"); co
       if(!tick){ const d=el("div","rtl"+(on?" done":"")); if(m) d.append(el("span","rtck",on?"✓":"☐")); d.append(rich(tx)); pv.append(d); return; }
       const d=el("button","rtl"+(on?" done":"")); d.type="button"; d.title=on?"Desmarcar":"Marcar como listo"; d.style.cssText="display:flex;gap:10px;align-items:flex-start;width:100%;border:0;background:transparent;text-align:left;font:inherit;padding:6px 4px;cursor:pointer;border-radius:8px;color:inherit";
       const bx=el("span",null,on?"✓":""); bx.style.cssText="flex:none;width:22px;height:22px;border:1.5px solid "+(on?"#3F5E31":"#CDBFB3")+";border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:"+(on?"#3F5E31;color:#fff":"#fff");
-      const sp=el("span"); sp.append(rich(tx)); if(on) sp.style.color="#8A7A70"; d.append(bx,sp);
+      const sp=el("span"); sp.append(rich(tx.replace(/^\s*\*\s*/,""))); if(on) sp.style.color="#8A7A70"; d.append(bx,sp);
       d.onclick=e=>{ e.preventDefault(); const A=ta.value.split("\n"); const mm=A[i].match(/^(\s*)\[( |x|X)?\]\s*(.*)$/); A[i]=mm?((mm[2]&&mm[2].trim())?"[ ] ":"[x] ")+mm[3]:"[x] "+A[i].trim(); ta.value=A.join("\n"); upd(); };
       pv.append(d); }); };
   const wrap=(a,b)=>{ const s0=ta.selectionStart, s1=ta.selectionEnd, v=ta.value; if(s0===s1){ toast("Primero seleccioná el texto."); return; } const sel=v.slice(s0,s1); const on=sel.startsWith(a)&&sel.endsWith(b)&&sel.length>=a.length+b.length; const nw=on?sel.slice(a.length,sel.length-b.length):a+sel+b; ta.value=v.slice(0,s0)+nw+v.slice(s1); ta.focus(); ta.setSelectionRange(s0,s0+nw.length); upd(); };
