@@ -34,7 +34,7 @@
   }
   function leerUno(t, id){ return SB().from("registros").select("data").eq("tabla", t).eq("id", id).maybeSingle().then(function(q){ return q && q.data ? q.data.data : null; }, function(){ return null; }); }
 
-  var TB = ["base_min","base_may","fin_euge","fin_pau","fin_usd","seguimiento","mayclientes","stock","proveedores","tejedoras","arca_emit"];
+  var TB = ["base_min","base_may","fin_euge","fin_pau","fin_usd","seguimiento","mayclientes","stock","proveedores","tejedoras","arca_emit","h_pack"];
   function cargar(){
     if (CARGANDO || !SB()) return; CARGANDO = true; ERR = ""; pintar();
     Promise.all(TB.map(leer).concat([leerUno("at_copia", "mayHistAT")])).then(function(r){
@@ -58,6 +58,12 @@
   function catLinda(k){ return cap(String(k || "").replace(/^\s*\d+\.\d+\s*/, "").replace(/^(SUELDO|MO|FIJO|MKT|OPERATIVO|INSUMO|LOGISTICA|EMBALAJE|FINANCIERO|MANTENIMIENTO)\s*-\s*/i, "")) || String(k || ""); }
 
   function armar(b){
+    /* años anteriores (traídos de Airtable, guardados en el tablero): se suman a las mismas tablas */
+    var hp = { min: [], may: [], fe: [], fp: [] };
+    (b.h_pack || []).forEach(function(p){ (p.rows || []).forEach(function(r){ if (p.tipo === "min") hp.min.push(r); else if (p.tipo === "may") hp.may.push(r); else if (p.tipo === "fin") (r.quien === "pau" ? hp.fp : hp.fe).push(r); }); });
+    b.base_min = (b.base_min || []).concat(hp.min); b.base_may = (b.base_may || []).concat(hp.may);
+    b.fin_euge = (b.fin_euge || []).concat(hp.fe); b.fin_pau = (b.fin_pau || []).concat(hp.fp);
+    if (hp.may.length) b.hist = null;
     var segPor = {}; (b.seguimiento || []).forEach(function(s){ var k = norm(s.venta); if (k) segPor[k] = s; });
     /* minoristas */
     var min = (b.base_min || []).map(function(r){
@@ -74,7 +80,7 @@
     }).filter(function(r){ return /^\d{4}-\d\d/.test(r.f); });
     /* mayoristas: 2026 en adelante de la base; años anteriores del historial copiado */
     var may = (b.base_may || []).map(function(r){
-      var t = num(r.sena) + num(r.saldo);
+      var t = num(r.sena) + num(r.saldo) || num(r.total);
       var est = J(r.estado)[0] || ""; var pg = J(r.pago).join(", ");
       return { f: fecha(r.fecha), num: String(r.orden || "").trim(), cli: linea1(r.cliente) || "—", pedido: md(r.pedido).replace(/\[[ xX]?\]\s*/g, ""), sena: num(r.sena), saldo: num(r.saldo), t: t, estado: cap(est), pago: cap(pg), canal: String(r.canal || "").trim(), cobro: cap(J(r.cobrado).join(", ")), web: !!r.web, fuente: "base" };
     }).filter(function(r){ return /^\d{4}-\d\d/.test(r.f); });
@@ -119,10 +125,11 @@
   function enP(f, y, m){ f = String(f || ""); if (!cerrado(f)) return false; if (f.slice(0, 4) !== String(y)) return false; return !m || +f.slice(5, 7) === m; }
   var TIPOS = /^(colgantes?|apliques?|veladore?s?|lamparas?|lampara de pie|pantallas?)\s+/;
   function modelo(n){
-    var base = String(n || "").split(/ · | - | – /)[0].replace(/\(.*?\)/g, " ").replace(/\b\d+([.,]\d+)?\s*(x\s*\d+([.,]\d+)?\s*)+(cm|mts?)?.*$/i, "");
+    var base = String(n || "").replace(/~~/g, "").split(/ · | - | – |-\s|\s\(/)[0].replace(/\(.*?\)/g, " ").replace(/\b\d+([.,]\d+)?\s*(x\s*\d+([.,]\d+)?\s*)+(cm|mts?)?.*$/i, "");
     var nn = norm(base), tipo = TIPOS.test(nn), k = (" " + nn.replace(TIPOS, "") + " ").replace(/ (de|del|con) /g, " ").trim(), k0;
     do { k0 = k; k = k.replace(/\s+(negr[oa]s?|blanc[oa]s?|natural|tostad[oa]|crud[oa]|gris|beige|dorad[oa]|kraft|rafia|yute|hilo|papel|microtull|chico|grande|mediano|mini)$/, ""); } while (k !== k0 && k.indexOf(" ") > 0);
     var w = base.replace(/\s+/g, " ").trim().split(" "); while (w.length > 2 && /^(negr[oa]s?|blanc[oa]s?|natural|tostad[oa]|crud[oa]|gris|beige|dorad[oa]|kraft|rafia|yute|hilo|papel|microtull|chico|grande|mediano|mini|de)$/.test(norm(w[w.length - 1]))) w.pop();
+    if (/^kit\b/.test(k)) return { k: "kit electrico", tipo: true, nom: "Kit eléctrico" };
     return { k: k, tipo: tipo, nom: cap(w.join(" ")) };
   }
   function resumen(y, m){
@@ -133,7 +140,7 @@
     mi.forEach(function(r){ var k = r.metodo || "Sin dato"; cobros[k] = (cobros[k] || 0) + r.fac; });
     var pu = {}; function suma(nombre, q, may){ var M = modelo(nombre); if (!M.k) return; if (!pu[M.k]) pu[M.k] = { p: M.nom, q: 0, qm: 0, qn: 0, n: 0 }; var x = pu[M.k]; x.n++; if (M.tipo && !/^(colgante|aplique|velador|lampara|kit)/.test(norm(x.p))) x.p = M.nom; x.q += q; if (may) x.qm += q; else x.qn += q; }
     mi.forEach(function(r){ r.prods.forEach(function(p){ suma(p.p, p.q, false); }); });
-    ma.forEach(function(r){ String(r.pedido || "").split("\n").forEach(function(l){ var x = /^\s*\*?\s*(\d+)\s*(?:u\.?|unid\w*|x)?\s+(.+)$/i.exec(l); if (x && !/^total/i.test(x[2])) suma(x[2], Number(x[1]), true); }); });
+    ma.forEach(function(r){ String(r.pedido || "").split("\n").forEach(function(l){ var x = /^\s*\*?\s*(\d+)\s*(?:u\.?|unid\w*|x)?\s+(.+)$/i.exec(l); if (x && !/^total/i.test(x[2]) && !/\$|\busd\b|seña|saldo|env[ií]o|dolar/i.test(x[2])) suma(x[2], Number(x[1]), true); }); });
     var top = Object.keys(pu).map(function(k){ return pu[k]; }).sort(function(a, b){ return b.q - a.q; });
     var cl = {}; mi.forEach(function(r){ cl["m" + norm(r.cli)] = 1; }); ma.forEach(function(r){ cl["M" + norm(r.cli)] = 1; });
     var tot = fac + mayT;
