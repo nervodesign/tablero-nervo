@@ -192,6 +192,7 @@
 /* ---------- Aviso abajo: "Tenés N para revisar en Movimientos" ---------- */
 (function(){
   if (window.__nvAviso) return; window.__nvAviso = 1;
+  return; /* aviso de "movimientos para revisar" apagado: ya se ve en el menú */
   var antes = null, box = null, tOcultar = null, t0 = Date.now();
   function crear(){
     box = document.createElement("div"); box.className = "nvaviso";
