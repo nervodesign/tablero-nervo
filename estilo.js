@@ -124,7 +124,7 @@
       if (row && row.children.length !== sel.options.length){ row.remove(); row = null; }
       if (!row){
         row = document.createElement("div"); row.className = "nvpl"; fd.classList.add("nvp"); sel.insertAdjacentElement("afterend", row);
-        [].forEach.call(sel.options, function(o){ var b = document.createElement("button"); b.type = "button"; b.textContent = o.textContent; b.setAttribute("data-v", o.value);
+        [].forEach.call(sel.options, function(o){ var b = document.createElement("button"); b.type = "button"; b.textContent = o.textContent; b.setAttribute("data-v", o.value); if (/grass/i.test(o.textContent) && sel.value !== o.value) b.style.display = "none";
           b.addEventListener("click", function(ev){ ev.preventDefault(); sel.value = o.value; sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true })); marcar(); });
           row.appendChild(b); });
         if (!sel.__nvpl){ sel.__nvpl = 1; sel.addEventListener("change", function(){ var r = fd.querySelector(".nvpl"); if (r) [].forEach.call(r.children, function(b){ b.classList.toggle("on", b.getAttribute("data-v") === sel.value); }); }); }
