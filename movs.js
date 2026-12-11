@@ -753,7 +753,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     var pie = h("div", "nvmay-pie"), msg = h("span"), ok = h("button", "nvmay-ok", "✓ Aprobar como mayorista"); ok.type = "button";
     pie.append(msg, ok); w.append(g, pie);
     function faltan(){
-      var f = []; if (!m.cliente) f.push("mayorista"); if (!m.pedido) f.push("pedido"); if (!Number(m.total)) f.push("total"); if (!m.limite) f.push("fecha de entrega");
+      var f = []; if (!m.cliente) f.push("mayorista");
       if (Number(m.sena) > 0 && !m.cobra) f.push("quién cobró la seña"); return f;
     }
     function revisar(){ var f = faltan(); ok.disabled = !!f.length; msg.textContent = f.length ? "Falta: " + f.join(", ") : (Number(m.sena) > 0 ? "Pasa a Mayoristas y la seña queda abajo para aprobar en Finanzas " + (m.cobra === "pau" ? "Pau" : "Euge") : "Pasa a Mayoristas (sin seña)"); }
