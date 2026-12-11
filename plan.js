@@ -3726,7 +3726,7 @@
   var LSV = "nvMayVista";
   var PED = {}, WEB = {}, LOADED = false, BUSY = false, ROOT = null, SEG = null;
   var V = { vista: "", sub: "res", ver: {} };
-  try { V.vista = localStorage.getItem(LSV) || ""; } catch(e){}
+  V.vista = "cat"; /* Mayoristas abre siempre en Catálogo web */
   var EST = { nuevo: ["Nuevo", "#F3E4EA", "#8A4F65"], contactado: ["Contactado", "#E4ECF5", "#46618A"], confirmado: ["Confirmado", "#E2EBDB", "#3F5E31"], enviado: ["Enviado", "#ECE4DB", "#5A4334"], cancelado: ["Cancelado", "#F1EDE9", "#7A6D64"], prueba: ["🧪 De prueba", "#EFEAF5", "#6A5A86"] }; /* "de prueba": no cuenta en los números */
 
   function N(){ return window.__nv || {}; }
@@ -3884,12 +3884,12 @@
     }
     if (!SEG || !SEG.isConnected){
       SEG = document.createElement("div"); SEG.id = "nmwSeg";
-      SEG.innerHTML = '<button data-v="">Clientes y mails</button><button data-v="web">Web mayorista</button><button data-v="cat">Catálogo web</button>';
+      SEG.innerHTML = '<button data-v="cat">Catálogo web</button><button data-v="">Clientes y mails</button><button data-v="web">Web mayorista</button>';
       SEG.addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; V.vista = b.dataset.v; try { localStorage.setItem(LSV, V.vista); } catch(x){} montar(); window.scrollTo(0,0); });
       list0.parentNode.insertBefore(SEG, list0);
     }
     var nb = Object.keys(PED).filter(function(k){ return (PED[k].estado || "nuevo") === "nuevo"; }).length;
-    SEG.children[1].textContent = "Web mayorista" + (nb ? " · " + nb + " nuevo" + (nb > 1 ? "s" : "") : "");
+    SEG.querySelector('[data-v="web"]').textContent = "Web mayorista" + (nb ? " · " + nb + " nuevo" + (nb > 1 ? "s" : "") : "");
     [].forEach.call(SEG.children, function(b){ b.classList.toggle("on", (b.dataset.v || "") === (V.vista || "")); });
     if (V.vista === "web"){
       document.body.classList.add("nmw-on");
@@ -4141,7 +4141,7 @@
   // ---- lista ----
   function vLista(){
     var ps = lista(), q = Q.toLowerCase();
-    var h = '<div class="nmc-av"><b>Esto es el catálogo de nervomayorista.com, copiado tal cual está hoy.</b> Lo que cambien acá se guarda al toque, y se va a ver en la web apenas activemos la web nueva (hasta entonces la web sigue leyendo el Sheet, así no se rompe nada).</div>';
+    var h = '<div class="nmc-av"><b>Este es el catálogo de nervomayorista.com.</b> Lo que cambien acá se guarda al toque y se ve en la web.</div>';
     h += '<div class="nmc-bar"><input id="nmcQ" placeholder="Buscar producto…" value="' + esc(Q) + '"><button class="nmc-b pri" data-c="nuevo">+ Producto nuevo</button></div>';
     h += '<div class="nmc-chips"><button data-c="cf" data-v="" class="' + (!CF ? "on" : "") + '">Todos · ' + ps.length + '</button>' + CATS.map(function(c){ var n = ps.filter(function(p){ return p.categoria === c[0]; }).length; return '<button data-c="cf" data-v="' + c[0] + '" class="' + (CF === c[0] ? "on" : "") + '">' + c[1] + ' · ' + n + '</button>'; }).join("") +
       '<button data-c="cf" data-v="__oc" class="' + (CF === "__oc" ? "on" : "") + '">Ocultos · ' + ps.filter(function(p){ return p.activo === "NO"; }).length + '</button></div>';
