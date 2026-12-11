@@ -394,6 +394,7 @@
     if (p) ac.append(h("div", "mf-esp", "⏳ " + (p.t === "sena" ? "La seña" : "El saldo") + " de " + plata(p.monto) + " está en #movimientos esperando que Pau lo apruebe."));
     if (e === "POR REVISAR" || e === "ESPERANDO SEÑA") btn("💬 Mandar pedido y seña por WhatsApp", "wa", function(){ abrirWA(r, msgPedido(r)); if (e === "POR REVISAR") cambiarEstado(r, "ESPERANDO SEÑA"); });
     if (e === "POR REVISAR") btn("Pasar a Esperando seña", "cl", function(){ cambiarEstado(r, "ESPERANDO SEÑA"); });
+    if (!p && (e === "POR REVISAR" || e === "ESPERANDO SEÑA")) btn("✓ Aprobar sin seña", "cl", function(){ cambiarEstado(r, "PARA HACER"); });
     if (!p && !(num(r.sena) > 0) && !/ENTREGADA|RETIRADO|CANCEL/.test(e)) btn("💰 Registrar seña", "pl", function(){ abrirModal(r, "sena"); });
     if (!p && num(r.sena) > 0 && falta(r) > 0 && !/CANCEL/.test(e)){ if (e === "LISTA") btn("💬 Pedir saldo por WhatsApp", "wa", function(){ abrirWA(r, msgSaldo(r)); }); btn("💰 Registrar saldo", "pl", function(){ abrirModal(r, "saldo"); }); }
     if (SIG[e]) btn("→ Pasar a " + SIG[e].charAt(0) + SIG[e].slice(1).toLowerCase(), "cl", function(){ cambiarEstado(r, SIG[e]); });
