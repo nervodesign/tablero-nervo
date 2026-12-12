@@ -666,7 +666,7 @@
           if (b.t === "productos" && b.auto && !(b.items || []).length){ b.items = clon(def); b.auto = false; cambiado = true; if (b._pintar) b._pintar(); }
           else if (b.t === "banner" && !b.foto && b.auto !== false){
             var p = L.filter(function(x){ return x.id === (def[0] || {}).id; })[0] || L[0];
-            b.foto = p.fotos[1] || p.fotos[0]; b.pie = b.pie || "En tapa · " + p.nombre; b.auto = false; cambiado = true;
+            b.foto = p.fotos[0]; b.pie = b.pie || "En tapa · " + p.nombre; b.auto = false; cambiado = true;
           }
         });
         if (cambiado){ pintarB(); cambio(); }
@@ -892,6 +892,7 @@
     campo(s2, "Texto de vista previa", "preheader", "text", "Aparece al lado del asunto en Gmail");
 
     // 3. diseño por bloques
+    if (!d.tipo) d.tipo = tipoDe(row);
     if (!d.bloques || !d.bloques.length){ d.bloques = predet(d); d.estilo = d.estilo || clon(EST0); setTimeout(cambio, 0); }
     editorBloques(ef, d, cambio, sec);
     if (!d.bloques) {
