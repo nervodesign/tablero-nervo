@@ -98,6 +98,29 @@
     ".nvme .q-rm{border:0;background:transparent;color:#B07A68;font-size:18px;padding:4px 8px}",
     ".nvme .q-lst{max-height:260px;overflow:auto;border:1px solid #EFE7DE;border-radius:12px}",
     ".nvme .q-lst label{flex-direction:row;align-items:center;gap:8px;padding:7px 10px;margin:0;border-bottom:1px solid #F5EFE8;color:#3B2418;font-size:13px}",
+    ".nvme .q-col{display:flex;gap:6px;align-items:center}",
+    ".nvme .q-col input[type=color]{width:38px;height:36px;padding:2px;border:1px solid #E4D9CE;border-radius:9px;background:#fff;flex:none;cursor:pointer}",
+    ".nvme .q-col input[type=text]{font-family:ui-monospace,Menlo,monospace;font-size:13px;text-transform:uppercase}",
+    ".nvme .q-al{display:flex;width:max-content}.nvme .q-al button{padding:6px 11px;font-size:12.5px}",
+    ".nvme .q-num{display:flex;gap:6px;align-items:center}.nvme .q-num input{width:70px;text-align:center}.nvme .q-num button{border:1px solid #E4D9CE;background:#fff;width:34px;height:34px;border-radius:9px;font-size:16px;color:#3B2418}",
+    ".nvme input[type=range]{width:100%;accent-color:#3B2418}",
+    ".nvme .q-bl{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}",
+    ".nvme .q-bk{border:1px solid #EFE7DE;border-radius:13px;background:#FCFAF8;transition:box-shadow .2s}",
+    ".nvme .q-bk.q-op{background:#fff;box-shadow:0 6px 18px rgba(58,36,28,.08);border-color:#DCCFC2}",
+    ".nvme .q-bh{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 10px}",
+    ".nvme .q-bn{flex:1;min-width:0;display:flex;align-items:center;gap:9px;cursor:pointer}",
+    ".nvme .q-bn i{font-style:normal;width:28px;height:28px;border-radius:8px;background:#F1EAE2;display:grid;place-items:center;font-size:13px;color:#7A5E50;flex:none}",
+    ".nvme .q-bn b{font-size:13.5px;font-weight:600;flex:none}",
+    ".nvme .q-bn small{font-size:12px;color:#A08F82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}",
+    ".nvme .q-ba{display:flex;gap:3px;flex:none}",
+    ".nvme .q-ba button{border:0;background:#F3EEE8;width:28px;height:28px;border-radius:8px;font-size:13px;color:#3B2418;padding:0}",
+    ".nvme .q-ba button:hover{background:#E8DDD1}",
+    ".nvme .q-bb{padding:4px 12px 12px;border-top:1px solid #F3EDE6}",
+    ".nvme .q-bb .q-drop img{max-width:100%}",
+    ".nvme .q-ci{display:grid;grid-template-columns:110px 1fr auto;gap:6px;align-items:center}",
+    ".nvme .q-pi .q-ba{flex-direction:column}",
+    ".nvme .q-mini{border:0;background:transparent;color:#9C7B62;font-size:12px;padding:4px 0;text-decoration:underline}",
+    ".nvme .q-add{width:100%;border-style:dashed}",
     ".nvme .q-mtabs{display:none}",
     ".nvmp{position:fixed;inset:0;z-index:9100;background:rgba(40,28,20,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Outfit,system-ui,sans-serif}",
     ".nvmp .q-in{background:#F6F1EB;border-radius:20px;width:min(860px,100%);max-height:88vh;display:flex;flex-direction:column;overflow:hidden}",
@@ -189,7 +212,8 @@
   /* ---------- el mail (HTML que se ve bien en Gmail, Outlook y celu) ---------- */
   function reemplazar(s, c){ var hoyD = new Date(); return String(s || "").replace(/\{nombre\}/g, primerNombre(c) || "").replace(/\{mes\}/g, MES[hoyD.getMonth()]).replace(/\s+([,!?.])/g, "$1").replace(/,([!?.])/g, "$1").replace(/^,\s*/, ""); }
   function banner(d){ if (d.banner) return d.banner; var B = (d.banners || []).filter(Boolean); if (!B.length) return ""; var f = new Date(); return B[(f.getFullYear() * 12 + f.getMonth()) % B.length]; }
-  function mailHTML(d, c){
+  function mailHTML(d, c){ return mailBloques(d, c); }
+  function mailHTMLviejo(d, c){
     var F = "font-family:'Outfit','Helvetica Neue',Helvetica,Arial,sans-serif;";
     var T = function(s){ return esc(reemplazar(s, c)); };
     var b = banner(d), o = [];
@@ -246,8 +270,410 @@
     o.push('</table></td></tr></table></body></html>');
     return o.join("");
   }
-  function mailTexto(d, c){ return [reemplazar(d.titulo, c), reemplazar(d.texto, c), (d.boton1 ? reemplazar(d.boton1, c) + ": " + (d.link1 || WEB) : ""), "No querés recibir más mails? Respondé este mail y te damos de baja."].filter(Boolean).join("\n\n"); }
+  function mailTexto(d, c){
+    var B = bloquesDe(d), tx = [];
+    B.forEach(function(b){ if (b.t === "titulo") tx.push(fechaTxt(reemplazar((b.a || "") + " " + (b.b || ""), c))); else if (b.t === "texto" || b.t === "frase") tx.push(reemplazar(b.txt, c)); else if (b.t === "botones" && b.b1) tx.push(reemplazar(b.b1, c) + ": " + (b.l1 || WEB)); });
+    tx.push("No querés recibir más mails? Respondé este mail y te damos de baja.");
+    return tx.filter(Boolean).join("\n\n");
+  }
+  function mailTextoViejo(d, c){ return [reemplazar(d.titulo, c), reemplazar(d.texto, c), (d.boton1 ? reemplazar(d.boton1, c) + ": " + (d.link1 || WEB) : ""), "No querés recibir más mails? Respondé este mail y te damos de baja."].filter(Boolean).join("\n\n"); }
   function ejemplo(d){ var L = destinatarios(d); return L[0] || { nombre: "Ejemplo (Lucía)", cont: "Lucía" }; }
+
+  /* ---------- diseño por bloques (estilo revista) ---------- */
+  var LOGO_N = "https://nervodesign.github.io/tablero-nervo/img/logo.svg";
+  var CATFN = "https://ymraduqedgmvstmlqevx.supabase.co/functions/v1/mayorista";
+  var EST0 = { fondo: "#FBF9F6", afuera: "#F2EEE8", tinta: "#1E1B18", texto: "#4A4642", acento: "#8A6E58", linea: "#D9D2C8", logo: "" };
+  var COND0 = [["Pedido", "Mínimo 8 unidades, mix libre"], ["Reposición", "Sin mínimo dentro de los 3 meses"], ["Envíos", "Con tu transporte, a todo el país"]];
+  var TIT0 = {
+    catalogo: ["Ya está el catálogo", "de {mes}"], novedades: ["Sumamos novedades", "al catálogo de {mes}"],
+    reposicion: ["Hora de reponer", "sin mínimo"], reactivar: ["Volvamos a", "trabajar juntos"], otro: ["", ""]
+  };
+  var BQ = {
+    logo: ["▦", "Logo"], banner: ["▭", "Banner"], titulo: ["T", "Título"], texto: ["¶", "Texto"], productos: ["▤", "Lámparas"],
+    frase: ["❝", "Frase"], botones: ["⬚", "Botones"], condiciones: ["☰", "Condiciones"], espacio: ["↕", "Espacio"], linea: ["—", "Línea"], pie: ["▁", "Pie"]
+  };
+  function clon(o){ return JSON.parse(JSON.stringify(o)); }
+  function hex(v, def){ v = String(v || "").trim(); if (/^[0-9a-f]{6}$/i.test(v)) v = "#" + v; return /^#[0-9a-f]{6}$/i.test(v) ? v : def; }
+  function estilo(d){ var e = d.estilo || {}, o = {}; Object.keys(EST0).forEach(function(k){ o[k] = k === "logo" ? (e.logo || "") : hex(e[k], EST0[k]); }); return o; }
+  function sinEmoji(s){ return String(s || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{1F000}-\u{1F2FF}]/gu, "").replace(/\s+/g, " ").trim(); }
+  function predet(d){
+    var t = d.tipo || "otro", P = PLANT[t] || PLANT.blanco, tt = TIT0[t] || TIT0.otro;
+    var propio = t !== "catalogo" && d.titulo && (!P.d || d.titulo !== P.d.titulo);
+    var a = propio ? sinEmoji(d.titulo) : tt[0], b = propio ? "" : tt[1];
+    if (!a){ a = sinEmoji(d.titulo) || "Nervo Design"; b = ""; }
+    var prods = (d.productos || []).filter(function(p){ return p && p.foto; }).map(function(p){ return { id: p.id, nombre: p.nombre, foto: p.foto, tag: p.tag || "", link: p.link || "" }; });
+    return [
+      { t: "logo", al: "izq", sub: "Mayorista\n{Mes} {año}" },
+      { t: "banner", foto: banner(d), ancho: 100, al: "centro", pie: "", link: d.bannerLink || "" },
+      { t: "titulo", et: d.etiqueta || TIPO[t] || "", a: a, b: b, al: "izq", tam: 40 },
+      { t: "texto", txt: String(d.texto || "").replace(/no tiene mínimo\.?(\s*)$/, "no tiene mínimo dentro de los 3 meses.$1"), al: "izq", tam: 15 },
+      { t: "productos", tit: "Selección del mes", items: prods, auto: !prods.length, num: true },
+      { t: "frase", txt: "tejidas a mano en nuestro taller de córdoba.", al: "centro", tam: 20 },
+      { t: "botones", b1: d.boton1 || "Ver catálogo completo", l1: d.link1 || WEB, b2: d.boton2 || "", l2: d.link2 || "", al: "centro" },
+      { t: "condiciones", items: clon(COND0) },
+      { t: "pie" }
+    ];
+  }
+  function nuevoBloque(t){
+    var M = {
+      logo: { t: "logo", al: "izq", sub: "Mayorista\n{Mes} {año}" }, banner: { t: "banner", foto: "", ancho: 100, al: "centro", pie: "", link: "", auto: false },
+      titulo: { t: "titulo", et: "", a: "Título", b: "en fino", al: "izq", tam: 34 }, texto: { t: "texto", txt: "Escribí acá…", al: "izq", tam: 15 },
+      productos: { t: "productos", tit: "Selección del mes", items: [], auto: false, num: true }, frase: { t: "frase", txt: "una frase corta.", al: "centro", tam: 20 },
+      botones: { t: "botones", b1: "Ver catálogo", l1: WEB, b2: "", l2: "", al: "centro" }, condiciones: { t: "condiciones", items: clon(COND0) },
+      espacio: { t: "espacio", alto: 24 }, linea: { t: "linea" }, pie: { t: "pie" }
+    };
+    return clon(M[t]);
+  }
+  function bloquesDe(d){ return (d.bloques && d.bloques.length) ? d.bloques : predet(d); }
+  function fechaTxt(s){ var f = new Date(), M = MES[f.getMonth()]; return String(s || "").replace(/\{Mes\}/g, M.charAt(0).toUpperCase() + M.slice(1)).replace(/\{año\}/g, f.getFullYear()); }
+
+  function mailBloques(d, c){
+    var E = estilo(d), F = "font-family:'Outfit','Helvetica Neue',Helvetica,Arial,sans-serif;";
+    var T = function(s){ return esc(fechaTxt(reemplazar(s, c))); };
+    var AL = { izq: "left", centro: "center", der: "right" }, al = function(b){ return AL[b.al] || "left"; };
+    var B = bloquesDe(d), o = [], mq = [], PX = 34;
+    var logo = E.logo || "https://nervodesign.github.io/tablero-nervo/img/n-logo.png";
+    B.forEach(function(b, i){
+      var k = "b" + i;
+      if (b.t === "logo"){
+        var sub = String(b.sub || "").split(/\n/).map(function(x, j){ return j ? T(x) : '<b style="color:' + E.tinta + ';font-weight:600">' + T(x) + '</b>'; }).join("<br>");
+        var im = '<img src="' + esc(logo) + '" height="36" alt="Nervo Design" style="height:36px;width:auto;display:inline-block">';
+        var sb = '<span style="' + F + 'font-size:9.5px;letter-spacing:2.4px;text-transform:uppercase;line-height:1.75;color:' + E.texto + '">' + sub + '</span>';
+        if (b.al === "centro") o.push('<tr><td align="center" style="padding:26px ' + PX + 'px 16px;border-bottom:1px solid ' + E.tinta + '">' + im + (sub ? '<br><div style="margin-top:8px">' + sb + '</div>' : '') + '</td></tr>');
+        else {
+          var L1 = b.al === "der" ? sb : im, R1 = b.al === "der" ? im : sb;
+          o.push('<tr><td class="px" style="padding:24px ' + PX + 'px 16px;border-bottom:1px solid ' + E.tinta + '"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="left" valign="middle">' + L1 + '</td><td align="right" valign="middle" style="text-align:right">' + R1 + '</td></tr></table></td></tr>');
+        }
+      } else if (b.t === "banner"){
+        if (!b.foto) return;
+        var an = Math.max(20, Math.min(100, +b.ancho || 100)), w = Math.round(600 * an / 100), pad = an < 100 ? "18px " + PX + "px 0" : "0";
+        var img = '<img src="' + esc(b.foto) + '" width="' + w + '" alt="' + T(b.pie || "Nervo Design") + '" style="width:' + w + 'px;max-width:100%;height:auto;display:inline-block">';
+        if (b.link) img = '<a href="' + esc(b.link) + '">' + img + '</a>';
+        o.push('<tr><td align="' + al(b) + '" style="padding:' + pad + ';font-size:0;line-height:0">' + img + '</td></tr>');
+        if (b.pie) o.push('<tr><td class="px" align="' + al(b) + '" style="padding:8px ' + PX + 'px 0;' + F + 'font-size:9.5px;letter-spacing:2.2px;text-transform:uppercase;color:' + E.acento + '">' + T(b.pie) + '</td></tr>');
+      } else if (b.t === "titulo"){
+        var tam = +b.tam || 40;
+        mq.push("." + k + "{font-size:" + Math.round(tam * .78) + "px!important}");
+        o.push('<tr><td class="px" align="' + al(b) + '" style="padding:24px ' + PX + 'px 6px;text-align:' + al(b) + '">' +
+          (b.et ? '<p style="margin:0 0 12px;' + F + 'font-size:10px;letter-spacing:2.8px;text-transform:uppercase;color:' + E.texto + ';opacity:.75">' + T(b.et) + '</p>' : '') +
+          '<h1 class="' + k + '" style="margin:0;' + F + 'font-size:' + tam + 'px;line-height:1.02;letter-spacing:-1.2px;font-weight:600;color:' + hex(b.col, E.tinta) + '">' + T(b.a) +
+          (b.b ? ' <span style="font-weight:300;letter-spacing:-.6px;color:' + hex(b.col2, E.acento) + '">' + T(b.b) + '</span>' : '') + '</h1></td></tr>');
+      } else if (b.t === "texto"){
+        var ts = +b.tam || 15;
+        o.push('<tr><td class="px" align="' + al(b) + '" style="padding:14px ' + PX + 'px 4px;text-align:' + al(b) + '">');
+        String(b.txt || "").split(/\n{2,}/).forEach(function(p){ if (p.trim()) o.push('<p style="margin:0 0 10px;' + F + 'font-size:' + ts + 'px;line-height:1.6;font-weight:300;color:' + hex(b.col, E.texto) + '">' + T(p).replace(/\n/g, "<br>") + '</p>'); });
+        o.push('</td></tr>');
+      } else if (b.t === "productos"){
+        var P = (b.items || []).filter(function(p){ return p && p.foto; }); if (!P.length) return;
+        var nc = P.length >= 4 ? 4 : P.length, cw = Math.floor(100 / nc), iw = Math.floor((600 - PX * 2 - (nc - 1) * 12) / nc);
+        o.push('<tr><td class="px" style="padding:26px ' + PX + 'px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid ' + E.tinta + '"><tr>' +
+          '<td align="left" style="padding:0 0 9px;' + F + 'font-size:10px;letter-spacing:2.6px;text-transform:uppercase;font-weight:600;color:' + E.tinta + '">' + T(b.tit) + '</td>' +
+          '<td align="right" style="padding:0 0 9px;' + F + 'font-size:10px;letter-spacing:2px;text-transform:uppercase;color:' + E.texto + ';opacity:.7">' + (P.length < 10 ? "0" : "") + P.length + ' piezas</td></tr></table></td></tr>');
+        o.push('<tr><td class="px gp" style="padding:14px ' + (PX - 6) + 'px 0">');
+        P.forEach(function(p, j){
+          var l = esc(p.link || d.link1 || WEB);
+          o.push('<div class="pc" style="display:inline-block;vertical-align:top;width:' + cw + '%;max-width:' + (iw + 12) + 'px;box-sizing:border-box;padding:0 6px 16px">' +
+            '<a href="' + l + '"><img src="' + esc(p.foto) + '" width="' + iw + '" alt="' + esc(p.nombre) + '" style="width:100%;height:auto;display:block;background:' + E.linea + '"></a>' +
+            '<p style="margin:9px 0 0;' + F + 'font-size:12.5px;line-height:1.3;font-weight:600;color:' + E.tinta + '">' + (b.num ? '<span style="font-weight:400;font-size:10px;color:' + E.texto + ';opacity:.7">' + (j < 9 ? "0" : "") + (j + 1) + '&nbsp;&nbsp;</span>' : '') + esc(p.nombre) + '</p>' +
+            (p.tag ? '<p style="margin:3px 0 0;' + F + 'font-size:9.5px;letter-spacing:2px;text-transform:uppercase;color:' + E.acento + '">' + esc(p.tag) + '</p>' : '') + '</div>');
+        });
+        o.push('</td></tr>');
+      } else if (b.t === "frase"){
+        var fs = +b.tam || 20;
+        mq.push("." + k + "{font-size:" + Math.round(fs * .8) + "px!important}");
+        o.push('<tr><td class="px" style="padding:22px ' + PX + 'px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="' + k + '" align="' + al(b) + '" style="border-top:1px solid ' + E.linea + ';border-bottom:1px solid ' + E.linea + ';padding:16px 0;' + F + 'font-size:' + fs + 'px;line-height:1.3;font-weight:300;letter-spacing:-.2px;color:' + hex(b.col, E.acento) + ';text-align:' + al(b) + '">' + T(b.txt) + '</td></tr></table></td></tr>');
+      } else if (b.t === "botones"){
+        var bt = [];
+        if (b.b1) bt.push('<a href="' + esc(b.l1 || WEB) + '" style="display:block;background:' + E.tinta + ';color:' + E.fondo + ';' + F + 'font-size:11px;font-weight:600;letter-spacing:2.6px;text-transform:uppercase;padding:16px 14px;text-align:center">' + T(b.b1) + ' &rarr;</a>');
+        if (b.b2) bt.push('<a href="' + esc(b.l2 || WA) + '" style="display:block;border:1px solid ' + E.tinta + ';color:' + E.tinta + ';' + F + 'font-size:11px;font-weight:500;letter-spacing:2.6px;text-transform:uppercase;padding:15px 14px;text-align:center">' + T(b.b2) + '</a>');
+        if (!bt.length) return;
+        var tw = bt.length === 1 ? "60%" : "100%";
+        o.push('<tr><td class="px" align="' + al(b) + '" style="padding:22px ' + PX + 'px 4px"><table role="presentation" class="bw" width="' + tw + '" cellpadding="0" cellspacing="0" style="width:' + tw + '"><tr>' +
+          bt.map(function(x, j){ return '<td class="col" valign="top" width="' + Math.floor(100 / bt.length) + '%" style="padding:0 ' + (j < bt.length - 1 ? "5px" : "0") + ' 8px ' + (j ? "5px" : "0") + '">' + x + '</td>'; }).join("") + '</tr></table></td></tr>');
+      } else if (b.t === "condiciones"){
+        var C2 = (b.items || []).filter(function(x){ return x && (x[0] || x[1]); }); if (!C2.length) return;
+        o.push('<tr><td class="px" style="padding:22px ' + PX + 'px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ' + E.tinta + '"><tr>' +
+          C2.map(function(x, j){ return '<td valign="top" width="' + Math.floor(100 / C2.length) + '%" style="padding:12px ' + (j < C2.length - 1 ? "10px" : "0") + ' 14px ' + (j ? "10px" : "0") + ';' + (j ? "border-left:1px solid " + E.linea + ";" : "") + F + 'font-size:12px;line-height:1.45;color:' + E.texto + '"><span style="display:block;font-size:8.5px;letter-spacing:2.2px;text-transform:uppercase;opacity:.75;margin-bottom:6px">' + T(x[0]) + '</span>' + T(x[1]) + '</td>'; }).join("") + '</tr></table></td></tr>');
+      } else if (b.t === "espacio"){
+        var ha = Math.max(4, Math.min(120, +b.alto || 24));
+        o.push('<tr><td style="height:' + ha + 'px;line-height:' + ha + 'px;font-size:0">&nbsp;</td></tr>');
+      } else if (b.t === "linea"){
+        o.push('<tr><td class="px" style="padding:12px ' + PX + 'px"><div style="height:1px;line-height:1px;font-size:0;background:' + E.linea + '">&nbsp;</div></td></tr>');
+      } else if (b.t === "pie"){
+        o.push('<tr><td align="center" style="padding:30px ' + PX + 'px 28px;' + F + 'font-size:11px;line-height:1.8;color:' + E.texto + '">' +
+          '<img src="' + esc(logo) + '" height="24" alt="Nervo Design" style="height:24px;width:auto;display:inline-block;opacity:.85"><br>' +
+          '<a href="' + WEB + '" style="color:' + E.tinta + '">Catálogo mayorista</a> &nbsp;·&nbsp; <a href="' + WA + '" style="color:' + E.tinta + '">WhatsApp</a> &nbsp;·&nbsp; <a href="' + TIENDA + '" style="color:' + E.tinta + '">Tienda online</a><br>' +
+          'Nervo Design · Tu casa, tu refugio · Córdoba, Argentina<br>' +
+          '<span style="opacity:.8">Te llega este mail porque sos cliente mayorista de Nervo. <a href="' + esc(d.bajaLink || BAJA) + '" style="color:' + E.texto + ';text-decoration:underline">No quiero recibir más mails</a></span></td></tr>');
+      }
+    });
+    var h0 = [];
+    h0.push('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>' + T(d.asunto) + '</title>');
+    h0.push('<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">');
+    h0.push('<style>body{margin:0;padding:0;background:' + E.afuera + '}a{text-decoration:none}img{border:0}@media(max-width:620px){.w{width:100%!important}.px{padding-left:20px!important;padding-right:20px!important}.gp{padding-left:14px!important;padding-right:14px!important}.pc{width:50%!important;max-width:none!important}.col{display:block!important;width:100%!important;padding:0 0 8px!important}.bw{width:100%!important}' + mq.join("") + '}</style></head>');
+    h0.push('<body style="margin:0;padding:0;background:' + E.afuera + '">');
+    if (d.preheader) h0.push('<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:' + E.afuera + '">' + T(d.preheader) + '&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>');
+    h0.push('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + E.afuera + '"><tr><td align="center" style="padding:20px 0">');
+    h0.push('<table role="presentation" class="w" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:' + E.fondo + '">');
+    return h0.join("") + o.join("") + '</table></td></tr></table></body></html>';
+  }
+
+  /* catálogo completo del tablero (con todas las fotos de cada lámpara) */
+  var CAT2 = null;
+  function catalogo2(){
+    if (CAT2) return Promise.resolve(CAT2);
+    return fetch(CATFN, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo: "catalogo" }) }).then(function(r){ return r.json(); }).then(function(j){
+      var L = (j && j.p || []).filter(function(p){ return p && p.nombre && p.activo !== "NO"; }).sort(function(a, b){ return (+a.orden || 999) - (+b.orden || 999); });
+      CAT2 = L.map(function(p){
+        var g = (p.galeria || []).map(function(x){ return x && x.u; }).filter(Boolean);
+        if (!g.length && p.foto) g = [WEB + "/" + p.foto + ".webp"];
+        var bd = String(p.badge || "").toLowerCase();
+        return { id: p.id, nombre: p.nombre, fotos: g, foto: g[0] || "", tag: bd === "nuevo" ? "Nuevo" : bd === "best" ? "Best seller" : "" };
+      }).filter(function(p){ return p.foto; });
+      return CAT2;
+    }).catch(function(){
+      return catalogo().then(function(L){ CAT2 = L.map(function(p){ return { id: p.id, nombre: p.nombre, fotos: [p.foto], foto: p.foto, tag: "" }; }); return CAT2; });
+    });
+  }
+  function porDefecto(L){
+    var n = L.filter(function(p){ return p.tag === "Nuevo"; }), b = L.filter(function(p){ return p.tag === "Best seller"; });
+    var out = n.concat(b); if (out.length < 4) out = out.concat(L.filter(function(p){ return out.indexOf(p) < 0; }));
+    return out.slice(0, 4).map(function(p){ return { id: p.id, nombre: p.nombre, foto: p.foto, tag: p.tag, link: "" }; });
+  }
+  /* el logo "n." en PNG (Gmail no muestra SVG): se arma una vez y se guarda en las fotos de mails */
+  var LOGOPNG = null;
+  function logoPNG(){
+    if (LOGOPNG) return LOGOPNG;
+    LOGOPNG = new Promise(function(ok, mal){
+      var img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = function(){
+        var H = 240, W = Math.round(img.naturalWidth * H / img.naturalHeight) || 284, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+        cv.getContext("2d").drawImage(img, 0, 0, W, H);
+        cv.toBlob(function(bl){
+          var path = "marca/logo-n-" + Date.now().toString(36) + ".png";
+          SB().storage.from("mails").upload(path, bl, { contentType: "image/png", upsert: false }).then(function(r){ if (r.error) return mal(r.error); ok(SB().storage.from("mails").getPublicUrl(path).data.publicUrl); }, mal);
+        }, "image/png");
+      };
+      img.onerror = function(){ mal(new Error("logo")); };
+      img.src = LOGO_N + "?v=1";
+    });
+    LOGOPNG.catch(function(){ LOGOPNG = null; });
+    return LOGOPNG;
+  }
+
+  /* ---------- editor de bloques ---------- */
+  function editorBloques(ef, d, cambio, sec){
+    d.estilo = d.estilo || {}; Object.keys(EST0).forEach(function(k){ if (d.estilo[k] == null) d.estilo[k] = EST0[k]; });
+    if (!d.estilo.logo) logoPNG().then(function(u){ d.estilo.logo = u; cambio(); }, function(){});
+    var ABIERTO = -1;
+
+    function colorIn(lbl, obj, key, def, alCambiar){
+      var l = h("label", null, lbl), w = h("div", "q-col"), sw = h("input"), tx = h("input");
+      sw.type = "color"; tx.type = "text"; tx.placeholder = def; tx.maxLength = 7;
+      function pon(){ var v = hex(obj[key], def); sw.value = v.toLowerCase(); tx.value = obj[key] ? v.toUpperCase() : ""; }
+      sw.oninput = function(){ obj[key] = sw.value.toUpperCase(); tx.value = obj[key]; (alCambiar || cambio)(); };
+      tx.oninput = function(){ var v = hex(tx.value, ""); if (v){ obj[key] = v.toUpperCase(); sw.value = v.toLowerCase(); (alCambiar || cambio)(); } else if (!tx.value.trim()){ obj[key] = ""; sw.value = def.toLowerCase(); (alCambiar || cambio)(); } };
+      pon(); w.append(sw, tx); l.append(w); return l;
+    }
+    function alin(b){
+      var s = h("div", "q-seg q-al");
+      [["izq", "⇤ Izq"], ["centro", "↔ Centro"], ["der", "Der ⇥"]].forEach(function(x){ s.append(btn((b.al || "izq") === x[0] ? "q-on" : "", x[1], function(){ b.al = x[0]; [].forEach.call(s.children, function(c){ c.className = ""; }); this.className = "q-on"; cambio(); })); });
+      var l = h("label", null, "Alineación"); l.append(s); return l;
+    }
+    function tama(b, def){
+      var l = h("label", null, "Tamaño de letra"), w = h("div", "q-num"), i = h("input"); i.type = "number"; i.min = 9; i.max = 80; i.value = b.tam || def;
+      function set(v){ v = Math.max(9, Math.min(80, +v || def)); b.tam = v; i.value = v; cambio(); }
+      i.oninput = function(){ if (+i.value >= 9) { b.tam = +i.value; cambio(); } };
+      w.append(btn("", "−", function(){ set((+i.value || def) - 1); }), i, btn("", "+", function(){ set((+i.value || def) + 1); })); l.append(w); return l;
+    }
+    function txt(l0, b, k, area, ph){ var l = h("label", null, l0), i = area ? h("textarea") : h("input"); if (!area) i.type = "text"; i.value = b[k] || ""; if (ph) i.placeholder = ph; i.oninput = function(){ b[k] = i.value; cambio(); }; l.append(i); return l; }
+
+    // estilo general
+    var s3 = sec("3 · Colores del mail");
+    var g3 = h("div", "q-two");
+    g3.append(colorIn("Fondo del mail", d.estilo, "fondo", EST0.fondo), colorIn("Fondo de afuera", d.estilo, "afuera", EST0.afuera),
+      colorIn("Letra principal", d.estilo, "tinta", EST0.tinta), colorIn("Letra fina y detalles", d.estilo, "acento", EST0.acento),
+      colorIn("Texto común", d.estilo, "texto", EST0.texto), colorIn("Líneas", d.estilo, "linea", EST0.linea));
+    s3.append(g3, h("p", "q-hint", "Escribí el código del color (ej: #F3E8DF) o tocá el cuadradito para elegirlo."));
+
+    // bloques
+    var s4 = sec("4 · Partes del mail", btn("q-sec", "Volver al predeterminado", function(){
+      if (!confirm("¿Volver al diseño predeterminado? Se pierden los cambios de diseño de este mail.")) return;
+      d.bloques = predet(d); d.estilo = clon(EST0); llenarAuto(); pintarB(); cambio(); toast("Listo, volvió al predeterminado");
+    }));
+    var lb = h("div", "q-bl"); s4.append(lb);
+    var add = btn("q-sec q-add", "+ Agregar una parte", function(){
+      var P = popup("¿Qué parte querés sumar?"), g = h("div", "q-tp");
+      ["banner", "titulo", "texto", "productos", "frase", "botones", "condiciones", "espacio", "linea", "logo"].forEach(function(t){
+        var b = btn("", null, function(){ P.p.remove(); d.bloques.push(nuevoBloque(t)); ABIERTO = d.bloques.length - 1; pintarB(); cambio(); });
+        b.append(h("span", null, BQ[t][0]), h("b", null, BQ[t][1])); g.append(b);
+      });
+      P.i.append(g);
+    });
+    s4.append(add, h("p", "q-hint", "Con las flechas cambiás el orden. ⧉ duplica la parte y ✕ la saca."));
+
+    function resumen(b){
+      if (b.t === "titulo") return fechaTxt((b.a || "") + " " + (b.b || ""));
+      if (b.t === "texto" || b.t === "frase") return String(b.txt || "").slice(0, 60);
+      if (b.t === "banner") return b.foto ? (b.pie || "Con foto") + " · " + (b.ancho || 100) + "%" : "Sin foto";
+      if (b.t === "productos") return (b.items || []).length + " lámparas";
+      if (b.t === "botones") return [b.b1, b.b2].filter(Boolean).join(" · ");
+      if (b.t === "condiciones") return (b.items || []).map(function(x){ return x[0]; }).join(" · ");
+      if (b.t === "espacio") return (b.alto || 24) + " px";
+      return "";
+    }
+    function pintarB(){
+      lb.innerHTML = "";
+      d.bloques.forEach(function(b, i){
+        var cd = h("div", "q-bk" + (ABIERTO === i ? " q-op" : "")), hd = h("div", "q-bh");
+        var nm = h("div", "q-bn"); nm.append(h("i", null, (BQ[b.t] || ["?"])[0]), h("b", null, (BQ[b.t] || ["", b.t])[1]), h("small", null, resumen(b)));
+        nm.onclick = function(){ ABIERTO = ABIERTO === i ? -1 : i; pintarB(); };
+        var ac = h("div", "q-ba");
+        ac.append(
+          btn("", "↑", function(){ if (!i) return; var x = d.bloques.splice(i, 1)[0]; d.bloques.splice(i - 1, 0, x); if (ABIERTO === i) ABIERTO = i - 1; pintarB(); cambio(); }),
+          btn("", "↓", function(){ if (i >= d.bloques.length - 1) return; var x = d.bloques.splice(i, 1)[0]; d.bloques.splice(i + 1, 0, x); if (ABIERTO === i) ABIERTO = i + 1; pintarB(); cambio(); }),
+          btn("", "⧉", function(){ d.bloques.splice(i + 1, 0, clon(b)); ABIERTO = i + 1; pintarB(); cambio(); toast("Parte duplicada"); }),
+          btn("", "✕", function(){ if (!confirm("¿Sacar esta parte del mail?")) return; d.bloques.splice(i, 1); ABIERTO = -1; pintarB(); cambio(); }));
+        ac.children[0].title = "Subir"; ac.children[1].title = "Bajar"; ac.children[2].title = "Duplicar"; ac.children[3].title = "Sacar";
+        hd.append(nm, ac); cd.append(hd);
+        if (ABIERTO === i){ var bd = h("div", "q-bb"); campos(b, bd); cd.append(bd); }
+        lb.append(cd);
+      });
+    }
+    function campos(b, bd){
+      if (b.t === "logo"){
+        bd.append(alin(b), txt("Texto al lado del logo (un renglón por línea)", b, "sub", true, "Mayorista\n{Mes} {año}"), h("p", "q-hint", "{Mes} y {año} se completan solos."));
+      } else if (b.t === "banner"){
+        var pv = h("div", "q-drop"); bd.append(pv);
+        function pp(){ pv.innerHTML = ""; if (b.foto){ var im = h("img"); im.src = b.foto; im.style.width = (b.ancho || 100) + "%"; im.style.margin = "0 auto 8px"; pv.append(im); } else pv.append(h("span", null, "Todavía no tiene foto")); }
+        pp();
+        var r1 = h("div", "q-pc");
+        r1.append(btn("", "Elegir del catálogo", function(){ elegirFoto(function(u, p){ b.foto = u; if (p && !b.pie) b.pie = "En tapa · " + p.nombre; pp(); pintarB(); cambio(); }); }),
+          btn("", "Subir una foto", function(){ subir(function(u){ b.foto = u; pp(); cambio(); }); }));
+        bd.append(r1);
+        var l = h("label", null, "Ancho del banner: " + (b.ancho || 100) + "%"), rg = h("input"); rg.type = "range"; rg.min = 30; rg.max = 100; rg.step = 5; rg.value = b.ancho || 100;
+        rg.oninput = function(){ b.ancho = +rg.value; l.firstChild.textContent = "Ancho del banner: " + rg.value + "%"; pp(); cambio(); }; l.append(rg); bd.append(l);
+        bd.append(alin(b), txt("Texto chiquito abajo de la foto (opcional)", b, "pie", false, "En tapa · Colgante Ravenna"), txt("Al tocar la foto va a… (opcional)", b, "link", false, WEB));
+      } else if (b.t === "titulo"){
+        bd.append(txt("Etiqueta chiquita de arriba", b, "et", false, "Catálogo del mes"), txt("Título (letra gruesa)", b, "a", false, "Ya está el catálogo"), txt("Sigue en letra fina (opcional)", b, "b", false, "de {mes}"),
+          alin(b), tama(b, 40));
+        var g = h("div", "q-two"); g.append(colorIn("Color letra gruesa", b, "col", estilo(d).tinta), colorIn("Color letra fina", b, "col2", estilo(d).acento)); bd.append(g);
+        bd.append(h("p", "q-hint", "{nombre} y {mes} se completan solos."));
+      } else if (b.t === "texto"){
+        bd.append(txt("Texto", b, "txt", true, "Hola {nombre}! …"), h("p", "q-hint", "Dejá una línea en blanco para separar párrafos. {nombre} se cambia por el nombre de cada cliente."), alin(b), tama(b, 15), colorIn("Color", b, "col", estilo(d).texto));
+      } else if (b.t === "frase"){
+        bd.append(txt("Frase", b, "txt", false), alin(b), tama(b, 20), colorIn("Color", b, "col", estilo(d).acento));
+      } else if (b.t === "botones"){
+        var g1 = h("div", "q-two"); g1.append(txt("Botón oscuro", b, "b1"), txt("Lleva a", b, "l1", false, WEB));
+        var g2 = h("div", "q-two"); g2.append(txt("Botón claro (opcional)", b, "b2"), txt("Lleva a", b, "l2", false, WA));
+        var at = h("div", "q-pc"); at.append(h("span", "q-hint", "Atajos:"));
+        [["Catálogo", WEB], ["WhatsApp", WA], ["Tienda", TIENDA]].forEach(function(x){ at.append(btn("", x[0], function(){ b.l1 = x[1]; pintarB(); cambio(); })); });
+        bd.append(g1, g2, at, alin(b));
+      } else if (b.t === "condiciones"){
+        var ls = h("div", "q-pl");
+        function pc(){
+          ls.innerHTML = "";
+          b.items.forEach(function(x, j){
+            var r = h("div", "q-ci"), a = h("input"), t = h("input"); a.type = t.type = "text"; a.value = x[0] || ""; t.value = x[1] || ""; a.placeholder = "Título"; t.placeholder = "Texto";
+            a.oninput = function(){ x[0] = a.value; cambio(); }; t.oninput = function(){ x[1] = t.value; cambio(); };
+            r.append(a, t, btn("q-rm", "×", function(){ b.items.splice(j, 1); pc(); cambio(); })); ls.append(r);
+          });
+        }
+        pc(); bd.append(ls, btn("q-sec", "+ Sumar condición", function(){ b.items.push(["", ""]); pc(); cambio(); }));
+      } else if (b.t === "productos"){
+        bd.append(txt("Título de la sección", b, "tit", false, "Selección del mes"));
+        var pl = h("div", "q-pl"); bd.append(pl);
+        function pp2(){
+          pl.innerHTML = "";
+          if (!b.items.length) pl.append(h("p", "q-hint", b.auto ? "Cargando las lámparas del catálogo…" : "Sumá lámparas del catálogo."));
+          b.items.forEach(function(p, j){
+            var r = h("div", "q-pi"), im = h("img"); im.src = p.foto; im.title = "Cambiar foto"; im.style.cursor = "pointer";
+            im.onclick = function(){ elegirFoto(function(u){ p.foto = u; pp2(); cambio(); }, p.id); };
+            var mid = h("div"), nmI = h("input"); nmI.type = "text"; nmI.value = p.nombre || ""; nmI.oninput = function(){ p.nombre = nmI.value; cambio(); };
+            var tg = h("input"); tg.type = "text"; tg.placeholder = "Etiqueta (Nuevo, Best seller…)"; tg.value = p.tag || ""; tg.oninput = function(){ p.tag = tg.value; cambio(); };
+            var fb = btn("q-mini", "Cambiar foto", function(){ elegirFoto(function(u){ p.foto = u; pp2(); cambio(); }, p.id); });
+            mid.append(nmI, tg, fb);
+            var mv = h("div", "q-ba");
+            mv.append(btn("", "↑", function(){ if (!j) return; b.items.splice(j - 1, 0, b.items.splice(j, 1)[0]); pp2(); cambio(); }),
+              btn("", "↓", function(){ if (j >= b.items.length - 1) return; b.items.splice(j + 1, 0, b.items.splice(j, 1)[0]); pp2(); cambio(); }),
+              btn("", "✕", function(){ b.items.splice(j, 1); pp2(); cambio(); }));
+            r.append(im, mid, mv); pl.append(r);
+          });
+        }
+        pp2(); b._pintar = pp2;
+        var sw = h("span", "q-sw" + (b.num ? " q-on" : "")); sw.append(h("i"), h("span", null, "Numerar (01, 02…)"));
+        sw.onclick = function(){ b.num = !b.num; sw.className = "q-sw" + (b.num ? " q-on" : ""); cambio(); };
+        var r2 = h("div", "q-pc"); r2.append(btn("", "+ Sumar lámpara", function(){
+          elegirProd2(function(p){ b.items.push({ id: p.id, nombre: p.nombre, foto: p.foto, tag: p.tag, link: "" }); pp2(); pintarB(); cambio(); });
+        }));
+        bd.append(r2, sw, h("p", "q-hint", "Tocá la foto para elegir otra de esa lámpara. En la compu salen 4 por fila y en el celu 2."));
+      } else if (b.t === "espacio"){
+        var l2 = h("label", null, "Alto: " + (b.alto || 24) + " px"), rg2 = h("input"); rg2.type = "range"; rg2.min = 4; rg2.max = 120; rg2.step = 4; rg2.value = b.alto || 24;
+        rg2.oninput = function(){ b.alto = +rg2.value; l2.firstChild.textContent = "Alto: " + rg2.value + " px"; cambio(); }; l2.append(rg2); bd.append(l2);
+      } else if (b.t === "linea"){
+        bd.append(h("p", "q-hint", "Una línea finita para separar. El color se cambia en \"Colores del mail\" → Líneas."));
+      } else if (b.t === "pie"){
+        bd.append(h("p", "q-hint", "Va solo: logo, links al catálogo, WhatsApp y tienda, y el link para darse de baja (así no es spam)."));
+      }
+    }
+    function subir(listo){
+      var fi = h("input"); fi.type = "file"; fi.accept = "image/*";
+      fi.onchange = function(){ var f = fi.files[0]; if (!f) return; toast("Subiendo foto…"); subirFoto(f).then(function(u){ listo(u); toast("Foto cargada"); }, function(e){ toast("No se pudo subir: " + (e && e.message || e)); }); };
+      fi.click();
+    }
+    function elegirProd2(listo){
+      var P = popup("Elegí una lámpara"), q = h("input"); q.placeholder = "Buscar…"; P.hd.insertBefore(q, P.hd.children[1]);
+      var g = h("div", "q-ig"); P.i.append(g); g.append(h("p", "q-hint", "Cargando catálogo…"));
+      catalogo2().then(function(L){
+        function lleno(){
+          g.innerHTML = ""; var qq = N(q.value);
+          L.filter(function(p){ return !qq || N(p.nombre).indexOf(qq) >= 0; }).forEach(function(p){
+            var b = btn("", null, function(){ P.p.remove(); listo(p); }), im = h("img"); im.src = p.foto; im.loading = "lazy";
+            b.append(im, h("span", null, p.nombre + (p.tag ? " · " + p.tag : ""))); g.append(b);
+          });
+        }
+        q.oninput = lleno; lleno();
+      });
+    }
+    function elegirFoto(listo, idProd){
+      var P = popup(idProd ? "Elegí la foto" : "Elegí una foto del catálogo"), q = h("input"); q.placeholder = "Buscar lámpara…"; P.hd.insertBefore(q, P.hd.children[1]);
+      var g = h("div", "q-ig"); P.i.append(g); g.append(h("p", "q-hint", "Cargando fotos…"));
+      var up = btn("q-sec", "Subir otra", function(){ P.p.remove(); subir(function(u){ listo(u, null); }); }); P.hd.insertBefore(up, P.hd.lastChild);
+      catalogo2().then(function(L){
+        function lleno(){
+          g.innerHTML = ""; var qq = N(q.value);
+          var M = L.filter(function(p){ return qq ? N(p.nombre).indexOf(qq) >= 0 : (idProd ? p.id === idProd : true); });
+          if (!M.length) M = L;
+          M.forEach(function(p){
+            p.fotos.forEach(function(u, k){
+              if (!qq && !idProd && k > 0) return;
+              var b = btn("", null, function(){ P.p.remove(); listo(u, p); }), im = h("img"); im.src = u; im.loading = "lazy";
+              b.append(im, h("span", null, p.nombre + (p.fotos.length > 1 ? " · " + (k + 1) : ""))); g.append(b);
+            });
+          });
+          if (!qq && !idProd) g.append(h("p", "q-hint", "Buscá una lámpara para ver todas sus fotos."));
+        }
+        q.oninput = lleno; lleno();
+      });
+    }
+    function llenarAuto(){
+      var pend = d.bloques.filter(function(b){ return (b.t === "productos" && b.auto && !(b.items || []).length) || (b.t === "banner" && !b.foto && b.auto !== false); });
+      if (!pend.length) return;
+      catalogo2().then(function(L){
+        if (!L.length) return;
+        var def = porDefecto(L), cambiado = false;
+        d.bloques.forEach(function(b){
+          if (b.t === "productos" && b.auto && !(b.items || []).length){ b.items = clon(def); b.auto = false; cambiado = true; if (b._pintar) b._pintar(); }
+          else if (b.t === "banner" && !b.foto && b.auto !== false){
+            var p = L.filter(function(x){ return x.id === (def[0] || {}).id; })[0] || L[0];
+            b.foto = p.fotos[1] || p.fotos[0]; b.pie = b.pie || "En tapa · " + p.nombre; b.auto = false; cambiado = true;
+          }
+        });
+        if (cambiado){ pintarB(); cambio(); }
+      });
+    }
+    pintarB(); llenarAuto();
+  }
 
   /* ---------- datos ---------- */
   function cargar(){
@@ -465,7 +891,11 @@
     campo(s2, "Asunto (lo primero que ven en la bandeja)", "asunto", "text", "Ej: Sumamos novedades al catálogo 🤎", "Podés usar {nombre} y {mes}. Cortito: menos de 50 letras se lee entero en el celu.");
     campo(s2, "Texto de vista previa", "preheader", "text", "Aparece al lado del asunto en Gmail");
 
-    // 3. banner
+    // 3. diseño por bloques
+    if (!d.bloques || !d.bloques.length){ d.bloques = predet(d); d.estilo = d.estilo || clon(EST0); setTimeout(cambio, 0); }
+    editorBloques(ef, d, cambio, sec);
+    if (!d.bloques) {
+    // (diseño anterior, queda guardado pero ya no se muestra)
     var s3 = sec("3 · Foto del banner");
     var dr = h("div", "q-drop"), fi = h("input"); fi.type = "file"; fi.accept = "image/*"; fi.style.display = "none";
     function pintarBanner(){ dr.innerHTML = ""; var b = banner(d); if (b){ var im = h("img"); im.src = b; dr.append(im, h("span", null, "Tocá o arrastrá otra foto para cambiarla")); } else dr.append(h("span", null, "📷 Tocá acá o arrastrá la foto del banner (ideal horizontal, 1200 × 600)")); }
@@ -539,9 +969,12 @@
     var s8 = sec("8 · Pie del mail");
     s8.append(h("p", "q-hint", "Va solo: links al catálogo, WhatsApp y tienda, y el link para darse de baja (así no es spam). Si alguien se da de baja, apagalo en Destinatarios."));
 
+    }
+    function conLogo(f){ if ((d.estilo || {}).logo) return f(); toast("Preparando el logo…"); logoPNG().then(function(u){ d.estilo.logo = u; guardarYa(); f(); }, function(){ f(); }); }
     // prueba
     pru.onclick = function(){
       if (!/@/.test(SOY)){ toast("No encontré tu mail"); return; }
+      if (!(d.estilo || {}).logo) return conLogo(function(){ pru.click(); });
       guardarYa(); pru.disabled = true; pru.textContent = "Mandando…";
       var ej = ejemplo(d);
       function fin(ok){ pru.disabled = false; pru.textContent = "✉ Mandarme una prueba"; toast(ok ? "Prueba enviada a " + SOY : "No se pudo mandar la prueba"); if (ok){ d.historial.unshift({ f: hoy(), n: 1, prueba: true, por: SOY, para: SOY }); guardar(row); } }
@@ -555,6 +988,7 @@
       var L = destinatarios(d).filter(conMail);
       if (!L.length){ toast("Esta campaña no tiene a quién mandarle"); return; }
       if (!d.asunto){ toast("Falta el asunto"); return; }
+      if (!(d.estilo || {}).logo) return conLogo(function(){ env.click(); });
       if (!window.confirm("¿Mandar \"" + reemplazar(d.asunto, L[0]) + "\" a " + L.length + " cliente" + (L.length > 1 ? "s" : "") + " ahora?\n\nSale desde nervodesignmayorista@gmail.com.")) return;
       guardarYa(); env.disabled = true; pru.disabled = true;
       var ok = 0, err = 0, i = 0, cuota = false, N = /\{nombre\}/.test(d.asunto) ? 1 : 20; /* si el asunto lleva el nombre, va de a uno */
