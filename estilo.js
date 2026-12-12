@@ -289,6 +289,12 @@
     var cal = list.querySelector(".pz-cal"), asd = list.querySelector(":scope > aside.cal");
     if (!cal && asd){ cal = el("section", "pz-c pz-cal"); cal.appendChild(asd); }
     if (cal && R.firstChild !== cal) R.insertBefore(cal, R.firstChild);
+    /* si el calendario no quedó a la derecha, lo busca donde esté; si no existe, le pide al tablero que lo vuelva a dibujar */
+    if (!R.querySelector(".pz-cal aside.cal")){
+      var any = [].filter.call(list.querySelectorAll("aside.cal"), function(a){ return !R.contains(a); })[0];
+      if (any){ var sec = any.closest(".pz-cal"); if (!sec){ sec = el("section", "pz-c pz-cal"); any.parentNode.insertBefore(sec, any); sec.appendChild(any); } R.insertBefore(sec, R.firstChild); }
+      else if (window.__nv && window.__nv.render && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") && Date.now() - (window.__nvCalRe || 0) > 15000){ window.__nvCalRe = Date.now(); setTimeout(function(){ try { window.__nv.render(); } catch(e){} }, 0); }
+    }
     pagos(R, list);
     var F = H.querySelector(".nvh3-full"); if (!F){ F = el("div", "nvh3-full"); H.appendChild(F); }
     poner(F, list.querySelector(".nvpk"));
