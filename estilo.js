@@ -391,3 +391,57 @@
   setInterval(function(){ try { poner(); } catch(e){} }, 1500);
   try { poner(); } catch(e){}
 })();
+
+/* Pagos: cada pago dice siempre quién lo cargó y desde dónde (a mano, con Luci o #movimientos) */
+(function(){
+  if (window.__nvQuienPago) return; window.__nvQuienPago = 1;
+  var s = document.createElement("style"); s.id = "nvtema-keep";
+  s.textContent = ".nvqp{display:inline-block;margin-left:8px;font-size:11.5px;font-weight:500;border-radius:999px;padding:2px 9px;white-space:nowrap;vertical-align:1px;font-style:normal}" +
+    ".nvqp.euge{background:#FCE4EE;color:#8E3C5E}.nvqp.pau{background:#E3EDF6;color:#46627B}.nvqp.nn{background:#F3F0EB;color:#6E675E}" +
+    ".nvqp b{font-weight:600}.nfi-pgr .nvqp{margin-left:6px}";
+  document.head.appendChild(s);
+  var NOM = { euge: "Euge", pau: "Pau", luci: "Luci" };
+  function f2(n){ return String(n).padStart(2, "0"); }
+  function fShort(v){ var p = String(v || "").split("-"); return p.length === 3 ? f2(+p[2]) + "/" + f2(+p[1]) + "/" + String(p[0]).slice(2) : String(v || ""); }
+  function fCorta(v){ var p = String(v || "").split("-"); return p.length === 3 ? (+p[2]) + "/" + (+p[1]) : String(v || ""); }
+  function money(n){ var v = Number(n) || 0; return "$ " + v.toLocaleString("es-AR", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+  function plata(n){ return "$ " + Math.round(Number(n) || 0).toLocaleString("es-AR"); }
+  function origen(nota){ var n = String(nota || ""); if (/desde\s*luci/i.test(n)) return "luci"; if (/#?movimientos/i.test(n)) return "mov"; return "mano"; }
+  function etiqueta(p){
+    var q = String(p.por || "").toLowerCase(), o = origen(p.nota), quien = NOM[q] || "";
+    var t = o === "luci" ? (quien ? "Cargó " + quien + " con Luci" : "Cargado con Luci") : o === "mov" ? (quien ? "Aprobó " + quien + " · #movimientos" : "Desde #movimientos") : (quien ? "Cargó " + quien + " · a mano" : "Sin dato de quién lo cargó");
+    return { t: t, c: q === "euge" || q === "pau" ? q : "nn" };
+  }
+  function chip(host, e){
+    var c = host.querySelector(":scope > .nvqp");
+    if (c && c.textContent === e.t) return;
+    if (!c){ c = document.createElement("em"); host.appendChild(c); }
+    c.className = "nvqp " + e.c; c.textContent = e.t;
+  }
+  function correr(){
+    var S = window.__nv && window.__nv.S; if (!S) return;
+    var rows = document.querySelectorAll(".tc-r.pg");
+    if (rows.length){
+      var M = {};
+      (S.tejedoras || []).forEach(function(t){ (t.pagos || []).forEach(function(p){ var k = fShort(p.fecha) + "|" + money(p.monto) + "|💵 Pago" + (p.nota ? " · " + p.nota : ""); if (!M[k]) M[k] = p; }); });
+      rows.forEach(function(r){
+        var sm = r.querySelector(":scope > small"), tt = r.querySelector(":scope > .tc-t"), mm = r.querySelector(":scope > .tc-m"); if (!sm || !tt || !mm) return;
+        var base = (tt.firstChild && tt.firstChild.nodeType === 3) ? tt.firstChild.textContent : tt.textContent;
+        var p = M[sm.textContent + "|" + mm.textContent + "|" + base]; if (p) chip(tt, etiqueta(p));
+      });
+    }
+    var pr = document.querySelectorAll(".nfi-pgr");
+    if (pr.length){
+      var P = {};
+      (S.proveedores || []).forEach(function(v){ (v.pedidos || []).forEach(function(d){ (d.pagos || []).forEach(function(p){ var k = fCorta(p.fecha) + "|" + plata(p.monto) + "|" + (NOM[p.por] || p.por || ""); if (!P[k]) P[k] = p; }); }); });
+      pr.forEach(function(r){
+        var sp = r.querySelectorAll(":scope > span"); if (sp.length < 3) return;
+        var who = sp[2].getAttribute("data-nvwho");
+        if (who == null){ who = sp[2].textContent.trim(); sp[2].setAttribute("data-nvwho", who); if (sp[2].firstChild && sp[2].firstChild.nodeType === 3) sp[2].firstChild.textContent = ""; }
+        var p = P[sp[0].textContent + "|" + sp[1].textContent + "|" + who] || { por: String(who).toLowerCase(), nota: "" };
+        chip(sp[2], etiqueta(p));
+      });
+    }
+  }
+  setInterval(function(){ try { correr(); } catch(e){} }, 1200);
+})();
