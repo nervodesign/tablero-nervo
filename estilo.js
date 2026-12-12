@@ -242,15 +242,19 @@
       if (!/debe|grass|pag|venc/i.test(hh) || /resumen/i.test(hh)) return;
       [].forEach.call(s.querySelectorAll("button.mini"), function(m){ minis.push(m); });
     });
-    var tot = 0, html = minis.map(function(m){
+    var tot = 0, noms = [], html = minis.map(function(m){
       var t = txt(m.querySelector(".mt b")), sub = txt(m.querySelector(".mt > span")), mv = txt(m.querySelector(".mv"));
       var i = t.indexOf(":"); if (i > 0){ sub = [t.slice(i + 1).trim(), sub].filter(Boolean).join(" · "); t = t.slice(0, i); }
-      tot += +(mv.replace(/[^\d]/g, "")) || 0;
+      tot += +(mv.replace(/[^\d]/g, "")) || 0; noms.push(t);
       return '<div class="nvg-r"><div><b>' + esc(t) + '</b><small>' + esc(sub) + '</small></div><strong>' + esc(mv) + '</strong></div>';
     }).join("") || '<div class="nvg-v">No hay pagos para esta semana.</div>';
     var h = tot ? "$ " + tot.toLocaleString("es-AR") : "";
     if (P.__k !== h + html){ P.__k = h + html; P.querySelector(".nvp-h span").textContent = h; P.querySelector(".nvg-ls").innerHTML = html; }
     [].forEach.call(P.querySelectorAll(".nvg-r"), function(r, i){ r.__src = minis[i]; });
+    /* el número de "A pagar en 7 días" sale de esta misma lista, así dicen lo mismo */
+    var k2 = document.querySelector("#nvHoy .nvh3-kpis .nvk.k2");
+    var kb = "$ " + tot.toLocaleString("es-AR"), ks = noms.length ? (noms.length === 1 ? noms[0] : noms.slice(0, -1).join(", ") + " y " + noms[noms.length - 1]) : "nada para pagar esta semana"; window.__nvPagTot = { b: kb, s: ks };
+    if (k2){ if (k2.children[1].textContent !== kb) k2.children[1].textContent = kb; var kp = k2.querySelector("span"); if (kp && kp.textContent !== ks) kp.textContent = ks; }
   }
   function armar(){
     var list = document.getElementById("list");
@@ -274,7 +278,7 @@
     /* fila de 4 números */
     var K = H.querySelector(".nvh3-kpis");
     kpi(K, "k1", list.querySelector(".nvh-k.hp-lila"), "Para hoy", "b", function(s){ return txt(s.querySelector(":scope > span:not(.hp-kt)")); });
-    kpi(K, "k2", list.querySelector(".nvh-k.hp-rosa"), "A pagar en 7 días", "b", function(s){ return txt(s.querySelector(":scope > span:not(.hp-kt)")); });
+    kpi(K, "k2", list.querySelector(".nvh-k.hp-rosa"), "A pagar en 7 días", function(s){ return window.__nvPagTot ? window.__nvPagTot.b : txt(s.querySelector("b")); }, function(s){ return window.__nvPagTot ? window.__nvPagTot.s : txt(s.querySelector(":scope > span:not(.hp-kt)")); });
     function parte(re){ var x = [].filter.call(list.querySelectorAll(".nvh-split > div"), function(y){ return re.test(txt(y.querySelector("small"))); })[0]; return x ? txt(x.querySelector("b")) : ""; }
     var k3 = kpi(K, "k3", list.querySelector(".nvh-hero"), "Facturado " + MES[d.getMonth()], ".nvh-big", function(){ var mi = parte(/minorista/i), ma = parte(/mayorista/i); return [mi && "minorista " + mi, ma && "mayorista " + ma].filter(Boolean).join(" · "); });
     var ch = k3.querySelector("em"), cht = txt(list.querySelector(".nvh-hero .nvh-chip")); if (!ch){ ch = el("em"); k3.insertBefore(ch, k3.children[2]); } if (ch.textContent !== cht) ch.textContent = cht;
