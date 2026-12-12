@@ -1127,12 +1127,19 @@
       (LA.length ? "Hoy tengo " + LA.length + (LA.length === 1 ? " cosa" : " cosas") + " para ustedes." : "Hoy no hay nada trabado ✓") + '</p></div></div>';
     h += vRutina() + '<div class="nlu-sec">Lo que necesito de ustedes</div>';
     if (!LA.length) h += '<div class="nlu-empty">Todo en orden. Cuando algo se trabe, te aviso acá y en el chat.</div>';
-    h += '<div class="nlu-msgs">' + LA.map(function(a, i){
-      var c = ECO[a.c] || ECO.pedido;
-      return '<div class="nlu-msg"><div class="nlu-dot" style="background:' + c[0] + '">' + a.ic + '</div><div class="t">' + a.t + '<small>' + esc(a.sub) + '</small></div><div class="bt">' +
-        a.b.map(function(b){ return '<button class="nlu-btn ' + b[2] + '" data-a="lu-do" data-i="' + i + '" data-x="' + b[0] + '">' + b[1] + '</button>'; }).join("") +
-        '<button class="nlu-btn ghost" data-a="lu-do" data-i="' + i + '" data-x="sabe" title="Luci no lo avisa más (si cambia algo, vuelve a avisar)">Ya lo sabemos</button>' +
-        '<button class="nlu-btn ghost" data-a="lu-do" data-i="' + i + '" data-x="mas" title="Cambiar o dejar para mañana">⋯</button></div></div>';
+    /* una sola pregunta por proveedor: si tiene varios pedidos iguales, van adentro de la misma tarjeta */
+    function luBts(a, i){
+      return a.b.map(function(b){ return '<button class="nlu-btn ' + b[2] + '" data-a="lu-do" data-i="' + i + '" data-x="' + b[0] + '">' + b[1] + '</button>'; }).join("") +
+        '<button class="nlu-btn ghost" data-a="lu-do" data-i="' + i + '" data-x="todavia" title="Te vuelvo a preguntar el próximo martes o jueves">Todavía no</button>' +
+        '<button class="nlu-btn ghost" data-a="lu-do" data-i="' + i + '" data-x="mas" title="Elegir en qué estado está">Cambiar estado</button>';
+    }
+    var LG = [], LGi = {};
+    LA.forEach(function(a, i){ var k = (a.pv && a.pv.id) + "|" + a.c + "|" + a.t; if (LGi[k] == null){ LGi[k] = LG.length; LG.push({ a: a, is: [] }); } LG[LGi[k]].is.push(i); });
+    h += '<div class="nlu-msgs">' + LG.map(function(g){
+      var a = g.a, c = ECO[a.c] || ECO.pedido, dot = '<div class="nlu-dot" style="background:' + c[0] + '">' + a.ic + '</div>';
+      if (g.is.length === 1) return '<div class="nlu-msg">' + dot + '<div class="t">' + a.t + '<small>' + esc(a.sub) + '</small></div><div class="bt">' + luBts(a, g.is[0]) + '</div></div>';
+      return '<div class="nlu-msg nlu-grp">' + dot + '<div class="t">' + a.t + ' <span class="nlu-gn">' + g.is.length + ' pedidos</span>' +
+        g.is.map(function(i){ var x = LA[i]; return '<div class="nlu-gr"><small>' + esc(x.sub) + '</small><div class="bt">' + luBts(x, i) + '</div></div>'; }).join("") + '</div></div>';
     }).join("") + '</div>';
     h += '<div class="nlu-sec">Cómo vienen los pedidos <span>Tocá uno para cambiar su estado</span></div><div class="nlu-cols">';
     var mes = Date.now() - 30 * 864e5;
@@ -1178,6 +1185,7 @@
       else if (k === "retiro"){ var f = fichaDe(pv); if (f._ps) toast("Falta la ficha de " + pv.proveedor + " para armar el retiro"); else retiro(f); }
       else if (k === "mas") sheetEtapa(pv, d);
       else if (k === "sabe"){ sabeMarcar(pv, d); toast("Listo, Luci no lo avisa más. Si cambia algo, te vuelve a avisar"); }
+      else if (k === "todavia"){ var nx = new Date(); nx.setHours(12, 0, 0, 0); do { nx.setDate(nx.getDate() + 1); } while (nx.getDay() !== 2 && nx.getDay() !== 4); var hs = new Date(nx.getTime() - 864e5).toISOString().slice(0, 10); d.luciZz = hs; lsbGuardar("zz-", d, { hasta: hs }); toast("Dale, te vuelvo a preguntar el " + ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][nx.getDay()] + " " + nx.getDate() + "/" + (nx.getMonth() + 1)); }
       return true;
     }
     return false;
@@ -1872,6 +1880,24 @@
     ejecutar(m.acc).then(function(t){ luci(t); }, function(e){ luci("No pude guardarlo 🙈 (" + (e && e.message || e) + ")"); });
   }
 
+  /* ¿ese pago ya está cargado? (mismo monto, a la misma persona o proveedor, con 3 días de diferencia como mucho) */
+  function yaPagado(acc, creado){
+    var b = acc && acc.b; if (!b || !(+b.monto > 0)) return null;
+    var L = [], f0 = new Date(creado || Date.now()).getTime();
+    if (acc.cmd === "pagotej"){ var t = (ST().tejedoras || []).find(function(x){ return x.id === b.tej; }); L = (t && t.pagos) || []; }
+    else if (acc.cmd === "pago" || acc.cmd === "pagopv"){ var pv = provs().find(function(p){ return p.id === b.pv; }); if (pv) pedidosDe(pv).forEach(function(d){ L = L.concat(d.pagos || []); }); }
+    else return null;
+    return L.find(function(p){ var f = new Date(String(p.fecha || "") + "T12:00:00").getTime(); return Math.round(+p.monto) === Math.round(+b.monto) && !isNaN(f) && Math.abs(f - f0) <= 3 * 864e5; }) || null;
+  }
+  var LUDUP = {};
+  function luDup(m){
+    if (!m || !m.acc || m.acc.tipo !== "cmd" || m.est) return false;
+    var p = yaPagado(m.acc, m.creado); if (!p) return false;
+    if (!LUDUP[m.id] && sb()){ LUDUP[m.id] = 1; var q = String(p.por || "").toLowerCase(), who = q === "pau" ? "Pau" : q === "euge" ? "Euge" : "";
+      m.est = "no"; m.porResp = "luci"; m.resAt = Date.now(); m.cambiado = Date.now(); m.dup = "Ya estaba cargado" + (who ? " por " + who : "") + (p.fecha ? " el " + fcorta(p.fecha) : "") + ", no lo cargué de nuevo";
+      sb().from("registros").upsert({ tabla: "chat", id: m.id, data: m, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id" }).then(function(){}, function(){}); }
+    return true;
+  }
   /* ---- aprobaciones desde #movimientos ---- */
   var LCMOV = 0;
   function lcMovs(){
@@ -1885,6 +1911,7 @@
         if (!pv){
           var tm = null; (ST().tejedoras || []).some(function(t){ var k = nrm(t.nombre).split(" ")[0]; if (k.length > 2 && nrm(txt).split(" ").indexOf(k) >= 0){ tm = tejPor(k); return true; } return false; });
           if (!tm) return; var idt = "luci-mv-" + mv.id;
+          if (yaPagado({ cmd: "pagotej", b: { tej: tm.id, monto: +mv.monto } }, mv.creado)) return;
           sb().from("registros").select("id").eq("tabla", "chat").eq("id", idt).then(function(x){
             if (x.error || (x.data && x.data.length)) return;
             var now = Date.now(), data = { id: idt, adj: [], por: "luci", reac: {}, canal: "luci", texto: "Vi en #movimientos un pago de " + plata(mv.monto) + " a " + tm.nombre + " " + tjIco(tm) + "\n¿Lo cargo en su cuenta de Equipo?", creado: now, borrado: false, cambiado: now, acc: { tipo: "cmd", cmd: "pagotej", b: { tej: tm.id, monto: +mv.monto, nota: "desde #movimientos" } } };
@@ -1893,6 +1920,7 @@
           return;
         }
         var cps2 = pedsPreg(pv), d = pedsPago(pv)[0] || pedAbierto(pv); if (!d) return;
+        if (yaPagado({ cmd: "pagopv", b: { pv: pv.id, monto: +mv.monto } }, mv.creado)) return;
         var id = "luci-mv-" + mv.id;
         sb().from("registros").select("id").eq("tabla", "chat").eq("id", id).then(function(x){
           if (x.error || (x.data && x.data.length)) return;
@@ -1945,6 +1973,7 @@
     ".nlu-chon .chmain{visibility:hidden}"
   ].join("\n");
   (function(){ var s = document.createElement("style"); s.textContent = LCSS; document.head.appendChild(s); })();
+  (function(){ var s = document.createElement("style"); s.textContent = ".nlu-msg.nlu-grp{align-items:flex-start}.nlu-msg.nlu-grp .t{flex:1;min-width:0}.nlu-gn{font-size:12px;font-weight:500;color:#8E877E;background:#F3F0EB;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:2px}.nlu-gr{display:flex;align-items:center;gap:10px;justify-content:space-between;border-top:1px solid #F0EDE8;padding-top:9px;margin-top:9px}.nlu-gr small{flex:1;min-width:0;margin:0!important}.nlu-gr .bt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}@media(max-width:900px){.nlu-gr{flex-direction:column;align-items:stretch}}"; document.head.appendChild(s); })();
   function hora(t){ var d = new Date(t || Date.now()); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
   function lcBt(m){
     var a = m.acc, bt = "";
@@ -1959,7 +1988,7 @@
         else if (a.tipo === "visto") bt = '<div class="bt">' + LUMOT.map(function(t, k){ return '<button data-lc="' + m.id + '" data-x="ok" data-i="' + k + '">' + t + '</button>'; }).join("") + '</div>';
         else if (a.tipo === "pedok") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Ya lo pedimos ✓</button><button data-lc="' + m.id + '" data-x="tarea">📝 Crear tarea</button><button data-lc="' + m.id + '" data-x="no">Todavía no</button></div>';
         else bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Sí, cargalo</button><button data-lc="' + m.id + '" data-x="no">No</button></div>';
-      } else if (a && m.est) bt = luQuien(m) + '<div class="est">' + (a.tipo === "grass" ? (m.est === "ok" ? "✓ Listo" : "✓ No vino nada para stock") : a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : m.est === "tarea" ? "✓ Tarea creada" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.elegido ? "⏰ " + esc(m.elegido) + " — vuelvo a preguntar en 3 días" : m.est === "ok" ? "✓ Visto — no aviso más" : "⏰ Te aviso en 3 días") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? "✓ Aprobado" : "✕ Cancelado") + '</div>';
+      } else if (a && m.est) bt = luQuien(m) + '<div class="est">' + (a.tipo === "grass" ? (m.est === "ok" ? "✓ Listo" : "✓ No vino nada para stock") : a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : m.est === "tarea" ? "✓ Tarea creada" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.elegido ? "⏰ " + esc(m.elegido) + " — vuelvo a preguntar en 3 días" : m.est === "ok" ? "✓ Visto — no aviso más" : "⏰ Te aviso en 3 días") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? "✓ Aprobado" : m.dup ? "✓ " + esc(m.dup) : "✕ Cancelado") + '</div>';
     return bt;
   }
   function lcPintar(){
@@ -3374,7 +3403,7 @@
   ].join(""); document.head.appendChild(s); })();
   /* ===================== Panel de Luci ===================== */
   function luNom(x){ return x === "pau" ? "Pau" : x === "euge" ? "Euge" : (x || ""); }
-  function luQuien(m){ return m.porResp ? '<div class="lu-qr">Lo respondió ' + esc(luNom(m.porResp)) + (m.resAt ? " · " + hora(m.resAt) + (new Date(m.resAt).toDateString() !== new Date().toDateString() ? " del " + new Date(m.resAt).getDate() + "/" + (new Date(m.resAt).getMonth() + 1) : "") : "") + '</div>' : ""; }
+  function luQuien(m){ if (m.dup) return '<div class="lu-qr">✓ ' + esc(m.dup) + '</div>'; return m.porResp ? '<div class="lu-qr">Lo respondió ' + esc(luNom(m.porResp)) + (m.resAt ? " · " + hora(m.resAt) + (new Date(m.resAt).toDateString() !== new Date().toDateString() ? " del " + new Date(m.resAt).getDate() + "/" + (new Date(m.resAt).getMonth() + 1) : "") : "") + '</div>' : ""; }
   function luVisible(){ return V.vista === "luci" && ROOT && ROOT.isConnected; }
   function luRepintar(){ if (!luVisible()) return; var ae = document.activeElement; if (ae && ROOT.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return; pintar(); }
   /* renglones de pedidos: sacar marcas de tildado y formato */
@@ -3492,7 +3521,7 @@
     if (!LUD.ska){ LUD.ska = true; try { skaCargar().then(function(){ luRepintar(); }); } catch(e){} }
     var ic = viejo.indexOf('<div class="nlu-sec">Cómo vienen los pedidos'), cols = ic >= 0 ? viejo.slice(ic) : "";
     var ia = viejo.indexOf('<div class="nlu-msgs">'), alerts = ia >= 0 && ic > ia ? viejo.slice(ia, ic) : "";
-    var P = (LC.msgs || []).filter(function(m){ return m.por === "luci" && m.acc && !m.est && m.acc.tipo !== "seg" && m.acc.tipo !== "conteo"; });
+    var P = (LC.msgs || []).filter(function(m){ return m.por === "luci" && m.acc && !m.est && m.acc.tipo !== "seg" && m.acc.tipo !== "conteo" && !luDup(m); });
     var H = (LC.msgs || []).filter(function(m){ return m.por === "luci" && m.acc && m.est && m.porResp && (Date.now() - (m.resAt || 0)) < 2 * 864e5; }).slice(-3).reverse();
     var c0 = !ST0.f && hoyISO() >= "2026-12-01";
     var nA = (LA || []).length + (c0 ? 1 : 0), nNec = P.length + nA, E = luEsperando(), W = luSemana(), me = soy(), hoy = new Date();
