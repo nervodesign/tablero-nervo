@@ -168,6 +168,7 @@
     document.body.append(cap); requestAnimationFrame(function(){ cap.classList.add("on"); });
   }
   function emitidasAnio(cu){ var y = new Date().getFullYear() + "-"; var t = manualesAnio(cu); Object.keys(F).forEach(function(k){ var f = F[k]; if (f.cuenta === cu && f.estado === "emitida" && !f.nc && String(f.emitida_at || "").slice(0, 5) === y) t += Number(f.total) || 0; }); return t; }
+  function emitidasDe(cu, key){ var t = manuales(cu).filter(function(m){ return String(m.fecha || "").slice(0, 7) === key; }).reduce(function(s, m){ return s + Number(m.monto); }, 0); Object.keys(F).forEach(function(k){ var f = F[k]; if (f.cuenta === cu && f.estado === "emitida" && !f.nc && f.mes === key) t += Number(f.total) || 0; }); return t; }
   function emitidasMes(cu){ var t = manualesMes(cu); Object.keys(F).forEach(function(k){ var f = F[k]; if (f.cuenta === cu && f.estado === "emitida" && !f.nc && f.mes === MES) t += Number(f.total) || 0; }); return t; }
 
   /* ---------- documento (factura / remito) ---------- */
@@ -426,6 +427,18 @@
       var d = Object.assign({}, CFG[o[0]] || {}), box = h("section", "nvf-cfgb");
       box.append(h("h3", null, o[1]));
       function c(lab, k, ph, tipo){ var w = h("label", "nvf-fl"); w.append(h("span", null, lab)); var i = h("input", "nvf-in"); i.type = tipo || "text"; i.placeholder = ph || ""; i.value = d[k] == null ? "" : d[k]; i.onchange = function(){ d[k] = tipo === "money" ? num(i.value) : i.value.trim(); if (tipo === "money") i.value = d[k] ? plata(d[k]) : ""; guardarCfg(o[0], d).then(function(){ toast("Guardado ✓"); }); }; if (tipo === "money"){ i.type = "text"; i.inputMode = "decimal"; i.value = d[k] ? plata(d[k]) : ""; } w.append(i); box.append(w); }
+      var wt = h("label", "nvf-fl"); wt.append(h("span", null, "El tope es…")); var st = h("select", "nvf-in"); [["anio", "Anual (todo el año)"], ["mes", "Mensual (vuelve a empezar cada mes)"]].forEach(function(x){ var op = h("option", null, x[1]); op.value = x[0]; st.append(op); }); st.value = d.topeTipo === "mes" ? "mes" : "anio"; st.onchange = function(){ d.topeTipo = st.value; gm.style.display = st.value === "mes" ? "" : "none"; guardarCfg(o[0], d).then(function(){ toast("Guardado"); }); }; wt.append(st); box.append(wt);
+      var gm = h("div", "nvf-topm"); gm.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:4px 0 10px"; gm.style.display = st.value === "mes" ? "grid" : "none";
+      var yHoy = new Date().getFullYear(), yT = new Date().getMonth() === 11 ? yHoy + 1 : yHoy; d.topes = d.topes || {};
+      function grilla(){
+        gm.replaceChildren();
+        var hd2 = h("div"); hd2.style.cssText = "grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:#8E877E";
+        hd2.append(h("span", null, "Tope de cada mes (lo que diga el contador)"));
+        var sy = h("select", "nvf-in"); sy.style.cssText = "width:auto;padding:4px 8px"; [yHoy, yHoy + 1].forEach(function(y){ var op = h("option", null, String(y)); op.value = String(y); sy.append(op); }); sy.value = String(yT); sy.onchange = function(){ yT = Number(sy.value); grilla(); }; hd2.append(sy); gm.append(hd2);
+        MESES.forEach(function(nm, i){ var key = yT + "-" + String(i + 1).padStart(2, "0"), w2 = h("label", "nvf-fl"); w2.append(h("span", null, nm + " " + yT)); var i2 = h("input", "nvf-in"); i2.placeholder = "$"; i2.value = d.topes[key] ? plata(d.topes[key]) : ""; i2.onchange = function(){ var n = num(i2.value); if (n) d.topes[key] = n; else delete d.topes[key]; i2.value = n ? plata(n) : ""; guardarCfg(o[0], d).then(function(){ toast("Guardado"); }); }; w2.append(i2); gm.append(w2); });
+      }
+      grilla();
+      box.append(gm);
       c("Tope de facturación", "tope", "Ej: $ 30.000.000", "money");
       c("Ya facturado este año fuera de la app", "previo", "Lo que facturaste antes por ARCA", "money");
       c("Razón social / Nombre", "razon", "Como figura en ARCA");
@@ -474,14 +487,21 @@
       var pend = V.filter(function(x){ var f = F[x.id]; var c = (f && f.cuenta) || x.cuenta; return c === cu && !(f && f.estado === "emitida"); }).reduce(function(s, x){ var f = F[x.id]; return s + (f ? totalDe(f) : x.monto); }, 0);
       var c = h("div", "nvf-tope " + cu);
       var hd = h("div", "nvf-toph"); hd.append(h("b", null, o[1]), h("span", null, (cfg.conectado || ARCA_LISTO[cu]) ? "ARCA conectado ✓" : "ARCA sin conectar"));
-      var pct = tope ? Math.min(100, Math.round(anio / tope * 100)) : 0;
+      var mensual = cfg.topeTipo === "mes", base = mensual ? mes : anio;
+      if (mensual && cfg.topes && Number(cfg.topes[MES])) tope = Number(cfg.topes[MES]);
+      var pct = tope ? Math.min(100, Math.round(base / tope * 100)) : 0;
       var bar = h("div", "nvf-bar"); var fill = h("i"); fill.style.width = pct + "%"; if (pct >= 90) bar.classList.add("alto"); bar.append(fill);
       var ks = h("div", "nvf-ks");
-      function k(l, v, cls){ var e = h("div", cls || ""); e.append(h("small", null, l), h("b", null, v)); ks.append(e); }
-      k("Facturado en " + MESES[Number(mm[1]) - 1], plata(mes)); k("Para facturar", plata(pend), "pe"); k("En el año", plata(anio));
-      k(tope ? "Te queda hasta el tope" : "Tope", tope ? plata(Math.max(0, tope - anio)) : "Sin definir", tope && tope - anio < tope * .1 ? "al" : "ok");
+      function k(l, v, cls, ex){ var e = h("div", cls || ""); e.append(h("small", null, l), h("b", null, v)); if (ex){ var x = h("span", "nvf-ex", ex); x.style.cssText = "display:block;font-size:12px;color:#8E877E;margin-top:4px;line-height:1.35"; e.append(x); } ks.append(e); }
+      var mi = Number(mm[1]) - 1, mN = MESES[mi].toLowerCase(), yN = Number(mm[0]), pK = mi === 0 ? (yN - 1) + "-12" : yN + "-" + String(mi).padStart(2, "0"), pN = MESES[mi === 0 ? 11 : mi - 1].toLowerCase(), prev = emitidasDe(cu, pK), queda = Math.max(0, tope - base);
+      k("Ya facturado en " + mN, plata(mes), "", "facturas que ya se hicieron este mes");
+      k("Ventas de " + mN + " sin facturar", plata(pend), "pe", "lo que se vendió en " + mN + " y todavía no tiene factura");
+      if (mensual) k("Facturado en " + pN, plata(prev), "", "lo facturado el mes anterior");
+      else k("Facturado en " + yN, plata(anio), "", "todo desde enero (incluye lo hecho fuera del tablero) · en " + pN + ": " + plata(prev));
+      k(tope ? (mensual ? "Margen hasta el tope de " + mN : "Margen hasta el tope anual") : "Tope", tope ? plata(queda) : "Sin definir", tope && queda < tope * .1 ? "al" : "ok", tope ? "tope " + (mensual ? "mensual " : "anual ") + plata(tope) + " menos lo ya facturado" + (mensual ? " este mes" : " en el año") : "");
       c.append(hd, ks, bar);
       if (!tope){ var bt = h("button", "nvf-link", "Poner tope"); bt.type = "button"; bt.onclick = config; c.append(bt); }
+      else if (pend > queda) c.append(h("p", "nvf-aviso", "Ojo: las ventas sin facturar (" + plata(pend) + ") superan el margen que queda hasta el tope (" + plata(queda) + ")."));
       else if (pct >= 90) c.append(h("p", "nvf-aviso", "Atención: estás cerca del tope de facturación."));
       var nm = manuales(cu).filter(function(m){ return String(m.fecha || "").slice(0, 7) === MES; }).length, ma = manualesMes(cu), fm = h("div"); fm.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px";
       if (ma){ var tm = h("span", null, "Facturado a mano en " + MESES[Number(mm[1]) - 1].toLowerCase() + ": "); tm.style.cssText = "font-size:13px;color:#6B5047"; var bb = h("b", null, plata(ma)); bb.style.fontWeight = "600"; tm.append(bb); fm.append(tm); }
