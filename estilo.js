@@ -335,3 +335,59 @@
   }
   setInterval(function(){ try { pg(); } catch(e){} }, 700);
 })();
+
+/* Hoy: aviso de Luci arriba (como en el mockup) */
+(function(){
+  if (window.__nvLuciBan) return; window.__nvLuciBan = 1;
+  var s = document.createElement("style"); s.id = "nvtema-keep";
+  s.textContent = "#nvHoy .nvlb{display:flex;align-items:center;gap:16px;background:#fff;border:1px solid #ECE9E3;border-radius:24px;padding:14px 16px 14px 14px;margin:0 0 16px;font-family:Outfit,system-ui,sans-serif;color:#222;cursor:pointer}" +
+    "#nvHoy .nvlb .av{width:46px;height:46px;border-radius:50%;flex:none;overflow:hidden;background:linear-gradient(160deg,#F2D6DD,#DDE7F0)}" +
+    "#nvHoy .nvlb .av img{width:100%;height:100%;object-fit:cover;display:block}" +
+    "#nvHoy .nvlb .tx{flex:1;min-width:0}" +
+    "#nvHoy .nvlb .tx small{display:block;font-size:12px;color:#8E877E}" +
+    "#nvHoy .nvlb .tx p{margin:2px 0 0;font-size:15px;line-height:1.4;color:#222}" +
+    "#nvHoy .nvlb .bt{flex:none;border:1px solid #ECE9E3;background:#fff;border-radius:999px;padding:8px 14px;font-size:13px;color:#222;white-space:nowrap}" +
+    "#nvHoy .nvlb:hover .bt{background:#222;color:#fff;border-color:#222}" +
+    "@media(max-width:900px){#nvHoy .nvlb{padding:12px;gap:12px;border-radius:20px}#nvHoy .nvlb .av{width:38px;height:38px}#nvHoy .nvlb .tx p{font-size:13.5px;line-height:1.35}#nvHoy .nvlb .bt{display:none}}";
+  document.head.appendChild(s);
+  var DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+  function rutina(d){
+    if (d === 1) return "¡Buen día, chicas! Arrancamos la semana 💪 Es buen momento para escribirle a los mayoristas.";
+    if (d === 2) return "¡Buen día, chicas! Hoy es martes, toca empaquetar 📦 Acuérdense de mandarle las etiquetas a Andrés de Vía Cargo.";
+    if (d === 4) return "¡Buen día, chicas! Hoy es jueves, toca empaquetar 📦 ¿Llegó algo nuevo o entregaron Laura o Iris?";
+    if (d === 3) return "¡Buen día! Mitad de semana 🌿 Revisemos si entraron pedidos nuevos y si ya mandaron los seguimientos.";
+    if (d === 5) return "¡Buen día! Viernes, día más tranqui ☀️ Confirmemos los seguimientos y que Laura, Iris y Damián estén pagos.";
+    return "";
+  }
+  function texto(){
+    var d = new Date().getDay(), t = rutina(d), A = [];
+    try { A = (window.__nvLuci && window.__nvLuci.alertas()) || []; } catch(e){ A = []; }
+    var limpia = function(x){ return String(x || "").replace(/<[^>]+>/g, "").trim(); };
+    if (A.length){
+      var a1 = limpia(A[0].t);
+      var ex = A.length === 1 ? "Tengo 1 cosa de compras y pedidos: " + a1 : "Tengo " + A.length + " cosas de compras y pedidos. La primera: " + a1;
+      t = t ? t + " " + ex : ex;
+    }
+    if (!t) t = (d === 0 || d === 6) ? "Es finde, ¡a descansar! 🌴 Si entra una venta que necesita algo, te aviso." : "Todo en orden por acá 🌷";
+    return { t: t, h: "Luci · " + DIAS[d] + " " + new Date().getDate() };
+  }
+  function img(){ var i = document.querySelector("#nluNav img"); return i ? i.src : ""; }
+  function poner(){
+    var H = document.getElementById("nvHoy"); if (!H) return;
+    var top = H.querySelector(".nvh3-top"); if (!top) return;
+    var b = H.querySelector(".nvlb");
+    if (!b){
+      b = document.createElement("div"); b.className = "nvlb"; b.setAttribute("role", "button");
+      b.innerHTML = '<span class="av"></span><div class="tx"><small></small><p></p></div><span class="bt">Ver en Luci</span>';
+      b.addEventListener("click", function(){ var n = document.getElementById("nluNav"); if (n) n.click(); else if (window.__nvLuciAbrir) window.__nvLuciAbrir(); });
+    }
+    if (b.previousElementSibling !== top) top.parentNode.insertBefore(b, top.nextSibling);
+    var src = img(), av = b.querySelector(".av");
+    if (src && !av.firstChild){ var im = document.createElement("img"); im.alt = "Luci"; im.src = src; av.appendChild(im); }
+    var x = texto(), sm = b.querySelector("small"), p = b.querySelector("p");
+    if (sm.textContent !== x.h) sm.textContent = x.h;
+    if (p.textContent !== x.t) p.textContent = x.t;
+  }
+  setInterval(function(){ try { poner(); } catch(e){} }, 1500);
+  try { poner(); } catch(e){}
+})();
