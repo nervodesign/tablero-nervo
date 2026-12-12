@@ -445,3 +445,11 @@
   }
   setInterval(function(){ try { correr(); } catch(e){} }, 1200);
 })();
+
+/* Chat #movimientos: sin el cartel "Resumen de movimientos" arriba */
+(function(){
+  if (window.__nvResMov) return; window.__nvResMov = 1;
+  var s = document.createElement("style"); s.id = "nvtema-keep";
+  s.textContent = "html:not(#r1):not(#r2) body .chmain > .nvmov-res{display:none!important}";
+  document.head.appendChild(s);
+})();
