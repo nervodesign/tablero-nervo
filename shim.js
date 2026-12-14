@@ -140,16 +140,28 @@
   try{ localStorage.setItem("hub_theme","light"); }catch(e){}
   function L(){ if (h.getAttribute("data-theme") !== "light") h.setAttribute("data-theme","light"); }
   L(); new MutationObserver(L).observe(h, { attributes: true, attributeFilter: ["data-theme"] });
+  /* Tapa de carga: no se muestra nada hasta que el estilo nuevo está puesto y la pantalla dejó de acomodarse (así no titila la versión anterior) */
   var tapa = document.createElement("style"); tapa.id = "nv-tapa";
-  tapa.textContent = "html{background:#FFFDFB}body{opacity:0!important}";
+  tapa.textContent = "html{background:#F9F8F5 url(img/logo.svg) center 46%/54px auto no-repeat}body{opacity:0!important}@keyframes nvTapaIn{from{opacity:0}to{opacity:1}}";
   document.head.appendChild(tapa);
-  function destapar(){ var t = document.getElementById("nv-tapa"); if (t) t.remove(); }
-  setTimeout(destapar, 2500);
+  var destapado = false;
+  function destapar(){ if (destapado) return; destapado = true; var t = document.getElementById("nv-tapa"); if (t) t.remove();
+    if (document.body) document.body.style.animation = "nvTapaIn .35s ease"; }
+  setTimeout(destapar, 6000);
   var pend = 0;
+  function quieto(){ /* espera a que la pantalla deje de cambiar 350 ms (máximo 1,8 s) */
+    var tq = null, tope = setTimeout(fin, 1800), mo = new MutationObserver(function(){ clearTimeout(tq); tq = setTimeout(fin, 350); });
+    function fin(){ clearTimeout(tq); clearTimeout(tope); mo.disconnect(); destapar(); }
+    mo.observe(document.body, { childList: true, subtree: true }); tq = setTimeout(fin, 350); }
+  var vigia = setInterval(function(){
+    var login = document.getElementById("nv-login");
+    if (login && getComputedStyle(login).display !== "none"){ clearInterval(vigia); destapar(); return; }
+    if (pend <= 0 && window.__nvEstilo && document.body){ clearInterval(vigia); quieto(); }
+  }, 80);
   function css(id, href){ var l = document.createElement("link"); l.id = id; l.rel = "stylesheet"; l.href = href + "?v=" + V; pend++;
-    l.onload = l.onerror = function(){ if (--pend <= 0) destapar(); }; document.head.appendChild(l); }
+    l.onload = l.onerror = function(){ pend--; }; document.head.appendChild(l); }
   css("nv-tema-l", "tema.css"); css("nv-chat-l", "chat.css"); css("nv-hoy-l", "hoy.css"); css("nv-perfil-l", "perfil.css"); css("nv-mov-l", "movs.css");
-  function js(){ ["chat-plus.js","hoy-plus.js","perfil.js","movs.js","mayflow.js","historial.js","estilo.js"].forEach(function(f){ var s = document.createElement("script"); s.src = f + "?v=" + V; document.body.appendChild(s); });
+  function js(){ ["estilo.js","chat-plus.js","hoy-plus.js","perfil.js","movs.js","mayflow.js","historial.js"].forEach(function(f){ var s = document.createElement("script"); s.src = f + "?v=" + V; document.body.appendChild(s); });
     var b = document.getElementById("themeBtn"); if (b) b.style.display = "none"; }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", js); else js();
 })();
