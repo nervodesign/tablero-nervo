@@ -400,6 +400,9 @@
   }
   setInterval(function(){ try { poner(); } catch(e){} }, 1500);
   try { poner(); } catch(e){}
+  /* el banner aparece apenas se arma Hoy, así no empuja la pantalla después */
+  var pq = false;
+  new MutationObserver(function(){ if (pq) return; var H = document.getElementById("nvHoy"); if (!H || H.querySelector(".nvlb")) return; pq = true; requestAnimationFrame(function(){ pq = false; try { poner(); } catch(e){} }); }).observe(document.body, { childList: true, subtree: true });
 })();
 
 /* Pagos: cada pago dice siempre quién lo cargó y desde dónde (a mano, con Luci o #movimientos) */
