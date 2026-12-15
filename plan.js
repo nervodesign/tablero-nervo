@@ -1503,13 +1503,12 @@
       var th = (ST().tejedoras || []).find(function(t){ return t.id === b.tej; }); if (!th) return Promise.resolve("No encontré a esa persona en Equipo 🙈");
       if (arr(th.horas).some(function(x){ return x.fecha === b.fecha; })) return Promise.resolve("Ese día ya estaba cargado, no lo dupliqué 👍");
       th.horas = arr(th.horas).concat([{ fecha: b.fecha, nota: b.nota || "", id: uid("h"), horas: b.horas, valor: b.valor, cole: b.cole, por: soy() || "luci", pagado: 0 }]);
-      return guardarFila("tejedoras", th).then(function(){ var dh = tjCuenta(th); return "Listo ✓ Le cargué a " + th.nombre + " " + String(b.horas).replace(".", ",") + " h del " + fcorta(b.fecha) + ". " + (dh > 0 ? "Le falta cobrar " + plata(dh) + "." : dh < 0 ? "Queda un saldo a favor de " + plata(-dh) + " 💚" : "Quedó al día ✓"); });
+      return guardarFila("tejedoras", th).then(tjFresca(th)).then(function(){ var dh = tjCuenta(th); return "Listo ✓ Le cargué a " + th.nombre + " " + String(b.horas).replace(".", ",") + " h del " + fcorta(b.fecha) + ". " + (dh > 0 ? "Le falta cobrar " + plata(dh) + "." : dh < 0 ? "Queda un saldo a favor de " + plata(-dh) + " 💚" : "Quedó al día ✓"); });
     }
     if (acc.cmd === "pagotej"){
       var tp = (ST().tejedoras || []).find(function(t){ return t.id === b.tej; }); if (!tp) return Promise.resolve("No encontré a esa persona en Equipo 🙈");
       tp.pagos = arr(tp.pagos).concat([{ monto: b.monto, fecha: hoyISO(), nota: b.nota || "desde Luci", por: soy() }]);
-      var dq = tjCuenta(tp), cgs = Math.max(dq, 0), pgs = Math.max(-dq, 0);
-      return guardarFila("tejedoras", tp).then(function(){ return "Listo ✓ Cargué " + plata(b.monto) + " a " + tp.nombre + ". " + (cgs - pgs > 0 ? "Te faltó pagar " + plata(cgs - pgs) + "." : cgs - pgs < 0 ? "Tenés un saldo a favor de " + plata(pgs - cgs) + " 💚" : "Quedó al día ✓"); });
+      return guardarFila("tejedoras", tp).then(tjFresca(tp)).then(function(){ var dq = tjCuenta(tp), cgs = Math.max(dq, 0), pgs = Math.max(-dq, 0); return "Listo ✓ Cargué " + plata(b.monto) + " a " + tp.nombre + ". " + (cgs - pgs > 0 ? "Te faltó pagar " + plata(cgs - pgs) + "." : cgs - pgs < 0 ? "Tenés un saldo a favor de " + plata(pgs - cgs) + " 💚" : "Quedó al día ✓"); });
     }
     if (acc.cmd === "pagofifo"){
       var pvf = provs().find(function(p){ return p.id === b.pv; }); if (!pvf) return Promise.resolve("No encontré ese proveedor 🙈");
@@ -1575,6 +1574,8 @@
   /* ---------- tejedoras: cuenta clara ---------- */
   function tjIco(t){ return t && t.tipo === "empleado" ? "📦" : "🧶"; }
   function tjHrs(h){ return (+h.horas || 0) * (+h.valor || 0) + (+h.cole || 0); }
+  /* después de guardar, trae la cuenta como quedó en el servidor (con lo que se haya cargado desde otro dispositivo) */
+  function tjFresca(t){ return function(){ try { return window.__sb.from("registros").select("data").eq("tabla", "tejedoras").eq("id", String(t.id)).maybeSingle().then(function(r){ var f = r && r.data && r.data.data; if (f){ ["cargos", "pagos", "horas", "encargos"].forEach(function(k){ if (f[k] != null) t[k] = f[k]; }); } }, function(){}); } catch(e){ return null; } }; }
   function tjCuenta(t){
     var hs = arr(t.horas);
     var cg = arr(t.cargos).reduce(function(a, c){ return a + (+c.monto || 0); }, 0) + hs.reduce(function(a, h){ return a + tjHrs(h); }, 0);
@@ -1848,7 +1849,7 @@
       var mot = x === "ok" && i != null && i !== "" && LUMOT[+i] ? LUMOT[+i] : "";
       if (mot) m.elegido = mot;
       lcMarcar(m, x === "no" ? "no" : "ok");
-      var hasta = x === "no" || mot ? hoyMas3() : "siempre";
+      var hasta = x === "no" || (mot && mot.indexOf("Ya sale") < 0) ? hoyMas3() : "siempre"; /* "Ya sale": no se vuelve a preguntar por ese pedido */
       if (mot) V12OK[m.acc.ok] = { q: m.acc.q, hasta: hasta, motivo: mot };
       sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, q: m.acc.q, hasta: hasta, motivo: mot, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) toast("No se pudo guardar"); }, function(){ toast("No se pudo guardar"); });
       return;
@@ -2157,14 +2158,14 @@
   /* pedidos de clientes con más de 12 días sin entregar → aviso diario */
   var LU12 = 0, V12OK = {};
   function hoyMas3(){ var d = new Date(); d.setDate(d.getDate() + 3); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-  var LUMOT = ["🧶 Esperando tejedora", "🚚 Esperando proveedor", "🙋 El cliente pidió esperar"];
+  var LUMOT = ["📦 Ya sale, se envía", "🧶 Esperando tejedora", "🚚 Esperando proveedor", "🙋 El cliente pidió esperar"];
   function luci12(forzar){
     if (!sb() || !(LOADED || ST().loaded) || !ST().bzData || (!forzar && Date.now() - LU12 < 15 * 60e3)) return []; LU12 = Date.now();
     var d = new Date(); if (!forzar && (finde() || d.getHours() < 9 || d.getHours() >= 21)) return [];
     var B = ST().bzData, hoy = hoyISO(), lim = hoyMenos(10), viejo = hoyMenos(60), out = [], L = [];
     [].concat(B.min || [], B.may || []).forEach(function(x){
       var e = luEnv(x).trim(), f = String(x.fecha || "").slice(0, 10);
-      if (!e || /ENVIAD|ENTREGAD|CANCEL|RETIRAD/.test(e) || !f || f > lim || f < viejo) return;
+      if (!e || /ENVIAD|ENTREGAD|CANCEL|RETIRAD|EMBALAR|LISTO/.test(e) || !f || f > lim || f < viejo) return; /* "Para embalar" o "Listo para enviar" ya van a salir: no se pregunta */
       var dias = Math.round((Date.parse(hoy) - Date.parse(f)) / 864e5), q = x.venta || x.num || x.cliente || "";
       out.push(q); L.push({ x: x, e: e, dias: dias, q: q, k: "v12-" + String(q).replace(/[^\w-]/g, "") });
     });
@@ -2175,7 +2176,7 @@
       L.forEach(function(z){
         var o = ok[z.k]; if (o && (o.hasta === "siempre" || String(o.hasta || "") > hoy)) return;
         var x = z.x, e = z.e, q = z.q;
-        luciDecir("luci-12d-" + String(q).replace(/\s+/g, "") + "-" + hoy, "@Pau @Euge Chicas, ¿qué está pasando con el pedido " + q + (x.cliente && x.cliente !== q ? " (" + x.cliente + ")" : "") + "? 🤔\nPasaron " + z.dias + " días desde su compra y todavía figura «" + e.charAt(0) + e.slice(1).toLowerCase() + "».", "¿Qué pasa con el pedido " + q + "? Pasaron " + z.dias + " días", { tipo: "visto", ok: z.k, q: q });
+        luciDecir("luci-12d-" + String(q).replace(/\s+/g, "") + "-s" + Math.floor(Date.parse(hoy) / 6048e5), "@Pau @Euge Chicas, ¿qué está pasando con el pedido " + q + (x.cliente && x.cliente !== q ? " (" + x.cliente + ")" : "") + "? 🤔\nPasaron " + z.dias + " días desde su compra y todavía figura «" + e.charAt(0) + e.slice(1).toLowerCase() + "».", "¿Qué pasa con el pedido " + q + "? Pasaron " + z.dias + " días", { tipo: "visto", ok: z.k, q: q });
       });
     }, function(){});
     return out;

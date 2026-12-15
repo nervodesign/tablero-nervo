@@ -260,18 +260,50 @@ window.__nvRTxt = function(t){ var r = (t && t.rep) || ""; if (r === "diaria") r
       return traer().then(salida);
     });
   };
+  /* Antes de guardar, trae lo último del servidor y suma lo que se cargó desde otro celu/compu
+     (así un dispositivo con datos viejos no pisa retiros, pagos o cargos que entraron mientras tanto) */
+  function fresco(nombre, ids){
+    return SB().from("registros").select("id,data,borrado").eq("tabla", nombre).in("id", ids.map(s))
+      .then(function(r){ var o = {}; (r.data || []).forEach(function(x){ if (!x.borrado && x.data) o[s(x.id)] = x.data; }); return o; }, function(){ return {}; });
+  }
+  function lista(v){ try { var x = JSON.parse(v); return Array.isArray(x) ? x : null; } catch(e){ return null; } }
+  function clave(x){ return x && typeof x === "object" && x.id != null && x.id !== "" ? "id:" + x.id : "j:" + JSON.stringify(x); }
+  function unir3(pv, lv, sv){
+    pv = s(pv); lv = s(lv); sv = s(sv);
+    if (sv === pv || sv === lv) return lv;
+    if (lv === pv) return sv;
+    var P = lista(pv), Lc = lista(lv), Sv = lista(sv); if (!P || !Lc || !Sv) return lv;
+    var mp = {}, ms = {}, ml = {}, out = [];
+    P.forEach(function(x){ mp[clave(x)] = JSON.stringify(x); }); Sv.forEach(function(x){ ms[clave(x)] = x; }); Lc.forEach(function(x){ ml[clave(x)] = 1; });
+    Lc.forEach(function(x){ var k = clave(x); if (mp[k] !== undefined && mp[k] === JSON.stringify(x)){ if (ms[k] !== undefined) out.push(ms[k]); } else out.push(x); });
+    Sv.forEach(function(x){ var k = clave(x); if (mp[k] === undefined && !ml[k]) out.push(x); });
+    return JSON.stringify(out);
+  }
+  function conServidor(nombre, items){
+    if (nombre === "stock" || !items.length) return Promise.resolve(items);
+    return fresco(nombre, items.map(function(it){ return it.id; })).then(function(SV){
+      return items.map(function(it){
+        var sv = SV[s(it.id)], i = fila(nombre, it.id), pr = i >= 0 ? MEM[nombre][i] : null; if (!sv || !pr) return it;
+        var o = {}; Object.keys(it).forEach(function(k){ o[k] = unir3(pr[k], it[k], sv[k]); });
+        Object.keys(sv).forEach(function(k){ if (!(k in it) && s(sv[k]) !== s(pr[k])) o[k] = sv[k]; });
+        if ("cambiado" in it) o.cambiado = it.cambiado; if ("por" in it) o.por = it.por;
+        return o;
+      });
+    });
+  }
   L.guardar = function(a){
     var nombre = a[0], item = a[1] || {};
     if (TABLAS.indexOf(nombre) < 0) return g("guardar", a);
     if (item.id == null || item.id === "") return g("guardar", a);
-    return tok().then(asegurar).then(function(){ var n = mezclar(nombre, item); return subir(nombre, [n]); })
-      .then(function(){ guardarLS(); copiaGoogle("guardar", a); return salida(); });
+    var fin = item;
+    return tok().then(asegurar).then(function(){ return conServidor(nombre, [item]); }).then(function(F){ fin = F[0]; var n = mezclar(nombre, fin); return subir(nombre, [n]); })
+      .then(function(){ guardarLS(); copiaGoogle("guardar", [nombre, fin]); return salida(); });
   };
   L.guardarVarios = function(a){
-    var nombre = a[0], items = (a[1] || []).filter(function(x){ return x && x.id != null && x.id !== ""; });
+    var nombre = a[0], items = (a[1] || []).filter(function(x){ return x && x.id != null && x.id !== ""; }), fin = items;
     if (TABLAS.indexOf(nombre) < 0) return g("guardarVarios", a);
-    return tok().then(asegurar).then(function(){ var F = items.map(function(it){ return mezclar(nombre, it); }); return F.length ? subir(nombre, F) : null; })
-      .then(function(){ guardarLS(); copiaGoogle("guardarVarios", a); return salida(); });
+    return tok().then(asegurar).then(function(){ return conServidor(nombre, items); }).then(function(F2){ fin = F2; var F = F2.map(function(it){ return mezclar(nombre, it); }); return F.length ? subir(nombre, F) : null; })
+      .then(function(){ guardarLS(); copiaGoogle("guardarVarios", [nombre, fin]); return salida(); });
   };
   L.borrar = function(a){
     var nombre = a[0], id = s(a[1]);
