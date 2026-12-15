@@ -1,3 +1,56 @@
+/* Tablero más quieto (dic 2026):
+   1) no reescribe clases ni atributos que ya tienen ese mismo valor (eso hacía recalcular toda la pantalla varias veces por segundo)
+   2) las actualizaciones que llegan "por atrás" (Google, otro dispositivo) esperan a que no estés escribiendo, tocando o scrolleando, y si no cambió nada no redibujan
+   3) si la lista se vuelve a armar, queda en el mismo lugar de la pantalla (no salta para arriba) */
+(function(){
+  if (window.__nvQuieto) return; window.__nvQuieto = 1;
+  try {
+    var T = DOMTokenList.prototype, oT = T.toggle, oA = T.add, oR = T.remove;
+    T.toggle = function(t, f){ if (f === true && this.contains(t)) return true; if (f === false && !this.contains(t)) return false; return oT.apply(this, arguments); };
+    T.add = function(){ for (var i = 0; i < arguments.length; i++) if (!this.contains(arguments[i])) return oA.apply(this, arguments); };
+    T.remove = function(){ for (var i = 0; i < arguments.length; i++) if (this.contains(arguments[i])) return oR.apply(this, arguments); };
+    var E = Element.prototype, oS = E.setAttribute;
+    E.setAttribute = function(n, v){ if (!/^(src|href|value)$/i.test(n) && this.getAttribute(n) === String(v)) return; return oS.apply(this, arguments); };
+  } catch(e){}
+  var TOQUE = 0;
+  ["keydown", "pointerdown", "input", "wheel", "touchstart", "touchmove"].forEach(function(ev){ document.addEventListener(ev, function(){ TOQUE = Date.now(); }, { capture: true, passive: true }); });
+  window.addEventListener("scroll", function(){ TOQUE = Math.max(TOQUE, Date.now() - 800); }, { passive: true });
+  function enCalma(){
+    var a = document.activeElement;
+    if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false;
+    var h = document.querySelector(".bz-host"), sa = h && h.shadowRoot && h.shadowRoot.activeElement;
+    if (sa && (/^(INPUT|TEXTAREA|SELECT)$/.test(sa.tagName) || sa.isContentEditable)) return false;
+    if (Date.now() - TOQUE < 1800) return false;
+    if (document.querySelector(".sheet,.modal,[role=dialog]")) return false;
+    return true;
+  }
+  var VISTO = {}, PEND = {}, tick = null;
+  function huella(d){ try { return JSON.stringify(d); } catch(e){ return null; } }
+  window.__nvCalmaVisto = function(n, d){ var h = huella(d); if (h) VISTO[n] = h; };
+  window.__nvCalma = function(n, fn, d){
+    var h = huella(d); if (h && VISTO[n] === h) return; /* llegó lo mismo que ya se ve: no se redibuja */
+    PEND[n] = function(){ if (h) VISTO[n] = h; fn(); };
+    if (!tick) tick = setInterval(function(){
+      if (!enCalma()) return;
+      var ks = Object.keys(PEND); if (!ks.length){ clearInterval(tick); tick = null; return; }
+      ks.forEach(function(k){ var f = PEND[k]; delete PEND[k]; try { f(); } catch(e){} });
+    }, 500);
+  };
+  /* la lista no salta cuando se vuelve a armar */
+  function cuidar(L){
+    if (!L || L.__nvCuida) return; L.__nvCuida = 1;
+    var o = L.replaceChildren;
+    L.replaceChildren = function(){
+      var y = window.scrollY, r = o.apply(this, arguments);
+      if (y > 0){ var vuelve = function(){ if (Math.abs(window.scrollY - y) > 2 && document.documentElement.scrollHeight - innerHeight >= y - 2) window.scrollTo(0, y); };
+        requestAnimationFrame(function(){ requestAnimationFrame(vuelve); }); setTimeout(vuelve, 250); setTimeout(vuelve, 700); }
+      return r;
+    };
+  }
+  var esp = setInterval(function(){ var L = document.getElementById("list"); if (L){ cuidar(L); clearInterval(esp); } }, 50);
+  setTimeout(function(){ clearInterval(esp); }, 20000);
+})();
+
 /* Puente: el tablero de siempre, servido desde GitHub. Login con Supabase y llamadas al servidor de Google. */
 (function(){
   var API = "https://script.google.com/macros/s/AKfycbzsq8e0UgrugGzbZy1xCSicQPfHu2d9Ui5Nb5fUnXEO_Jds-2y2SJfckSsZuj1yz4S7/exec";
@@ -31,7 +84,7 @@
         var args = Array.prototype.slice.call(arguments);
         var LOC = window.__nvLocal; var usarGoogle = false; try { usarGoogle = localStorage.getItem("nv-google") === "1"; } catch(e){}
         if (LOC && LOC[name] && !usarGoogle){
-          LOC[name](args, function(r2){ try { if (ok) ok(r2); } catch(e3){} }).then(function(r){ if (ok) ok(r); }, function(e){
+          LOC[name](args, function(r2){ var f = function(){ try { if (ok) ok(r2); } catch(e3){} }; if (window.__nvCalma) window.__nvCalma(name + JSON.stringify(args).slice(0, 60), f, r2); else f(); }).then(function(r){ try { if (window.__nvCalmaVisto) window.__nvCalmaVisto(name + JSON.stringify(args).slice(0, 60), r); } catch(e4){} if (ok) ok(r); }, function(e){
             if (name === "leerTodo") { rawCall(name, args).then(function(r){ if (ok) ok(r); }, function(e2){ if (fail) fail(e2); else console.error(e2); }); return; }
             if (fail) fail(e); else console.error(e);
           });
