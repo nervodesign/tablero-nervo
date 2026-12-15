@@ -490,3 +490,16 @@
   s.textContent = "html:not(#a1):not(#a2):not(#a3):not(#a4) body.nvmov-on .wrap > main#list{display:none!important}";
   document.head.appendChild(s);
 })();
+
+/* Proveedores y pagos (compu): la columna del proveedor más ancha y el nombre en dos renglones si hace falta, así no se choca con el detalle */
+(function(){
+  if (window.__nvProvAncho) return; window.__nvProvAncho = 1;
+  var P = "html:not(#p1):not(#p2):not(#p3):not(#p4) body:has(#gSeg>button[data-k=pagar].on) main#list:has(>.pc-tabs3) .pc-tbl";
+  var s = document.createElement("style"); s.id = "nvtema-keep";
+  s.textContent = "@media(min-width:901px){" + P + " tr{grid-template-columns:92px 168px minmax(0,1fr) 104px 100px 100px 146px 80px 20px!important}" +
+    P + " td.pv{min-width:0!important;overflow:hidden!important}" +
+    P + " td.pv .gpv{min-width:0!important;align-items:center!important}" +
+    P + " td.pv .gpv>span{white-space:normal!important;min-width:0!important;overflow-wrap:anywhere!important;line-height:1.25!important}" +
+    P + " td.det{min-width:0!important}}";
+  document.head.appendChild(s);
+})();
