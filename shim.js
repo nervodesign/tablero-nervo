@@ -270,13 +270,14 @@ window.__nvRTxt = function(t){ var r = (t && t.rep) || ""; if (r === "diaria") r
   function clave(x){ return x && typeof x === "object" && x.id != null && x.id !== "" ? "id:" + x.id : "j:" + JSON.stringify(x); }
   function unir3(pv, lv, sv){
     pv = s(pv); lv = s(lv); sv = s(sv);
-    if (sv === pv || sv === lv) return lv;
+    if (sv === lv) return lv;
     if (lv === pv) return sv;
     var P = lista(pv), Lc = lista(lv), Sv = lista(sv); if (!P || !Lc || !Sv) return lv;
     var mp = {}, ms = {}, ml = {}, out = [];
     P.forEach(function(x){ mp[clave(x)] = JSON.stringify(x); }); Sv.forEach(function(x){ ms[clave(x)] = x; }); Lc.forEach(function(x){ ml[clave(x)] = 1; });
-    Lc.forEach(function(x){ var k = clave(x); if (mp[k] !== undefined && mp[k] === JSON.stringify(x)){ if (ms[k] !== undefined) out.push(ms[k]); } else out.push(x); });
-    Sv.forEach(function(x){ var k = clave(x); if (mp[k] === undefined && !ml[k]) out.push(x); });
+    Lc.forEach(function(x){ var k = clave(x); if (mp[k] !== undefined && mp[k] === JSON.stringify(x)){ if (ms[k] !== undefined || !(Lc.length < P.length)) out.push(ms[k] !== undefined ? ms[k] : x); } else out.push(x); });
+    var borro = Lc.length < P.length; /* solo se toma como borrado si en este dispositivo la lista quedó más corta */
+    Sv.forEach(function(x){ var k = clave(x); if (ml[k]) return; if (mp[k] === undefined || !borro) out.push(x); });
     return JSON.stringify(out);
   }
   function conServidor(nombre, items){
