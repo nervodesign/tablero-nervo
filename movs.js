@@ -572,9 +572,17 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   }
   function pintarVentas(p, lista){
     if (!lista.length){ var v = h("div", "nvmov-vacio"); v.append(h("b", null, "No hay ventas para revisar 🎉"), h("small", null, "Las de Tienda Nube aparecen solas. Las de WhatsApp o Instagram mandalas a #movimientos, por ejemplo: “Venta Juana Pérez $85.000 transferencia por Pau”.")); p.append(v); return; }
+    var esMay = function(it){ return it.src !== "web" && tipoVentaDe(it) === "may"; };
+    var mays = lista.filter(esMay), resto = lista.filter(function(it){ return !esMay(it); });
+    if (mays.length){
+      var ml = h("div", "nvvm-lista");
+      mays.forEach(function(it){ var fr = filaMayorista(it); try { fr.dataset.msg = (it.mov && it.mov.msg_id) || ""; } catch(e){} ml.append(fr); });
+      p.append(ml);
+    }
+    if (!resto.length) return;
     var tb = h("div", "nvmov-dia nvmov-vt"); var t = h("div", "nvmov-tb");
     var th = h("div", "nvmov-tr nvmov-vr nvmov-th"); VCOLS.forEach(function(x){ th.append(h("span", null, x)); }); t.append(th);
-    lista.forEach(function(it){ var fr = filaVenta(it); try { fr.dataset.msg = it.src === "web" ? "web-" + it.row.id : ((it.mov && it.mov.msg_id) || ""); } catch(e){} t.append(fr); });
+    resto.forEach(function(it){ var fr = filaVenta(it); try { fr.dataset.msg = it.src === "web" ? "web-" + it.row.id : ((it.mov && it.mov.msg_id) || ""); } catch(e){} t.append(fr); });
     tb.append(t); p.append(tb);
   }
   function inp(val, ph, cls, on){ var e = h("input", "nvmov-in " + (cls || "")); e.value = val == null ? "" : val; e.placeholder = ph || ""; e.onchange = function(){ on(e.value.trim()); }; return e; }
@@ -702,16 +710,20 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     document.body.append(cap);
   }
   function filaVenta(it){
-    var row = (it.src !== "web" && tipoVentaDe(it) === "may") ? filaMayorista(it) : filaVenta0(it);
+    if (it.src !== "web" && tipoVentaDe(it) === "may") return filaMayorista(it);
+    var row = filaVenta0(it);
     if (it.src === "web") return row;
+    row.prepend(switchTipo(it));
+    return row;
+  }
+  function switchTipo(it){
     var sw = h("div", "nvmay-sw"), act = tipoVentaDe(it);
     [["min", "🛍️ Minorista"], ["may", "📦 Mayorista"]].forEach(function(o){
       var b = h("button", o[0] === act ? "on" : "", o[1]); b.type = "button";
       b.onclick = function(){ if (o[0] === act) return; guardarCliVenta(it, { tipoV: o[0] }); pintar(); };
       sw.append(b);
     });
-    row.prepend(sw);
-    return row;
+    return sw;
   }
   function tipoVentaDe(it){ var c = (it.mov && it.mov.cliente) || {}; if (c.tipoV) return c.tipoV; return it.mov && it.mov.tipo === "mayorista" ? "may" : "min"; }
   function guardarCliVenta(it, campos){
@@ -730,36 +742,124 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
       "@media(max-width:700px){.nvmay-g{grid-template-columns:repeat(2,minmax(0,1fr))}}";
     document.head.appendChild(s);
   })();
+  /* venta mayorista para revisar: una tarjeta clara, aparte de la tabla de minoristas */
+  (function(){
+    if (document.getElementById("nvvm-css")) return;
+    var P = "html:not(#a):not(#b):not(#c):not(#d) body ";
+    var s = document.createElement("style"); s.id = "nvvm-css";
+    s.textContent = [
+      ".nvvm-lista{display:flex;flex-direction:column;gap:14px;margin:4px 0 16px}",
+      ".nvvm{background:#fff;border:1px solid #E6DAD0;border-radius:14px;box-shadow:0 1px 3px rgba(74,63,55,.06);overflow:hidden;max-width:980px;color:#2B201C;font-size:14px;line-height:1.35}",
+      P + "section.nvmovp .nvvm-lista>.nvvm{min-width:0!important;width:auto!important;max-width:980px!important;margin:0!important;padding:0!important;background:#fff!important;border:1px solid #E6DAD0!important;border-radius:14px!important;box-shadow:0 1px 3px rgba(74,63,55,.06)!important;display:block!important}",
+      P + "section.nvmovp .nvvm-lista>.nvvm.nvlk{box-shadow:0 0 0 2px #B7704F!important}",
+      P + "section.nvmovp .nvvm-lista{padding:4px 2px!important}",
+      P + "section.nvmovp .nvvm-lista>.nvvm::before,"+P+"section.nvmovp .nvvm-lista>.nvvm::after{display:none!important;content:none!important}",
+      ".nvvm-h{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:16px 20px 14px;background:#FBF7F3;border-bottom:1px solid #EFE5DC}",
+      ".nvvm-tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#8A6E58;margin-bottom:6px}",
+      ".nvvm-tag i{font-style:normal;font-weight:500;background:#FBE8EF;color:#8E3C5E;border-radius:999px;padding:2px 9px}",
+      ".nvvm-nom{display:block;font-size:19px;font-weight:600;color:#2B201C;overflow-wrap:anywhere}",
+      ".nvvm-nom.vacio{color:#B9AFA9;font-weight:500}",
+      ".nvvm-det{display:block;margin-top:3px;font-size:13px;color:#8D827C}",
+      ".nvvm-der{display:flex;flex-direction:column;align-items:flex-end;gap:10px;flex:none}",
+      ".nvvm-tot{font-size:20px;font-weight:600;color:#2B201C;white-space:nowrap}",
+      ".nvvm-tot small{display:block;text-align:right;font-size:11.5px;font-weight:400;color:#8D827C}",
+      ".nvvm .nvmay-sw{margin:0}",
+      ".nvvm-b{padding:6px 20px 4px}",
+      ".nvvm-s{padding:14px 0;border-bottom:1px solid #F1EAE4}",
+      ".nvvm-s:last-child{border-bottom:0}",
+      ".nvvm-s h4{margin:0 0 10px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8A6E58}",
+      ".nvvm-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 16px}",
+      ".nvvm-g .d2{grid-column:span 2}.nvvm-g .d4{grid-column:1/-1}",
+      ".nvvm-f{display:flex;flex-direction:column;gap:5px;margin:0;min-width:0}",
+      ".nvvm-f>span{font-size:12.5px;font-weight:500;color:#6E625B}",
+      ".nvvm-f>span em{font-style:normal;color:#B04A6E}",
+      P + ".nvvm .nvvm-in{display:block!important;width:100%!important;box-sizing:border-box!important;height:40px!important;min-height:40px!important;margin:0!important;padding:8px 12px!important;border:1px solid #E1D5CB!important;border-radius:9px!important;background:#fff!important;color:#2B201C!important;font-family:inherit!important;font-size:14px!important;font-weight:400!important;line-height:1.3!important;text-transform:none!important;letter-spacing:0!important;text-align:left!important;box-shadow:none!important}",
+      P + ".nvvm textarea.nvvm-in{height:auto!important;min-height:84px!important;resize:vertical!important;white-space:pre-wrap!important;line-height:1.45!important}",
+      P + ".nvvm select.nvvm-in{-webkit-appearance:none!important;appearance:none!important;padding-right:30px!important;background:#fff url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238A6E58' stroke-width='1.6'/%3E%3C/svg%3E\") no-repeat right 12px center!important;cursor:pointer!important}",
+      P + ".nvvm .nvvm-in:focus{outline:0!important;border-color:#B08A76!important;box-shadow:0 0 0 3px rgba(176,138,118,.15)!important}",
+      P + ".nvvm .nvvm-in.falta{border-color:#E7A9BF!important;background-color:#FFF7FA!important}",
+      P + ".nvvm .nvvm-in:disabled{background-color:#F7F3EF!important;color:#B9AFA9!important;cursor:default!important}",
+      ".nvvm-pie{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;background:#FBF7F3;border-top:1px solid #EFE5DC}",
+      ".nvvm-msg{font-size:13px;color:#6E625B}.nvvm-msg.mal{color:#B04A6E;font-weight:500}",
+      ".nvvm-bt{display:flex;gap:10px;flex:none}",
+      P + ".nvvm .nvvm-ok,"+P+".nvvm .nvvm-des{height:40px!important;border-radius:999px!important;padding:0 18px!important;font-family:inherit!important;font-size:14px!important;font-weight:500!important;cursor:pointer!important;white-space:nowrap!important;text-transform:none!important;letter-spacing:0!important}",
+      P + ".nvvm .nvvm-ok{border:0!important;background:#2B201C!important;color:#fff!important}",
+      P + ".nvvm .nvvm-ok[disabled]{background:#D8CEC4!important;cursor:default!important}",
+      P + ".nvvm .nvvm-des{border:1px solid #E1D5CB!important;background:#fff!important;color:#8E3C5E!important}",
+      P + ".nvvm .nvvm-des.seguro{background:#B04A6E!important;border-color:#B04A6E!important;color:#fff!important}",
+      "@media(max-width:760px){.nvvm-g{grid-template-columns:repeat(2,minmax(0,1fr))}.nvvm-h{flex-direction:column}.nvvm-der{flex-direction:row-reverse;align-items:center;justify-content:space-between;width:100%}.nvvm-pie{flex-direction:column;align-items:stretch}.nvvm-bt>*{flex:1}}",
+      "@media(max-width:420px){.nvvm-g{grid-template-columns:1fr}.nvvm-g .d2{grid-column:1/-1}}"
+    ].join("");
+    document.head.appendChild(s);
+  })();
   function filaMayorista(it){
     var v = it.row || {}, c = (it.mov && it.mov.cliente) || {};
     var hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
     var m = Object.assign({ cliente: v.cliente || "", pedido: v.cant || "", total: Number(v.cobrado) || Number(v.facturar) || (it.mov && Number(it.mov.monto)) || "", sena: "", cobra: quienDeCobro(v.cobro) || "", fecha: v.fecha || hoy, limite: "", facturas: "no", canal: "WHATS" }, c.may || {});
-    var w = h("div", "nvmov-it nvmay");
+    var w = h("div", "nvmov-it nvvm");
     function set(k, val){ m[k] = val; guardarCliVenta(it, { may: Object.assign({}, m) }); revisar(); }
-    function campo(t, el, ancho){ var l = h("label", ancho ? "ancho" : ""); l.append(h("span", null, t), el); return l; }
-    var cl = inp(m.cliente, "Nombre del mayorista", "", function(x){ set("cliente", x); });
-    var pe = h("textarea", "nvmov-in"); pe.value = m.pedido; pe.placeholder = "*2 firenze xl kraft tostado\n*1 toscana 65x40…"; pe.onchange = function(){ set("pedido", pe.value.trim()); };
-    var to = inp(plataN(m.total), "$ total del pedido", "tot", function(x){ set("total", numAR(x) || ""); });
-    var se = inp(plataN(m.sena), "$ seña (si dejó)", "tot in", function(x){ set("sena", numAR(x) || ""); });
-    var qu = sel(m.cobra === "pau" ? "Pau" : m.cobra === "euge" ? "Euge" : "", ["Euge", "Pau"], "¿Quién cobró la seña?", function(x){ set("cobra", x.toLowerCase()); });
-    var fe = h("input", "nvmov-in"); fe.type = "date"; fe.value = m.fecha; fe.onchange = function(){ set("fecha", fe.value); };
-    var li = h("input", "nvmov-in"); li.type = "date"; li.value = m.limite; li.onchange = function(){ set("limite", li.value); };
-    var fa = sel(m.facturas === "si" ? "Sí" : "No", ["Sí", "No"], "¿Factura?", function(x){ set("facturas", x === "Sí" ? "si" : "no"); });
-    var ca = inp(m.canal, "WHATS / INSTA / LOCAL", "up", function(x){ set("canal", x); });
-    var g = h("div", "nvmay-g");
-    g.append(campo("Mayorista", cl, true), campo("Fecha del pedido", fe), campo("Entregar antes del", li),
-      campo("Pedido", pe, true), campo("Total", to), campo("Seña", se),
-      campo("Cobró la seña", qu), campo("¿Lleva factura?", fa), campo("Canal", ca));
-    var pie = h("div", "nvmay-pie"), msg = h("span"), ok = h("button", "nvmay-ok", "✓ Aprobar como mayorista"); ok.type = "button";
-    pie.append(msg, ok); w.append(g, pie);
+    function fFecha(x){ return x ? x.split("-").reverse().slice(0, 2).join("/") : ""; }
+    function campo(t, el, cls, req){ var l = h("label", "nvvm-f " + (cls || "")); var s = h("span", null, t); if (req){ var e = h("em", null, " *"); s.append(e); } l.append(s, el); return l; }
+    function caja(val, ph, on, tipo){ var e = h("input", "nvvm-in"); if (tipo) e.type = tipo; e.value = val == null ? "" : val; e.placeholder = ph || ""; e.onchange = function(){ on(e.value.trim()); }; return e; }
+    function lista(val, ops, ph, on){ var e = h("select", "nvvm-in"); var o0 = h("option", null, ph); o0.value = ""; e.append(o0); ops.forEach(function(o){ var x = h("option", null, o[1]); x.value = o[0]; e.append(x); }); e.value = val || ""; e.onchange = function(){ on(e.value); }; return e; }
+    /* arriba: de un vistazo quién es, cuánto y para cuándo */
+    var cab = h("div", "nvvm-h"), iz = h("div"), der = h("div", "nvvm-der");
+    var tag = h("div", "nvvm-tag", "📦 Venta mayorista "); tag.append(h("i", null, "para revisar"));
+    var nom = h("b", "nvvm-nom"), det = h("span", "nvvm-det"), tot = h("div", "nvvm-tot");
+    iz.append(tag, nom, det);
+    der.append(tot, switchTipo(it)); cab.append(iz, der);
+    function resumen(){
+      nom.textContent = m.cliente || "Falta el nombre del mayorista"; nom.classList.toggle("vacio", !m.cliente);
+      var d = []; if (m.fecha) d.push("Pedido " + fFecha(m.fecha)); if (m.limite) d.push("entregar antes del " + fFecha(m.limite)); if (m.canal) d.push(String(m.canal).toUpperCase());
+      det.textContent = d.join(" · ");
+      tot.textContent = m.total ? "$ " + plataN(m.total) : "$ —"; var sm = h("small", null, Number(m.sena) > 0 ? "Seña $ " + plataN(m.sena) : "Sin seña"); tot.append(sm);
+    }
+    /* los datos, ordenados en tres grupos */
+    var cl = caja(m.cliente, "Nombre del mayorista", function(x){ set("cliente", x); });
+    var ca = lista(String(m.canal || "").toUpperCase(), [["WHATS", "WhatsApp"], ["INSTA", "Instagram"], ["LOCAL", "Local"], ["MAIL", "Mail"]], "Elegí…", function(x){ set("canal", x); });
+    if (m.canal && !/^(WHATS|INSTA|LOCAL|MAIL)$/i.test(m.canal)){ var ox = h("option", null, m.canal); ox.value = m.canal; ca.append(ox); ca.value = m.canal; }
+    var pe = h("textarea", "nvvm-in"); pe.value = m.pedido; pe.rows = 3; pe.placeholder = "Una línea por producto, ej.:\n2 Firenze XL kraft tostado\n1 Toscana 65x40"; pe.onchange = function(){ set("pedido", pe.value.trim()); };
+    var fe = caja(m.fecha, "", function(x){ set("fecha", x); }, "date");
+    var li = caja(m.limite, "", function(x){ set("limite", x); }, "date");
+    var to = caja(plataN(m.total), "$ 0", function(x){ var n = numAR(x) || ""; to.value = plataN(n); set("total", n); }); to.inputMode = "decimal";
+    var se = caja(plataN(m.sena), "$ 0 (si dejó)", function(x){ var n = numAR(x) || ""; se.value = plataN(n); set("sena", n); }); se.inputMode = "decimal";
+    var qu = lista(m.cobra, [["euge", "Euge"], ["pau", "Pau"]], "Elegí…", function(x){ set("cobra", x); });
+    var fa = lista(m.facturas === "si" ? "si" : "no", [["si", "Sí"], ["no", "No"]], "Elegí…", function(x){ set("facturas", x || "no"); });
+    var cuerpo = h("div", "nvvm-b");
+    function grupo(t, campos){ var s = h("div", "nvvm-s"); s.append(h("h4", null, t)); var g = h("div", "nvvm-g"); campos.forEach(function(x){ g.append(x); }); s.append(g); cuerpo.append(s); }
+    var lqu = campo("Quién cobró la seña", qu);
+    grupo("Cliente y pedido", [campo("Mayorista", cl, "d2", true), campo("Canal", ca), campo("¿Lleva factura?", fa), campo("Pedido", pe, "d4")]);
+    grupo("Fechas", [campo("Fecha del pedido", fe), campo("Entregar antes del", li)]);
+    grupo("Plata", [campo("Total del pedido", to), campo("Seña", se), lqu]);
+    /* abajo: qué va a pasar + descartar / aprobar */
+    var pie = h("div", "nvvm-pie"), msg = h("span", "nvvm-msg"), bts = h("div", "nvvm-bt");
+    var des = h("button", "nvvm-des", "Descartar"); des.type = "button"; des.title = "Saca esta venta de la lista para revisar";
+    var ok = h("button", "nvvm-ok", "✓ Aprobar como mayorista"); ok.type = "button";
+    bts.append(des, ok); pie.append(msg, bts);
+    w.append(cab, cuerpo, pie);
+    var tDes = null;
+    des.onclick = function(e){
+      if (!des.classList.contains("seguro")){ des.classList.add("seguro"); des.textContent = "¿Seguro? Tocá de nuevo"; clearTimeout(tDes); tDes = setTimeout(function(){ des.classList.remove("seguro"); des.textContent = "Descartar"; }, 4000); return; }
+      clearTimeout(tDes); des.disabled = true; ok.disabled = true;
+      guardar(it.mov, { estado: "descartado" }); toast("Listo: se descartó la venta mayorista" + (m.cliente ? " de " + m.cliente : "") + ".");
+    };
     function faltan(){
-      var f = []; if (!m.cliente) f.push("mayorista");
+      var f = []; if (!m.cliente) f.push("el nombre del mayorista");
       if (Number(m.sena) > 0 && !m.cobra) f.push("quién cobró la seña"); return f;
     }
-    function revisar(){ var f = faltan(); ok.disabled = !!f.length; msg.textContent = f.length ? "Falta: " + f.join(", ") : (Number(m.sena) > 0 ? "Pasa a Mayoristas y la seña queda abajo para aprobar en Finanzas " + (m.cobra === "pau" ? "Pau" : "Euge") : "Pasa a Mayoristas (sin seña)"); }
+    function revisar(){
+      var f = faltan(), conSena = Number(m.sena) > 0;
+      ok.disabled = !!f.length;
+      msg.classList.toggle("mal", !!f.length);
+      msg.textContent = f.length ? "Falta " + f.join(" y ") : (conSena ? "Al aprobar pasa a Mayoristas, y la seña queda abajo para aprobar en Finanzas " + (m.cobra === "pau" ? "Pau" : "Euge") + "." : "Al aprobar pasa a Mayoristas (sin seña).");
+      cl.classList.toggle("falta", !m.cliente);
+      qu.disabled = !conSena; qu.classList.toggle("falta", conSena && !m.cobra);
+      lqu.style.opacity = conSena ? "" : ".55";
+      resumen();
+    }
     revisar();
-    ok.onclick = function(){
-      if (faltan().length) return; ok.disabled = true; ok.textContent = "Guardando…";
+    ok.onclick = function(e){
+      if (faltan().length) return; ok.disabled = true; des.disabled = true; ok.textContent = "Guardando…";
       var total = Number(m.total) || 0, sena = Math.min(Number(m.sena) || 0, total), now = Date.now(), id = "may" + now;
       var fila = { id: id, fecha: m.fecha, cliente: m.cliente, pedido: m.pedido, sena: sena ? String(sena) : "", saldo: String(total - sena), limite: m.limite,
         estado: JSON.stringify(["PARA HACER"]), pago: JSON.stringify(sena >= total ? ["COMPLETO"] : sena > 0 ? ["SÓLO SEÑA"] : ["NO ABONADO"]),
@@ -770,7 +870,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
           return crearPlata({ id: id, num: "MAY", cliente: m.cliente, cobro: JSON.stringify([m.cobra === "pau" ? "PAU" : "EUGE"]), cobrado: String(sena), fecha: m.fecha },
             { cat: m.facturas === "si" ? "1.7 VENTA MAY. FACTURADA" : "1.6 VENTA MAY. NO FACTURADA", total: sena, fecha: m.fecha, concepto: (sena >= total ? "Venta mayorista · " : "Seña mayorista · ") + m.cliente }); })
         .then(function(){ toast("Listo: pasó a Mayoristas" + (sena > 0 ? ". La seña quedó abajo para aprobar en Finanzas." : ".")); pintar(); },
-              function(e){ ok.disabled = false; ok.textContent = "✓ Aprobar como mayorista"; toast("No se pudo aprobar: " + (e && e.message || e)); });
+              function(er){ ok.disabled = false; des.disabled = false; ok.textContent = "✓ Aprobar como mayorista"; toast("No se pudo aprobar: " + (er && er.message || er)); });
     };
     return w;
   }
