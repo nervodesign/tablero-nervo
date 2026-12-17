@@ -557,3 +557,54 @@
   document.addEventListener("click", function(){ setTimeout(function(){ try { limpiar(document); var h = document.querySelectorAll(".bz-host"); for (var i = 0; i < h.length; i++) if (h[i].shadowRoot) limpiar(h[i].shadowRoot); } catch(e){} pedir(); }, 80); }, true);
   pedir();
 })();
+
+/* ===== Menú 2027: Luci arriba y 4 grupos (Día a día, Ventas, Compras, Marketing). Mismos íconos; solo cambia el orden ===== */
+(function(){
+  if (window.__nvMenu27) return; window.__nvMenu27 = 1;
+  var ORD = { "tab-hoy": 11, "tab-cal": 12, "tab-chat": 13, "tab-tareas": 14,
+    "tab-base": 21, "tab-web": 22, "tab-may": 23, "tab-pres": 24, "tab-env": 25, "tab-ven": 26, "tab-mov": 27, "tab-fact": 28, "tab-hist": 29,
+    "tab-pagos": 41, "tab-provcat": 42, "tab-stock": 43, "tab-cost": 44, "tab-tej": 45,
+    "tab-mails": 51, "tab-cont": 52, "tab-fotos": 53, "tab-links": 54, "tab-promo": 55, "tab-mas": 56, "nluNav": 5 };
+  var SEC = { "día a día": [10, "Día a día"], "ventas": [20, "Ventas"], "resultados": [-1], "gestión": [40, "Compras"], "compras": [40, "Compras"], "contenido": [50, "Marketing"], "marketing": [50, "Marketing"], "ajustes": [60, "Ajustes"] };
+  var st = document.createElement("style");
+  st.textContent = "@media(min-width:900px){html:not(#m1):not(#m2) body nav.tabs #nluNav{background:#F7EAEE!important;border-radius:12px!important;margin:10px 0 2px!important;padding-top:10px!important;padding-bottom:10px!important}" +
+    "html:not(#m1):not(#m2) body nav.tabs .navsec{color:#8A6E58!important}}";
+  document.head.appendChild(st);
+  var SVG = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M4 7l8 6 8-6"></path></svg>';
+  function mails(nav){
+    var b = document.getElementById("tab-mails"); if (b) return b;
+    b = document.createElement("button"); b.className = "tab desk"; b.id = "tab-mails"; b.type = "button"; b.title = "Mails"; b.setAttribute("aria-selected", "false");
+    b.innerHTML = '<span class="ic" aria-hidden="true">' + SVG + '</span><span class="lb">Mails</span>';
+    /* abre los mails (hoy viven dentro de Mayoristas) */
+    b.onclick = function(){
+      var t = document.getElementById("tab-may"); if (t) t.click();
+      var n = 0, cli = false, iv = setInterval(function(){ n++;
+        if (!cli){ var c = [].find.call(document.querySelectorAll("button"), function(x){ return x.offsetParent && !x.closest("nav.tabs") && /^Clientes y mails$/.test((x.textContent || "").trim()); }); if (c){ cli = true; c.click(); return; } if (n < 8) return; cli = true; }
+        var m = document.querySelector("main#list .my-top .pz-sw .nvml-tab");
+        if (m && m.offsetParent){ clearInterval(iv); if (!m.classList.contains("on")) m.click(); return; }
+        if (n > 40) clearInterval(iv); }, 120);
+    };
+    nav.appendChild(b); return b;
+  }
+  function poner(){
+    var nav = document.querySelector("nav.tabs"); if (!nav) return;
+    mails(nav);
+    var k = nav.children;
+    for (var i = 0; i < k.length; i++){
+      var e = k[i], o = null;
+      if (e.classList.contains("nvmini-btn")) o = 0;
+      else if (e.classList.contains("navsec")){
+        var t = e.textContent.trim().toLowerCase(), s = SEC[t];
+        if (s){ if (s[0] < 0){ if (e.style.display !== "none") e.style.display = "none"; continue; } o = s[0]; if (e.textContent !== s[1]) e.textContent = s[1]; }
+      }
+      else if (e.id && ORD[e.id] != null) o = ORD[e.id];
+      else if (/Configuraci/.test(e.textContent || "")) o = 61;
+      else if (e.classList.contains("nvyo")) o = 62;
+      if (o != null && e.style.order !== String(o)) e.style.order = String(o);
+    }
+    var on = !!document.querySelector("main#list.nvml-on"), mb = document.getElementById("tab-mails"), mv = document.getElementById("tab-may");
+    if (mb && mb.getAttribute("aria-selected") !== String(on)) mb.setAttribute("aria-selected", String(on));
+    if (on && mv && mv.getAttribute("aria-selected") === "true") mv.setAttribute("aria-selected", "false");
+  }
+  poner(); setInterval(poner, 1000);
+})();
