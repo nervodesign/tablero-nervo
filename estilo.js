@@ -503,3 +503,57 @@
     P + " td.det{min-width:0!important}}";
   document.head.appendChild(s);
 })();
+
+/* ===== Tema 2027: diseño parejo (fondo claro, moca, letras más legibles, estados con la paleta nueva) ===== */
+(function(){
+  if (window.__nvTema27) return; window.__nvTema27 = 1;
+  var M = "#6F4E37", MH = "#5A3E2B";
+  var X = "html:not(#t1):not(#t2):not(#t3):not(#t4):not(#t5):not(#t6) body ";
+  var css = [
+    "html:root:not(#t1){--bg:#FDFCFA!important;--sunk:#F6F3EF!important;--ink:#2B201C!important;--muted:#8D827C!important;--line:#EEE8E1!important;--accent:" + M + "!important;--btn:" + M + "!important;--btn-h:" + MH + "!important;--rosa:#B53389!important;--rosa-s:#F8E6F0!important;--cele:#5F7F64!important;--cele-s:#E9F0EA!important}",
+    "html:not(#t1):not(#t2):not(#t3):not(#t4):not(#t5):not(#t6) body{background:#FDFCFA!important;font-weight:400!important}",
+    /* botones oscuros → moca */
+    X + ".nv27-dk{background:" + M + "!important;border-color:" + M + "!important;color:#fff!important}",
+    X + ".nv27-dk:hover{background:" + MH + "!important}",
+    /* sin MAYÚSCULAS en botones */
+    X + "main#list button," + X + "main#list a.btn," + X + "main#list .nvp-ver{text-transform:none!important;letter-spacing:normal!important}",
+    /* Hoy: tarjetas de números blancas con un punto de color */
+    X + ".nvh3-kpis .nvk{background:#fff!important;border:1px solid #EEE8E1!important;box-shadow:none!important}",
+    X + ".nvh3-kpis .nvk small::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#CC8799}",
+    X + ".nvh3-kpis .nvk.k2 small::before{background:#C9A97E}",
+    X + ".nvh3-kpis .nvk.k3 small::before{background:" + M + "}",
+    X + ".nvh3-kpis .nvk.k4 small::before{background:#77957B}",
+    /* Hoy: estados de pedidos con la paleta */
+    X + ".nvh3-ped em[data-st=hacer]{background:#F7EAEE!important;color:#8A4A5C!important}",
+    X + ".nvh3-ped em[data-st=proceso]{background:#F5EDE2!important;color:#7A5A2E!important}",
+    X + ".nvh3-ped em[data-st=embalar]{background:#EEF3EE!important;color:#56725A!important}",
+    X + ".nvh3-ped em[data-st=listo]{background:#E9F0EA!important;color:#4E6B52!important}",
+    X + ".nvh3-ped [data-st=hacer]:not(em){background:#CC8799!important}",
+    X + ".nvh3-ped [data-st=proceso]:not(em){background:#C9A97E!important}",
+    X + ".nvh3-ped [data-st=embalar]:not(em){background:#A9BFAB!important}",
+    X + ".nvh3-ped [data-st=listo]:not(em){background:#77957B!important}"
+  ].join("\n");
+  var st = document.createElement("style"); st.id = "nv-tema27"; st.textContent = css; document.head.appendChild(st);
+  /* dentro de Nervo 2026 (que vive aparte) */
+  var SH = "*:not(#a):not(#b):not(#c):not(#d).nv27-dk{background:" + M + "!important;border-color:" + M + "!important;color:#fff!important}button{text-transform:none!important}";
+  /* marca los botones que hoy son negros para pintarlos moca (se revisa solo cuando cambia la pantalla) */
+  function oscuro(c){ var m = c.match(/[\d.]+/g); if (!m || (m.length > 3 && +m[3] === 0)) return false; return (+m[0] + +m[1] + +m[2]) / 3 < 50; }
+  function claro(c){ var m = c.match(/[\d.]+/g); if (!m) return false; return (+m[0] + +m[1] + +m[2]) / 3 > 190; }
+  function negro(e){ var c = getComputedStyle(e); return oscuro(c.backgroundColor) && claro(c.color); }
+  function marcar(root){
+    var L = root.querySelectorAll("button, a.btn, a[class*=btn], .fab");
+    for (var i = 0; i < L.length; i++){ var e = L[i]; if (e.classList.contains("nv27-dk")) continue; if (negro(e)) e.classList.add("nv27-dk"); }
+  }
+  function limpiar(root){ var L = root.querySelectorAll(".nv27-dk"); for (var i = 0; i < L.length; i++){ var e = L[i]; e.classList.remove("nv27-dk"); if (negro(e)) e.classList.add("nv27-dk"); } }
+  var pend = false, ultimo = 0;
+  function pasar(){
+    pend = false; ultimo = Date.now();
+    try { marcar(document); } catch(e){}
+    try { var h = document.querySelectorAll(".bz-host"); for (var i = 0; i < h.length; i++){ var sr = h[i].shadowRoot; if (!sr) continue; if (!sr.getElementById("nv-tema27s")){ var s = document.createElement("style"); s.id = "nv-tema27s"; s.textContent = SH; sr.appendChild(s); } marcar(sr); } } catch(e){}
+  }
+  function pedir(){ if (pend) return; pend = true; var w = Math.max(0, 400 - (Date.now() - ultimo)); setTimeout(function(){ (window.requestIdleCallback || setTimeout)(pasar, { timeout: 600 }); }, w); }
+  new MutationObserver(function(ms){ for (var i = 0; i < ms.length; i++){ if (ms[i].type === "childList" && ms[i].addedNodes.length){ pedir(); return; } } }).observe(document.body, { childList: true, subtree: true });
+  /* un botón elegido que deja de estarlo (por ej. pestañas) vuelve a su color */
+  document.addEventListener("click", function(){ setTimeout(function(){ try { limpiar(document); var h = document.querySelectorAll(".bz-host"); for (var i = 0; i < h.length; i++) if (h[i].shadowRoot) limpiar(h[i].shadowRoot); } catch(e){} pedir(); }, 80); }, true);
+  pedir();
+})();
