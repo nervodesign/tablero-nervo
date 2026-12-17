@@ -1087,10 +1087,21 @@ window.__nvRTxt = function(t){ var r = (t && t.rep) || ""; if (r === "diaria") r
   if (window.__nvBaseUx) return; window.__nvBaseUx = 1;
   var B = "html.nv-based:not(#nv1):not(#nv2) body main#list > .bz-top";
   var st = document.createElement("style");
-  st.textContent = "@media(min-width:1000px){" + B + "{margin-top:-66px!important;padding-left:250px!important;padding-right:330px!important;position:relative;z-index:3;pointer-events:none;min-height:28px}" +
+  st.textContent = "@media(min-width:1000px){" + B + "{margin-top:-66px!important;padding-left:250px!important;padding-right:330px!important;position:relative;z-index:21;pointer-events:none;min-height:28px}" +
     B + " > *{pointer-events:auto}" +
     "html.nv-based:not(#nv1):not(#nv2) body main#list .bz-host{margin-top:14px!important}}";
   document.head.appendChild(st);
+  /* "Actualizar" de Ventas: trae los datos nuevos sin dejar la pantalla en blanco mientras carga */
+  document.addEventListener("click", function(e){
+    var b = e.target && e.target.closest && e.target.closest("main#list > .bz-top .btn-link");
+    var S = window.__nv && window.__nv.S;
+    if (!b || !/Actualizar/.test(b.textContent || "") || !S || !S.bzData) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (S.bzBusy) return;
+    var antes = S.bzAt || 0; S.bzAt = 0; b.textContent = "Actualizando…";
+    window.dispatchEvent(new Event("focus"));
+    var n = 0, t = setInterval(function(){ n++; if ((S.bzAt || 0) > antes || n > 60){ clearInterval(t); if (b.isConnected) b.textContent = "Actualizar"; } }, 250);
+  }, false);
   var SCSS = "nav.tabs.nv2 .nv2-mas{display:none!important}nav.tabs.nv2 .nv2-mw{display:contents!important}nav.tabs.nv2 .nv2-menu{display:contents!important}nav.tabs.nv2 .nv2-menu > button{display:inline-flex!important;width:auto!important;margin:0!important}" +
     "nav.tabs.nv2{flex-wrap:wrap!important;row-gap:6px}" +
     ".edash{grid-template-columns:repeat(6,minmax(0,1fr))!important}" +
