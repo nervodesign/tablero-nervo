@@ -1096,12 +1096,14 @@ window.__nvRTxt = function(t){ var r = (t && t.rep) || ""; if (r === "diaria") r
     var b = e.target && e.target.closest && e.target.closest("main#list > .bz-top .btn-link");
     var S = window.__nv && window.__nv.S;
     if (!b || !/Actualizar/.test(b.textContent || "") || !S || !S.bzData) return;
-    e.stopImmediatePropagation(); e.preventDefault();
+    e.stopPropagation(); e.preventDefault();
     if (S.bzBusy) return;
     var antes = S.bzAt || 0; S.bzAt = 0; b.textContent = "Actualizando…";
     window.dispatchEvent(new Event("focus"));
+    /* si no pudo empezar a cargar así (por ej. hay un aviso abierto), se hace como antes */
+    if (!S.bzBusy){ S.bzAt = antes; b.textContent = "Actualizar"; try { if (b.onclick) b.onclick.call(b, e); } catch(e2){} return; }
     var n = 0, t = setInterval(function(){ n++; if ((S.bzAt || 0) > antes || n > 60){ clearInterval(t); if (b.isConnected) b.textContent = "Actualizar"; } }, 250);
-  }, false);
+  }, true);
   var SCSS = "nav.tabs.nv2 .nv2-mas{display:none!important}nav.tabs.nv2 .nv2-mw{display:contents!important}nav.tabs.nv2 .nv2-menu{display:contents!important}nav.tabs.nv2 .nv2-menu > button{display:inline-flex!important;width:auto!important;margin:0!important}" +
     "nav.tabs.nv2{flex-wrap:wrap!important;row-gap:6px}" +
     ".edash{grid-template-columns:repeat(6,minmax(0,1fr))!important}" +
