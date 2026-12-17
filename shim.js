@@ -1756,3 +1756,17 @@ new MutationObserver(tick).observe(document.documentElement,{childList:true,subt
 
 /* nv-plan: carga Tareas → Plan y SOPs */
 (function(){ if(window.__nvPlanLd) return; window.__nvPlanLd=1; var s=document.querySelector('script[src*="shim.js"]'); if(!s) return; var v=(s.src.split("v=")[1]||""); var x=document.createElement("script"); x.src=s.src.replace(/shim\.js.*$/,"plan.js?v="+v); document.head.appendChild(x); })();
+
+/* ---------- La animación de entrada (aparecer y subir) solo al cambiar de solapa, no cada vez que se redibuja la pantalla ---------- */
+(function(){
+  if (window.__nvSinAnim) return; window.__nvSinAnim = 1;
+  var st = document.createElement("style");
+  st.textContent = "html.nv-sinanim:not(#nv):not(#nw):not(#nx) main#list > *{animation:none!important}";
+  document.head.appendChild(st);
+  var R = document.documentElement, t = null;
+  function libre(ms){ R.classList.remove("nv-sinanim"); clearTimeout(t); t = setTimeout(function(){ R.classList.add("nv-sinanim"); }, ms); }
+  libre(2500); /* al abrir la app sí se anima */
+  document.addEventListener("click", function(e){
+    if (e.target && e.target.closest && e.target.closest("nav.tabs .tab, .bnav button, .mnav button, nav.tabs.nv2 .bt, aside a, aside button")) libre(900);
+  }, true);
+})();
