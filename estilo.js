@@ -528,10 +528,10 @@
     X + ".nvh3-ped em[data-st=proceso]{background:#F5EDE2!important;color:#7A5A2E!important}",
     X + ".nvh3-ped em[data-st=embalar]{background:#EEF3EE!important;color:#56725A!important}",
     X + ".nvh3-ped em[data-st=listo]{background:#E9F0EA!important;color:#4E6B52!important}",
-    X + ".nvh3-ped [data-st=hacer]:not(em){background:#CC8799!important}",
-    X + ".nvh3-ped [data-st=proceso]:not(em){background:#C9A97E!important}",
-    X + ".nvh3-ped [data-st=embalar]:not(em){background:#A9BFAB!important}",
-    X + ".nvh3-ped [data-st=listo]:not(em){background:#77957B!important}"
+    X + ".nvh3-ped .nvp-bar [data-st=hacer]," + X + ".nvh3-ped .nvp-leg [data-st=hacer] i{background:#CC8799!important}",
+    X + ".nvh3-ped .nvp-bar [data-st=proceso]," + X + ".nvh3-ped .nvp-leg [data-st=proceso] i{background:#C9A97E!important}",
+    X + ".nvh3-ped .nvp-bar [data-st=embalar]," + X + ".nvh3-ped .nvp-leg [data-st=embalar] i{background:#A9BFAB!important}",
+    X + ".nvh3-ped .nvp-bar [data-st=listo]," + X + ".nvh3-ped .nvp-leg [data-st=listo] i{background:#77957B!important}"
   ].join("\n");
   var st = document.createElement("style"); st.id = "nv-tema27"; st.textContent = css; document.head.appendChild(st);
   /* dentro de Nervo 2026 (que vive aparte) */
