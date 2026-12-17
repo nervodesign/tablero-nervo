@@ -1770,3 +1770,18 @@ new MutationObserver(tick).observe(document.documentElement,{childList:true,subt
     if (e.target && e.target.closest && e.target.closest("nav.tabs .tab, .bnav button, .mnav button, nav.tabs.nv2 .bt, aside a, aside button")) libre(900);
   }, true);
 })();
+
+/* ---------- "Crear → Tarea" (desde Hoy o Calendario) abre la tarea completa: objetivo, estado, quién, fecha, prioridad, repetir ---------- */
+(function(){
+  if (window.__nvCrearTarea) return; window.__nvCrearTarea = 1;
+  document.addEventListener("click", function(e){
+    var b = e.target && e.target.closest && e.target.closest(".fabmenu .fabop"); if (!b) return;
+    var t = b.querySelector("b"); if (!t || t.textContent.trim() !== "Tarea") return;
+    var S = window.__nv && window.__nv.S, fab = document.getElementById("fab"); if (!S || !fab || !fab.onclick) return;
+    e.stopPropagation(); e.preventDefault();
+    var m = b.closest(".fabmenu"); if (m) m.remove();
+    var tab = S.tab, sel = S.objSel;
+    S.tab = "tareas"; S.objSel = tab === "hoy" ? "__hoy" : null;
+    try { fab.onclick(); } finally { S.tab = tab; setTimeout(function(){ if (S.tab !== "tareas") S.objSel = sel; }, 0); }
+  }, true);
+})();
