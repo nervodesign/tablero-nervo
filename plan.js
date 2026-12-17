@@ -1470,8 +1470,20 @@
     if (cmd === "tej") txt = b.tej + " entregó " + n + " «" + s.producto + "»: lo sumo al stock (hay " + (+s.cantidad || 0) + " → " + ((+s.cantidad || 0) + n) + ")" + (b.precio ? " y le cargo " + plata(b.precio * n) + " a su cuenta." : ". No encontré su precio por pieza, el pago cargalo en Equipo.");
     luci(txt + "\n¿Lo cargo?", { tipo: "cmd", cmd: cmd, b: b });
   }
+  function grassCfg(){
+    var S0 = ST(), cf = S0.config || (S0.config = []), r = cf.find(function(x){ return x.id === "cc_grass"; });
+    if (!r){ r = { id: "cc_grass", datos: {} }; cf.push(r); }
+    var d = r.datos; if (typeof d === "string"){ try { d = JSON.parse(d); } catch(e){ d = {}; } }
+    d = Object.assign({ facturas: [], pagos: [], alias: {} }, d || {}); r.datos = d; return d;
+  }
   function ejecutar(acc){
     var b = acc.b || {}, s = b.sid ? stockId(b.sid) : null;
+    if (acc.cmd === "pagograss"){
+      var gd = grassCfg(), quien = b.linea === "kronos" ? "Kronos" : "Grass";
+      if ((gd.pagos || []).some(function(p){ return Math.round(+p.monto) === Math.round(+b.monto) && p.fecha === b.fecha; })) return Promise.resolve("Ese pago a " + quien + " ya estaba cargado ✓");
+      gd.pagos = (gd.pagos || []).concat([{ id: uid("gp"), monto: +b.monto, fecha: b.fecha || hoyISO(), linea: b.linea || "", nota: b.nota || "desde #movimientos", por: b.por || soy() }]);
+      return guardarFila("config", { id: "cc_grass", datos: gd }).then(function(){ return "Listo ✓ Registré el pago de " + plata(b.monto) + " a " + quien + " en Proveedores → Grass."; });
+    }
     function stk(delta){ s.cantidad = Math.max(0, (+s.cantidad || 0) + delta); return guardarFila("stock", s); }
     if (acc.cmd === "entra" || acc.cmd === "gabriel") return stk(b.n).then(function(){ return "Listo ✓ «" + s.producto + "» ahora tiene " + s.cantidad + "."; });
     if (acc.cmd === "sale") return stk(-b.n).then(function(){ return "Listo ✓ «" + s.producto + "» ahora tiene " + s.cantidad + "."; });
@@ -1887,6 +1899,7 @@
     var L = [], f0 = new Date(creado || Date.now()).getTime();
     if (acc.cmd === "pagotej"){ var t = (ST().tejedoras || []).find(function(x){ return x.id === b.tej; }); L = (t && t.pagos) || []; }
     else if (acc.cmd === "pago" || acc.cmd === "pagopv"){ var pv = provs().find(function(p){ return p.id === b.pv; }); if (pv) pedidosDe(pv).forEach(function(d){ L = L.concat(d.pagos || []); }); }
+    else if (acc.cmd === "pagograss"){ L = grassCfg().pagos || []; }
     else return null;
     return L.find(function(p){ var f = new Date(String(p.fecha || "") + "T12:00:00").getTime(); return Math.round(+p.monto) === Math.round(+b.monto) && !isNaN(f) && Math.abs(f - f0) <= 3 * 864e5; }) || null;
   }
@@ -1908,6 +1921,20 @@
       (r.data || []).forEach(function(mv){
         if (!(+mv.monto > 0) || mv.signo === "ingreso") return;
         var txt = (mv.contraparte || "") + " " + (mv.texto || ""), pv = null;
+        var tg = nrm(txt).split(" ");
+        if (tg.indexOf("grass") >= 0 || tg.indexOf("kronos") >= 0){
+          var gfe = (function(){ var z = new Date(mv.creado || Date.now()); return z.getFullYear() + "-" + String(z.getMonth() + 1).padStart(2, "0") + "-" + String(z.getDate()).padStart(2, "0"); })();
+          var glin = tg.indexOf("kronos") >= 0 && tg.indexOf("grass") < 0 ? "kronos" : "";
+          var gb = { monto: +mv.monto, fecha: gfe, linea: glin, nota: "desde #movimientos", por: mv.autor || "" };
+          if (yaPagado({ cmd: "pagograss", b: gb }, mv.creado)) return;
+          var gid = "luci-mv-" + mv.id, gq = glin === "kronos" ? "Kronos" : "Grass";
+          sb().from("registros").select("id").eq("tabla", "chat").eq("id", gid).then(function(x){
+            if (x.error || (x.data && x.data.length)) return;
+            var now = Date.now(), data = { id: gid, adj: [], por: "luci", reac: {}, canal: "luci", texto: "Vi en #movimientos un pago de " + plata(mv.monto) + " a " + gq + " 💳\n¿Lo registro en la cuenta de Grass?", creado: now, borrado: false, cambiado: now, acc: { tipo: "cmd", cmd: "pagograss", b: gb } };
+            sb().from("registros").upsert({ tabla: "chat", id: gid, data: data, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id", ignoreDuplicates: true }).then(function(w){ if (!w.error){ luciPush("Pago a " + gq + " para aprobar", gid); lcLeer(); } });
+          });
+          return;
+        }
         nrm(txt).split(" ").some(function(w){ if (w.length < 4) return false; var p = provPor(w); if (p){ pv = p; return true; } return false; });
         if (!pv){
           var tm = null; (ST().tejedoras || []).some(function(t){ var k = nrm(t.nombre).split(" ")[0]; if (k.length > 2 && nrm(txt).split(" ").indexOf(k) >= 0){ tm = tejPor(k); return true; } return false; });
