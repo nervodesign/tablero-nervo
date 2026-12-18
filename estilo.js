@@ -702,3 +702,24 @@
   new MutationObserver(function(){ clearTimeout(revisar.t); revisar.t = setTimeout(revisar, 60); }).observe(document.documentElement, { childList: true, subtree: true });
   revisar();
 })();
+
+/* ===== Proveedores y pagos: detalle más ancho, tildes chicas y alineadas, botón + Pago más prolijo ===== */
+(function(){
+  if (window.__nvPag27) return; window.__nvPag27 = 1;
+  var X = "html:not(#m1):not(#m2):not(#m3):not(#m4):not(#m5):not(#m6):not(#m7) body ";
+  var P = "html:not(#p1):not(#p2):not(#p3):not(#p4):not(#p5) body:has(#gSeg>button[data-k=pagar].on) main#list:has(>.pc-tabs3) .pc-tbl";
+  var CSS =
+    "@media(min-width:901px){" + P + " tr{grid-template-columns:84px 132px minmax(0,1fr) 92px 88px 92px 150px 66px 18px!important;column-gap:10px!important;padding:14px 18px!important}}" +
+    X + ".pc-tbl thead th{text-transform:none!important;letter-spacing:0!important;font-size:12px!important;color:#8D827C!important;font-weight:500!important}" +
+    X + ".pc-tbl .gck{gap:2px!important}" +
+    X + ".pc-tbl .gck-i{font-size:13px!important;line-height:1.35!important;padding:2px 0!important;align-items:flex-start!important}" +
+    X + ".pc-tbl .gck-i i{width:14px!important;height:14px!important;min-width:14px!important;border-radius:4px!important;border:1.5px solid #CFC5BC!important;background:#fff!important;margin-top:2px!important;box-shadow:none!important}" +
+    X + ".pc-tbl .gck-i.on i{background:#77957B!important;border-color:#77957B!important}" +
+    X + ".pc-tbl .gck-i.on span{color:#8D827C!important}" +
+    X + ".pc-tbl .gck-i em{font-style:normal!important;font-weight:400!important;color:#77957B!important;font-size:12px!important}" +
+    X + ".pc-tbl .gck-c{background:#E9F0EA!important;color:#4E6B52!important;border:0!important;font-weight:500!important}" +
+    X + ".pc-tbl .btn-pay{background:#fff!important;color:#6F4E37!important;border:1px solid #D9CBBE!important;border-radius:999px!important;font-weight:500!important;padding:5px 12px!important}" +
+    X + ".pc-tbl .btn-pay:hover{background:#6F4E37!important;color:#fff!important;border-color:#6F4E37!important}";
+  function poner(){ if (document.getElementById("nvpag27-css")) return; var s = document.createElement("style"); s.id = "nvpag27-css"; s.textContent = CSS; document.head.appendChild(s); }
+  poner(); setInterval(poner, 3000);
+})();
