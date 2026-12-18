@@ -6,6 +6,13 @@
   var BAJA = "mailto:nervodesigncordoba@gmail.com?subject=No%20quiero%20recibir%20m%C3%A1s%20mails";
   var CAT = null, ROWS = null, MODO = false, SOY = "", VISTA = "camp", VER_ARCH = false;
   var GR = { todos: "Todos", act: "Activos", con: "En contacto", dor: "Para activar", mano: "Elegidos a mano" };
+  /* dos canales: mayoristas (Gmail mayorista + catálogo nervomayorista) y minoristas (tienda online, se conecta después) */
+  var CATMIN = "https://ymraduqedgmvstmlqevx.supabase.co/storage/v1/object/public/mails/catalogo/minorista.json";
+  var CANAL = "may", ED_CANAL = "may";
+  try { if (localStorage.getItem("nvml-canal") === "min") CANAL = "min"; } catch(e){}
+  function canalDe(d){ return d && d.canal === "min" ? "min" : "may"; }
+  var GRMIN = { todos: "Todos", c90: "Compraron hace poco", c180: "Hace +6 meses sin comprar", news: "Suscriptos al newsletter" };
+  var AUTO = { compra: "Después de cada compra", inactivo: "Si hace tiempo que no compran" };
   var MES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 
   /* ---------- estilos de la app ---------- */
@@ -16,6 +23,11 @@
     "html:not(#nv) .my-top .pz-sw button.nvml-tab.on{background:#fff!important;color:#3B2418!important;box-shadow:0 1px 3px rgba(58,36,28,.08)!important}",
     C + "{font-family:Outfit,system-ui,sans-serif;color:#3B2418;margin-top:18px}",
     C + " button{font:inherit;cursor:pointer}",
+    C + " .q-canal{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}",
+    C + " .q-canal button{all:unset;cursor:pointer;box-sizing:border-box;padding:13px 16px;border-radius:16px;background:#F3EEE8;border:1.5px solid transparent;display:flex;flex-direction:column;gap:2px}",
+    C + " .q-canal button b{font-size:16px;font-weight:600;color:#3B2418}" + C + " .q-canal button small{font-size:12px;color:#8C7D71}",
+    C + " .q-canal button.q-on{background:#fff;border-color:#3B2418;box-shadow:0 2px 8px rgba(58,36,28,.08)}",
+    C + " .q-box h4{margin:0 0 6px;font-size:16px;font-weight:600;color:#3B2418}",
     C + " .q-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}",
     C + " .q-seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:#ECE6DF;box-shadow:inset 2px 2px 5px rgba(120,100,85,.14),inset -2px -2px 5px rgba(255,255,255,.8)}",
     C + " .q-seg button{border:0;background:transparent;padding:7px 16px;border-radius:999px;font-size:13.5px;color:#7A5E50}",
@@ -94,6 +106,11 @@
     ".nvme .q-pi{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;background:#FCFAF8;border:1px solid #EFE7DE;border-radius:12px;padding:6px}",
     ".nvme .q-pi img{width:52px;height:52px;object-fit:cover;border-radius:8px;background:#EEE}",
     ".nvme .q-pi input{padding:5px 8px;font-size:12.5px;margin-top:3px}",
+    ".nvme .q-pi select{width:100%;padding:5px 8px;font:inherit;font-size:12.5px;margin-top:3px;border:1px solid #E5DCD2;border-radius:8px;background:#fff;color:#3B2418}",
+    ".nvme .q-chk{display:grid;gap:6px}",
+    ".nvme .q-ck{display:flex;gap:9px;align-items:center;font-size:13px;color:#7A5A2E;background:#FBF3E6;border-radius:10px;padding:7px 10px}",
+    ".nvme .q-ck i{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;background:#E9D3AE;color:#7A5A2E;flex:none}",
+    ".nvme .q-ck.q-ok{color:#2F5B36;background:#EEF4EC}.nvme .q-ck.q-ok i{background:#CFE3D1;color:#2F5B36}",
     ".nvme .q-pi b{font-size:13px;font-weight:500}",
     ".nvme .q-rm{border:0;background:transparent;color:#B07A68;font-size:18px;padding:4px 8px}",
     ".nvme .q-lst{max-height:260px;overflow:auto;border:1px solid #EFE7DE;border-radius:12px}",
@@ -185,6 +202,7 @@
   function todos(){ return (S().mayclientes || []).filter(function(c){ return c && c.id && !c.borrado; }); }
   function suscriptos(){ return todos().filter(function(c){ return conMail(c) && !c.mailbaja; }); }
   function destinatarios(d){
+    if (canalDe(d) === "min") return []; /* los contactos de la tienda se conectan después */
     var L = suscriptos();
     if (d.para === "mano"){ var E = d.elegidos || []; return L.filter(function(c){ return E.indexOf(c.id) >= 0; }); }
     if (!d.para || d.para === "todos") return L;
@@ -204,9 +222,17 @@
     catalogo: { ic: "📒", nombre: "Catálogo del mes", desc: "Principio de mes, con productos destacados", d: { tipo: "catalogo", para: "todos", dia: 1, asunto: "Catálogo de {mes} · Nervo Design", preheader: "Ya está el catálogo actualizado", etiqueta: "Catálogo de {mes}", titulo: "Ya está el catálogo de {mes}", texto: "Hola {nombre}! Les dejamos el catálogo actualizado con todo lo que tenemos para este mes.", boton1: "Ver catálogo", link1: WEB, boton2: "Hacer un pedido por WhatsApp", link2: WA, recordar: "Reposición sin mínimo\nEl envío lo coordinan ustedes con su transporte\nRetiro en Córdoba: martes y jueves de 9:30 a 14 h" } },
     reposicion: { ic: "🔁", nombre: "Reposición", desc: "Para los que compraron hace un tiempo", d: { tipo: "reposicion", para: "act", dia: 25, asunto: "Cómo vienen con el stock, {nombre}?", preheader: "La reposición no tiene mínimo", etiqueta: "Reposición", titulo: "Hora de reponer?", texto: "Hola {nombre}! Si ya se les están terminando los productos, les recordamos que la reposición no tiene mínimo. Les armamos el pedido?", boton1: "Armar mi pedido", link1: WA, boton2: "Ver catálogo", link2: WEB } },
     reactivar: { ic: "🤎", nombre: "Reactivar", desc: "Para los que hace meses que no compran", d: { tipo: "reactivar", para: "dor", dia: "", asunto: "Hace rato que no nos vemos, {nombre} 🤎", preheader: "Les dejamos lo nuevo y una propuesta", etiqueta: "Los extrañamos", titulo: "Volvamos a trabajar juntos", texto: "Hola {nombre}! Hace un tiempo que no nos hacen un pedido y queríamos contarles todo lo nuevo que sumamos. Si quieren, les armamos una propuesta para volver a tener Nervo en su local.", boton1: "Ver lo nuevo", link1: WEB, boton2: "Hablemos por WhatsApp", link2: WA } },
+    oferta: { ic: "🏷", nombre: "Oferta / fecha especial", desc: "Precios tachados y un cupón", d: { tipo: "oferta", para: "todos", dia: "", asunto: "Precios especiales para su local, {nombre}", preheader: "Solo por pocos días", etiqueta: "Precios especiales", titulo: "", texto: "Hola {nombre}! Elegimos algunas lámparas con precio especial para reponer o sumar al local. Son por pocos días.", boton1: "Ver catálogo", link1: WEB, boton2: "Hacer el pedido", link2: WA } },
     blanco: { ic: "📝", nombre: "En blanco", desc: "Arrancar de cero", d: { tipo: "otro", para: "todos", dia: "", asunto: "", preheader: "", etiqueta: "", titulo: "", texto: "Hola {nombre}!", boton1: "Ver catálogo", link1: WEB, boton2: "", link2: "" } }
   };
-  var TIPO = { novedades: "Novedades", catalogo: "Catálogo", reposicion: "Reposición", reactivar: "Reactivar", otro: "Otro" };
+  var PLANTMIN = {
+    novedades: { ic: "✨", nombre: "Novedades del mes", desc: "Lo nuevo de la tienda, con fotos y precios", d: { tipo: "novedades", asunto: "Lo nuevo de {mes} en Nervo 🤎", preheader: "Piezas tejidas a mano para tu casa" } },
+    oferta: { ic: "🏷", nombre: "Oferta / fecha especial", desc: "Precios tachados y un cupón", d: { tipo: "oferta", asunto: "{nombre}, hay precios especiales en Nervo", preheader: "Solo por pocos días" } },
+    gracias: { ic: "🤎", nombre: "Gracias por tu compra", desc: "Automático: sale después de cada compra", d: { tipo: "gracias", auto: "compra", autoDias: 1, asunto: "Gracias por tu compra, {nombre} 🤎", preheader: "Te contamos cómo sigue" } },
+    extranamos: { ic: "🌿", nombre: "Te extrañamos", desc: "Automático: para los que hace meses que no compran", d: { tipo: "extranamos", auto: "inactivo", autoDias: 120, asunto: "Hace rato que no nos vemos, {nombre}", preheader: "Te mostramos lo nuevo de la tienda" } },
+    blanco: { ic: "📝", nombre: "En blanco", desc: "Arrancar de cero", d: { tipo: "otro", asunto: "", preheader: "" } }
+  };
+  var TIPO = { novedades: "Novedades", catalogo: "Catálogo", reposicion: "Reposición", reactivar: "Reactivar", oferta: "Oferta", gracias: "Gracias", extranamos: "Te extrañamos", otro: "Otro" };
   function tipoDe(row){ var d = row.datos || {}; if (d.tipo) return d.tipo; var id = String(row.id); return /catalogo/.test(id) ? "catalogo" : /novedad/.test(id) ? "novedades" : /repos/.test(id) ? "reposicion" : "otro"; }
 
   /* ---------- el mail (HTML que se ve bien en Gmail, Outlook y celu) ---------- */
@@ -286,17 +312,41 @@
   var COND0 = [["Pedido", "Mínimo 8 unidades, mix libre"], ["Reposición", "Sin mínimo dentro de los 3 meses"], ["Envíos", "Con tu transporte, a todo el país"]];
   var TIT0 = {
     catalogo: ["Ya está el catálogo", "de {mes}"], novedades: ["Sumamos novedades", "al catálogo de {mes}"],
-    reposicion: ["Hora de reponer", "sin mínimo"], reactivar: ["Volvamos a", "trabajar juntos"], otro: ["", ""]
+    reposicion: ["Hora de reponer", "sin mínimo"], reactivar: ["Volvamos a", "trabajar juntos"], oferta: ["Precios especiales", "por pocos días"], otro: ["", ""]
   };
+  var CONDMIN = [["Envíos", "A todo el país"], ["Hecho a mano", "En nuestro taller de Córdoba"], ["Dudas", "Escribinos por WhatsApp"]];
+  var MIN0 = {
+    novedades: { et: "Novedades", a: "Lo nuevo", b: "de {mes}", txt: "Hola {nombre}! Sumamos piezas nuevas a la tienda, tejidas a mano en nuestro taller de Córdoba. Te dejamos algunas para que las veas primero.", tit: "Recién llegadas" },
+    oferta: { et: "Precios especiales", a: "Ofertas", b: "por pocos días", txt: "Hola {nombre}! Elegimos algunas piezas con precio especial. Son pocas unidades, así que si te gustaba alguna, es el momento.", tit: "En oferta", cupon: true },
+    gracias: { et: "Gracias", a: "Gracias por", b: "elegirnos", txt: "Hola {nombre}! Gracias por tu compra. Cada pieza se teje a mano, hilo por hilo, en nuestro taller de Córdoba.\n\nSi la tenemos lista, sale en la próxima tanda de envíos. Si no, la tejemos para vos en hasta 15 días. Cualquier duda, escribinos por WhatsApp.", tit: "Combina con tu compra", b1: ["Escribinos por WhatsApp", WA], b2: ["Ver la tienda", TIENDA] },
+    extranamos: { et: "Te extrañamos", a: "Volvé a darle", b: "luz a tu casa", txt: "Hola {nombre}! Hace un tiempo que no pasás por la tienda y sumamos muchas cosas nuevas. Te dejamos algunas que creemos que te van a gustar.", tit: "Elegidas para vos" },
+    otro: { et: "", a: "Nervo Design", b: "", txt: "Hola {nombre}!", tit: "Selección" }
+  };
+  function predetMin(d){
+    var m = MIN0[d.tipo] || MIN0.otro, B = [
+      { t: "logo", al: "izq", sub: "Tienda online\n{Mes} {año}" },
+      { t: "banner", foto: "", ancho: 64, al: "centro", pie: "", link: TIENDA },
+      { t: "titulo", et: m.et, a: m.a, b: m.b, al: "izq", tam: 40 },
+      { t: "texto", txt: m.txt, al: "izq", tam: 15 }
+    ];
+    if (m.cupon) B.push({ t: "cupon", cod: "NERVO10", txt: "10% off extra en toda la tienda", hasta: "Válido hasta el domingo" });
+    B.push({ t: "productos", tit: m.tit, items: [], auto: true, num: false },
+      { t: "frase", txt: "tejidas a mano en nuestro taller de córdoba.", al: "centro", tam: 20 },
+      { t: "botones", b1: (m.b1 || ["Ver la tienda", TIENDA])[0], l1: (m.b1 || ["", TIENDA])[1], b2: (m.b2 || ["Escribinos", WA])[0], l2: (m.b2 || ["", WA])[1], al: "centro" },
+      { t: "condiciones", items: clon(CONDMIN) },
+      { t: "pie" });
+    return B;
+  }
   var BQ = {
     logo: ["▦", "Logo"], banner: ["▭", "Banner"], titulo: ["T", "Título"], texto: ["¶", "Texto"], productos: ["▤", "Lámparas"],
-    frase: ["❝", "Frase"], botones: ["⬚", "Botones"], condiciones: ["☰", "Condiciones"], espacio: ["↕", "Espacio"], linea: ["—", "Línea"], pie: ["▁", "Pie"]
+    frase: ["❝", "Frase"], cupon: ["✂", "Cupón"], botones: ["⬚", "Botones"], condiciones: ["☰", "Condiciones"], espacio: ["↕", "Espacio"], linea: ["—", "Línea"], pie: ["▁", "Pie"]
   };
   function clon(o){ return JSON.parse(JSON.stringify(o)); }
   function hex(v, def){ v = String(v || "").trim(); if (/^[0-9a-f]{6}$/i.test(v)) v = "#" + v; return /^#[0-9a-f]{6}$/i.test(v) ? v : def; }
   function estilo(d){ var e = d.estilo || {}, o = {}; Object.keys(EST0).forEach(function(k){ o[k] = k === "logo" ? (e.logo || "") : hex(e[k], EST0[k]); }); return o; }
   function sinEmoji(s){ return String(s || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{1F000}-\u{1F2FF}]/gu, "").replace(/\s+/g, " ").trim(); }
   function predet(d){
+    if (canalDe(d) === "min") return predetMin(d);
     var t = d.tipo || "otro", P = PLANT[t] || PLANT.blanco, tt = TIT0[t] || TIT0.otro;
     var propio = t !== "catalogo" && d.titulo && (!P.d || d.titulo !== P.d.titulo);
     var a = propio ? sinEmoji(d.titulo) : tt[0], b = propio ? "" : tt[1];
@@ -307,19 +357,19 @@
       { t: "banner", foto: banner(d), ancho: 100, al: "centro", pie: "", link: d.bannerLink || "" },
       { t: "titulo", et: d.etiqueta || TIPO[t] || "", a: a, b: b, al: "izq", tam: 40 },
       { t: "texto", txt: String(d.texto || "").replace(/no tiene mínimo\.?(\s*)$/, "no tiene mínimo dentro de los 3 meses.$1"), al: "izq", tam: 15 },
-      { t: "productos", tit: "Selección del mes", items: prods, auto: !prods.length, num: true },
+      { t: "productos", tit: t === "oferta" ? "En oferta" : "Selección del mes", items: prods, auto: !prods.length, num: true }].concat(t === "oferta" ? [{ t: "cupon", cod: "MAYO10", txt: "10% off en este pedido", hasta: "Válido hasta el viernes" }] : []).concat([
       { t: "frase", txt: "tejidas a mano en nuestro taller de córdoba.", al: "centro", tam: 20 },
       { t: "botones", b1: d.boton1 || "Ver catálogo completo", l1: d.link1 || WEB, b2: d.boton2 || "", l2: d.link2 || "", al: "centro" },
       { t: "condiciones", items: clon(COND0) },
       { t: "pie" }
-    ];
+    ]);
   }
   function nuevoBloque(t){
     var M = {
-      logo: { t: "logo", al: "izq", sub: "Mayorista\n{Mes} {año}" }, banner: { t: "banner", foto: "", ancho: 100, al: "centro", pie: "", link: "", auto: false },
+      logo: { t: "logo", al: "izq", sub: (ED_CANAL === "min" ? "Tienda online" : "Mayorista") + "\n{Mes} {año}" }, banner: { t: "banner", foto: "", ancho: 100, al: "centro", pie: "", link: "", auto: false },
       titulo: { t: "titulo", et: "", a: "Título", b: "en fino", al: "izq", tam: 34 }, texto: { t: "texto", txt: "Escribí acá…", al: "izq", tam: 15 },
-      productos: { t: "productos", tit: "Selección del mes", items: [], auto: false, num: true }, frase: { t: "frase", txt: "una frase corta.", al: "centro", tam: 20 },
-      botones: { t: "botones", b1: "Ver catálogo", l1: WEB, b2: "", l2: "", al: "centro" }, condiciones: { t: "condiciones", items: clon(COND0) },
+      productos: { t: "productos", tit: "Selección del mes", items: [], auto: false, num: ED_CANAL !== "min" }, cupon: { t: "cupon", cod: "NERVO10", txt: "10% off en toda la tienda", hasta: "Válido hasta el domingo" }, frase: { t: "frase", txt: "una frase corta.", al: "centro", tam: 20 },
+      botones: ED_CANAL === "min" ? { t: "botones", b1: "Ver la tienda", l1: TIENDA, b2: "", l2: "", al: "centro" } : { t: "botones", b1: "Ver catálogo", l1: WEB, b2: "", l2: "", al: "centro" }, condiciones: { t: "condiciones", items: clon(ED_CANAL === "min" ? CONDMIN : COND0) },
       espacio: { t: "espacio", alto: 24 }, linea: { t: "linea" }, pie: { t: "pie" }
     };
     return clon(M[t]);
@@ -371,17 +421,25 @@
           '<td align="right" style="padding:0 0 9px;' + F + 'font-size:10px;letter-spacing:2px;text-transform:uppercase;color:' + E.texto + ';opacity:.7">' + (P.length < 10 ? "0" : "") + P.length + ' piezas</td></tr></table></td></tr>');
         o.push('<tr><td class="px gp" style="padding:14px ' + (PX - 6) + 'px 0">');
         P.forEach(function(p, j){
-          var l = esc(p.link || d.link1 || WEB);
+          var l = esc(p.link || (canalDe(d) === "min" ? TIENDA : (p.id ? WEB + "/?p=" + encodeURIComponent(p.id) : "") || d.link1 || WEB));
+          var prH = !p.pm || !p.precio ? "" : '<p style="margin:4px 0 0;' + F + 'font-size:12.5px;line-height:1.3;color:' + E.tinta + '">' + (p.pm === "o" && p.antes ? '<s style="color:' + E.texto + ';opacity:.75">' + esc(p.antes) + '</s>&nbsp; <b style="color:' + E.acento + ';font-weight:600">' + esc(p.precio) + '</b>' : esc(p.precio)) + '</p>';
           o.push('<div class="pc" style="display:inline-block;vertical-align:top;width:' + cw + '%;max-width:' + (iw + 12) + 'px;box-sizing:border-box;padding:0 6px 16px">' +
             '<a href="' + l + '"><img src="' + esc(p.foto) + '" width="' + iw + '" alt="' + esc(p.nombre) + '" style="width:100%;height:auto;display:block;background:' + E.linea + '"></a>' +
             '<p style="margin:9px 0 0;' + F + 'font-size:12.5px;line-height:1.3;font-weight:600;color:' + E.tinta + '">' + (b.num ? '<span style="font-weight:400;font-size:10px;color:' + E.texto + ';opacity:.7">' + (j < 9 ? "0" : "") + (j + 1) + '&nbsp;&nbsp;</span>' : '') + esc(p.nombre) + '</p>' +
-            (p.tag ? '<p style="margin:3px 0 0;' + F + 'font-size:9.5px;letter-spacing:2px;text-transform:uppercase;color:' + E.acento + '">' + esc(p.tag) + '</p>' : '') + '</div>');
+            (p.tag ? '<p style="margin:3px 0 0;' + F + 'font-size:9.5px;letter-spacing:2px;text-transform:uppercase;color:' + E.acento + '">' + esc(p.tag) + '</p>' : '') + prH + '</div>');
         });
         o.push('</td></tr>');
       } else if (b.t === "frase"){
         var fs = +b.tam || 20;
         mq.push("." + k + "{font-size:" + Math.round(fs * .8) + "px!important}");
         o.push('<tr><td class="px" style="padding:22px ' + PX + 'px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="' + k + '" align="' + al(b) + '" style="border-top:1px solid ' + E.linea + ';border-bottom:1px solid ' + E.linea + ';padding:16px 0;' + F + 'font-size:' + fs + 'px;line-height:1.3;font-weight:300;letter-spacing:-.2px;color:' + hex(b.col, E.acento) + ';text-align:' + al(b) + '">' + T(b.txt) + '</td></tr></table></td></tr>');
+      } else if (b.t === "cupon"){
+        if (!b.cod && !b.txt) return;
+        o.push('<tr><td class="px" align="center" style="padding:24px ' + PX + 'px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px dashed ' + E.acento + '"><tr><td align="center" style="padding:18px 16px;' + F + 'color:' + E.texto + '">' +
+          '<p style="margin:0 0 8px;font-size:9.5px;letter-spacing:2.6px;text-transform:uppercase;opacity:.8">' + (b.cod ? "Tu código" : "") + '</p>' +
+          (b.cod ? '<p style="margin:0;font-size:26px;line-height:1.1;font-weight:600;letter-spacing:4px;color:' + E.tinta + '">' + T(b.cod) + '</p>' : '') +
+          (b.txt ? '<p style="margin:10px 0 0;font-size:14px;line-height:1.4;color:' + E.tinta + '">' + T(b.txt) + '</p>' : '') +
+          (b.hasta ? '<p style="margin:4px 0 0;font-size:11.5px;color:' + E.texto + ';opacity:.8">' + T(b.hasta) + '</p>' : '') + '</td></tr></table></td></tr>');
       } else if (b.t === "botones"){
         var bt = [];
         if (b.b1) bt.push('<a href="' + esc(b.l1 || WEB) + '" style="display:block;background:' + E.tinta + ';color:' + E.fondo + ';' + F + 'font-size:11px;font-weight:600;letter-spacing:2.6px;text-transform:uppercase;padding:16px 14px;text-align:center">' + T(b.b1) + ' &rarr;</a>');
@@ -399,6 +457,12 @@
         o.push('<tr><td style="height:' + ha + 'px;line-height:' + ha + 'px;font-size:0">&nbsp;</td></tr>');
       } else if (b.t === "linea"){
         o.push('<tr><td class="px" style="padding:12px ' + PX + 'px"><div style="height:1px;line-height:1px;font-size:0;background:' + E.linea + '">&nbsp;</div></td></tr>');
+      } else if (b.t === "pie" && canalDe(d) === "min"){
+        o.push('<tr><td align="center" style="padding:30px ' + PX + 'px 28px;' + F + 'font-size:11px;line-height:1.8;color:' + E.texto + '">' +
+          '<img src="' + esc(logo) + '" height="24" alt="Nervo Design" style="height:24px;width:auto;display:inline-block;opacity:.85"><br>' +
+          '<a href="' + TIENDA + '" style="color:' + E.tinta + '">Tienda online</a> &nbsp;·&nbsp; <a href="' + WA + '" style="color:' + E.tinta + '">WhatsApp</a><br>' +
+          'Nervo Design · Tu casa, tu refugio · Córdoba, Argentina<br>' +
+          '<span style="opacity:.8">Te llega este mail porque compraste o te suscribiste en nervodesign.com. <a href="' + esc(d.bajaLink || BAJA) + '" style="color:' + E.texto + ';text-decoration:underline">No quiero recibir más mails</a></span></td></tr>');
       } else if (b.t === "pie"){
         o.push('<tr><td align="center" style="padding:30px ' + PX + 'px 28px;' + F + 'font-size:11px;line-height:1.8;color:' + E.texto + '">' +
           '<img src="' + esc(logo) + '" height="24" alt="Nervo Design" style="height:24px;width:auto;display:inline-block;opacity:.85"><br>' +
@@ -420,7 +484,19 @@
 
   /* catálogo completo del tablero (con todas las fotos de cada lámpara) */
   var CAT2 = null;
+  var CAT3 = null;
+  function catMin(){
+    if (CAT3) return Promise.resolve(CAT3);
+    return fetch(CATMIN + "?t=" + Date.now()).then(function(r){ return r.json(); }).then(function(j){
+      CAT3 = (j && j.p || []).map(function(p){
+        var g = (p.fotos || []).map(function(u){ return u + "-640-0.webp"; });
+        return { id: p.id, nombre: p.nombre, fotos: g, foto: g[0] || "", tag: p.antes ? "Oferta" : "", precio: (p.desde ? "Desde " : "") + (p.precio || ""), antes: p.antes || "", link: p.link || TIENDA, stock: p.stock };
+      }).filter(function(p){ return p.foto; });
+      CAT3.fecha = j && j.f; return CAT3;
+    }).catch(function(){ return []; });
+  }
   function catalogo2(){
+    if (ED_CANAL === "min") return catMin();
     if (CAT2) return Promise.resolve(CAT2);
     return fetch(CATFN, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo: "catalogo" }) }).then(function(r){ return r.json(); }).then(function(j){
       var L = (j && j.p || []).filter(function(p){ return p && p.nombre && p.activo !== "NO"; }).sort(function(a, b){ return (+a.orden || 999) - (+b.orden || 999); });
@@ -435,7 +511,18 @@
       return catalogo().then(function(L){ CAT2 = L.map(function(p){ return { id: p.id, nombre: p.nombre, fotos: [p.foto], foto: p.foto, tag: "" }; }); return CAT2; });
     });
   }
-  function porDefecto(L){
+  function itemDe(p){
+    var o = { id: p.id, nombre: p.nombre, foto: p.foto, tag: p.tag || "", link: "" };
+    if (ED_CANAL === "min"){ o.link = p.link || ""; o.precio = p.precio || ""; o.antes = p.antes || ""; o.pm = p.antes ? "o" : (p.precio ? "p" : ""); o.tag = p.antes ? "Oferta" : ""; }
+    return o;
+  }
+  function porDefecto(L, tipo){
+    if (ED_CANAL === "min"){
+      var S0 = L.filter(function(p){ return p.stock !== 0 && /^(colgante|velador|aplique)/i.test(p.nombre) && !/preventa/i.test(p.nombre); });
+      if (tipo === "novedades") S0 = S0.slice().sort(function(a, b){ return (+b.id || 0) - (+a.id || 0); });
+      var of = S0.filter(function(p){ return p.antes; }), ot = S0.filter(function(p){ return !p.antes; });
+      return (tipo === "oferta" ? of.concat(ot) : ot.concat(of)).slice(0, 4).map(itemDe);
+    }
     var n = L.filter(function(p){ return p.tag === "Nuevo"; }), b = L.filter(function(p){ return p.tag === "Best seller"; });
     var out = n.concat(b); if (out.length < 4) out = out.concat(L.filter(function(p){ return out.indexOf(p) < 0; }));
     return out.slice(0, 4).map(function(p){ return { id: p.id, nombre: p.nombre, foto: p.foto, tag: p.tag, link: "" }; });
@@ -504,7 +591,7 @@
     var lb = h("div", "q-bl"); s4.append(lb);
     var add = btn("q-sec q-add", "+ Agregar una parte", function(){
       var P = popup("¿Qué parte querés sumar?"), g = h("div", "q-tp");
-      ["banner", "titulo", "texto", "productos", "frase", "botones", "condiciones", "espacio", "linea", "logo"].forEach(function(t){
+      ["banner", "titulo", "texto", "productos", "cupon", "frase", "botones", "condiciones", "espacio", "linea", "logo"].forEach(function(t){
         var b = btn("", null, function(){ P.p.remove(); d.bloques.push(nuevoBloque(t)); ABIERTO = d.bloques.length - 1; pintarB(); cambio(); });
         b.append(h("span", null, BQ[t][0]), h("b", null, BQ[t][1])); g.append(b);
       });
@@ -516,7 +603,8 @@
       if (b.t === "titulo") return fechaTxt((b.a || "") + " " + (b.b || ""));
       if (b.t === "texto" || b.t === "frase") return String(b.txt || "").slice(0, 60);
       if (b.t === "banner") return b.foto ? (b.pie || "Con foto") + " · " + (b.ancho || 100) + "%" : "Sin foto";
-      if (b.t === "productos") return (b.items || []).length + " lámparas";
+      if (b.t === "productos") return (b.items || []).length + (ED_CANAL === "min" ? " productos" : " lámparas");
+      if (b.t === "cupon") return [b.cod, b.txt].filter(Boolean).join(" · ");
       if (b.t === "botones") return [b.b1, b.b2].filter(Boolean).join(" · ");
       if (b.t === "condiciones") return (b.items || []).map(function(x){ return x[0]; }).join(" · ");
       if (b.t === "espacio") return (b.alto || 24) + " px";
@@ -561,13 +649,16 @@
         bd.append(h("p", "q-hint", "{nombre} y {mes} se completan solos."));
       } else if (b.t === "texto"){
         bd.append(txt("Texto", b, "txt", true, "Hola {nombre}! …"), h("p", "q-hint", "Dejá una línea en blanco para separar párrafos. {nombre} se cambia por el nombre de cada cliente."), alin(b), tama(b, 15), colorIn("Color", b, "col", estilo(d).texto));
+      } else if (b.t === "cupon"){
+        bd.append(txt("Código", b, "cod", false, "NERVO10"), txt("Qué da", b, "txt", false, "10% off en toda la tienda"), txt("Hasta cuándo (opcional)", b, "hasta", false, "Válido hasta el domingo"),
+          h("p", "q-hint", ED_CANAL === "min" ? "Acordate de crear el mismo cupón en Tienda Nube (Descuentos → Cupones)." : "Poné el código que van a usar en el pedido."));
       } else if (b.t === "frase"){
         bd.append(txt("Frase", b, "txt", false), alin(b), tama(b, 20), colorIn("Color", b, "col", estilo(d).acento));
       } else if (b.t === "botones"){
         var g1 = h("div", "q-two"); g1.append(txt("Botón oscuro", b, "b1"), txt("Lleva a", b, "l1", false, WEB));
         var g2 = h("div", "q-two"); g2.append(txt("Botón claro (opcional)", b, "b2"), txt("Lleva a", b, "l2", false, WA));
         var at = h("div", "q-pc"); at.append(h("span", "q-hint", "Atajos:"));
-        [["Catálogo", WEB], ["WhatsApp", WA], ["Tienda", TIENDA]].forEach(function(x){ at.append(btn("", x[0], function(){ b.l1 = x[1]; pintarB(); cambio(); })); });
+        (ED_CANAL === "min" ? [["Tienda", TIENDA], ["WhatsApp", WA]] : [["Catálogo", WEB], ["WhatsApp", WA], ["Tienda", TIENDA]]).forEach(function(x){ at.append(btn("", x[0], function(){ b.l1 = x[1]; pintarB(); cambio(); })); });
         bd.append(g1, g2, at, alin(b));
       } else if (b.t === "condiciones"){
         var ls = h("div", "q-pl");
@@ -592,7 +683,13 @@
             var mid = h("div"), nmI = h("input"); nmI.type = "text"; nmI.value = p.nombre || ""; nmI.oninput = function(){ p.nombre = nmI.value; cambio(); };
             var tg = h("input"); tg.type = "text"; tg.placeholder = "Etiqueta (Nuevo, Best seller…)"; tg.value = p.tag || ""; tg.oninput = function(){ p.tag = tg.value; cambio(); };
             var fb = btn("q-mini", "Cambiar foto", function(){ elegirFoto(function(u){ p.foto = u; pp2(); cambio(); }, p.id); });
-            mid.append(nmI, tg, fb);
+            var pm = h("select"); [["", "Sin precio"], ["p", "Precio"], ["o", "Oferta (precio tachado)"]].forEach(function(o){ var op = h("option", null, o[1]); op.value = o[0]; if ((p.pm || "") === o[0]) op.selected = true; pm.append(op); });
+            var pr1 = h("input"); pr1.type = "text"; pr1.placeholder = "Precio (ej: $ 45.900)"; pr1.value = p.precio || ""; pr1.oninput = function(){ p.precio = pr1.value; cambio(); };
+            var pr0 = h("input"); pr0.type = "text"; pr0.placeholder = "Precio de antes (tachado)"; pr0.value = p.antes || ""; pr0.oninput = function(){ p.antes = pr0.value; cambio(); };
+            function verPr(){ pr1.style.display = p.pm ? "" : "none"; pr0.style.display = p.pm === "o" ? "" : "none"; }
+            pm.onchange = function(){ p.pm = pm.value; verPr(); cambio(); }; verPr();
+            var lk = h("input"); lk.type = "url"; lk.placeholder = "Link (vacío = la ficha de este producto)"; lk.value = p.link || ""; lk.oninput = function(){ p.link = lk.value.trim(); cambio(); };
+            mid.append(nmI, tg, pm, pr0, pr1, lk, fb);
             var mv = h("div", "q-ba");
             mv.append(btn("", "↑", function(){ if (!j) return; b.items.splice(j - 1, 0, b.items.splice(j, 1)[0]); pp2(); cambio(); }),
               btn("", "↓", function(){ if (j >= b.items.length - 1) return; b.items.splice(j + 1, 0, b.items.splice(j, 1)[0]); pp2(); cambio(); }),
@@ -604,9 +701,12 @@
         var sw = h("span", "q-sw" + (b.num ? " q-on" : "")); sw.append(h("i"), h("span", null, "Numerar (01, 02…)"));
         sw.onclick = function(){ b.num = !b.num; sw.className = "q-sw" + (b.num ? " q-on" : ""); cambio(); };
         var r2 = h("div", "q-pc"); r2.append(btn("", "+ Sumar lámpara", function(){
-          elegirProd2(function(p){ b.items.push({ id: p.id, nombre: p.nombre, foto: p.foto, tag: p.tag, link: "" }); pp2(); pintarB(); cambio(); });
+          elegirProd2(function(p){ b.items.push(itemDe(p)); pp2(); pintarB(); cambio(); });
         }));
-        bd.append(r2, sw, h("p", "q-hint", "Tocá la foto para elegir otra de esa lámpara. En la compu salen 4 por fila y en el celu 2."));
+        if (ED_CANAL === "min") r2.append(btn("", "Traer precios de la tienda", function(){
+          catMin().then(function(L){ var n = 0; b.items.forEach(function(p){ var q = L.filter(function(x){ return x.id === p.id; })[0]; if (!q) return; p.precio = q.precio; p.antes = q.antes; p.pm = q.antes ? "o" : (q.precio ? "p" : p.pm); p.link = p.link || q.link; n++; }); pp2(); cambio(); toast(n ? "Precios actualizados" : "No encontré estos productos en la tienda"); });
+        }));
+        bd.append(r2, sw, h("p", "q-hint", ED_CANAL === "min" ? "Cada producto lleva a su página en la tienda. Tocá la foto para elegir otra. Precio: elegí sin precio, precio o tachado." : "Tocá la foto para elegir otra de esa lámpara. En la compu salen 4 por fila y en el celu 2."));
       } else if (b.t === "espacio"){
         var l2 = h("label", null, "Alto: " + (b.alto || 24) + " px"), rg2 = h("input"); rg2.type = "range"; rg2.min = 4; rg2.max = 120; rg2.step = 4; rg2.value = b.alto || 24;
         rg2.oninput = function(){ b.alto = +rg2.value; l2.firstChild.textContent = "Alto: " + rg2.value + " px"; cambio(); }; l2.append(rg2); bd.append(l2);
@@ -629,7 +729,7 @@
           g.innerHTML = ""; var qq = N(q.value);
           L.filter(function(p){ return !qq || N(p.nombre).indexOf(qq) >= 0; }).forEach(function(p){
             var b = btn("", null, function(){ P.p.remove(); listo(p); }), im = h("img"); im.src = p.foto; im.loading = "lazy";
-            b.append(im, h("span", null, p.nombre + (p.tag ? " · " + p.tag : ""))); g.append(b);
+            b.append(im, h("span", null, p.nombre + (p.tag ? " · " + p.tag : "") + (p.precio ? " · " + p.precio : ""))); g.append(b);
           });
         }
         q.oninput = lleno; lleno();
@@ -661,7 +761,7 @@
       if (!pend.length) return;
       catalogo2().then(function(L){
         if (!L.length) return;
-        var def = porDefecto(L), cambiado = false;
+        var def = porDefecto(L, d.tipo), cambiado = false;
         d.bloques.forEach(function(b){
           if (b.t === "productos" && b.auto && !(b.items || []).length){ b.items = clon(def); b.auto = false; cambiado = true; if (b._pintar) b._pintar(); }
           else if (b.t === "banner" && !b.foto && b.auto !== false){
@@ -684,7 +784,7 @@
     return SB().from("mail_campanas").upsert({ id: row.id, orden: row.orden || 0, datos: row.datos, cambiado: row.cambiado, por: SOY }).then(function(r){ if (r.error){ toast("No se pudo guardar: " + r.error.message); throw r.error; } });
   }
   function historialTodo(){
-    var H = []; (ROWS || []).forEach(function(r){ (r.datos.historial || []).forEach(function(x){ H.push({ f: x.f, n: x.n, prueba: x.prueba, por: x.por, para: x.para, camp: r.datos.nombre || r.id }); }); });
+    var H = []; (ROWS || []).forEach(function(r){ if (canalDe(r.datos) !== CANAL) return; (r.datos.historial || []).forEach(function(x){ H.push({ f: x.f, n: x.n, prueba: x.prueba, por: x.por, para: x.para, camp: r.datos.nombre || r.id }); }); });
     return H.sort(function(a, b){ return a.f < b.f ? 1 : -1; });
   }
 
@@ -693,12 +793,19 @@
     var box = document.getElementById("nvml"); if (!box) return;
     box.innerHTML = "";
     if (!ROWS){ box.append(h("p", "q-note", "Cargando…")); return; }
+    var cn = h("div", "q-canal");
+    [["may", "Mayoristas", "Gmail mayorista · catálogo nervomayorista"], ["min", "Minoristas", "Tienda online · se conecta el envío después"]].forEach(function(x){
+      var b = btn(CANAL === x[0] ? "q-on" : "", null, function(){ CANAL = x[0]; try { localStorage.setItem("nvml-canal", CANAL); } catch(e){} pintar(); });
+      b.append(h("b", null, x[1]), h("small", null, x[2])); cn.append(b);
+    });
+    box.append(cn);
+    if (CANAL === "min") return pintarMin(box);
     var bar = h("div", "q-bar"), seg = h("div", "q-seg");
     [["camp", "Campañas"], ["dest", "Destinatarios"], ["hist", "Historial"]].forEach(function(x){ seg.append(btn(VISTA === x[0] ? "q-on" : "", x[1], function(){ VISTA = x[0]; pintar(); })); });
     bar.append(seg, btn("q-pri", "+ Nueva campaña", elegirPlantilla));
     box.append(bar);
     var T = todos(), sus = suscriptos().length, bajas = T.filter(function(c){ return conMail(c) && c.mailbaja; }).length, sin = T.filter(function(c){ return !conMail(c); }).length;
-    var act = ROWS.filter(function(r){ return r.datos.activo && !r.datos.archivado; }).length;
+    var act = ROWS.filter(function(r){ return canalDe(r.datos) === "may" && r.datos.activo && !r.datos.archivado; }).length;
     var kp = h("div", "q-kp");
     [[sus, "reciben mails"], [bajas, "se dieron de baja"], [sin, "sin mail cargado"], [act, "campañas programadas"]].forEach(function(x){ var d = h("div"); d.append(h("b", null, String(x[0])), h("small", null, x[1])); kp.append(d); });
     box.append(kp);
@@ -706,16 +813,18 @@
   }
   function pintarCamp(box){
     var g = h("div", "q-grid");
-    var L = ROWS.filter(function(r){ return VER_ARCH ? r.datos.archivado : !r.datos.archivado; });
+    var L = ROWS.filter(function(r){ return canalDe(r.datos) === CANAL && (VER_ARCH ? r.datos.archivado : !r.datos.archivado); });
     L.forEach(function(r){
       var d = r.datos, cc = h("div", "q-cc"), th = h("div", "q-th"), fr = h("iframe");
       fr.setAttribute("loading", "lazy"); fr.setAttribute("tabindex", "-1"); fr.srcdoc = mailHTML(d, ejemplo(d)); th.append(fr); th.onclick = function(){ editar(r); };
       var cb = h("div", "q-cb"), chips = h("div", "q-chips");
       chips.append(h("span", "q-chip", TIPO[tipoDe(r)] || "Otro"));
       if (d.archivado) chips.append(h("span", "q-chip", "Archivada"));
+      else if (d.auto) chips.append(h("span", "q-chip q-ok", "Automático · " + (AUTO[d.auto] || "")));
       else if (d.activo && d.dia) chips.append(h("span", "q-chip q-ok", "Programada · día " + d.dia));
       else chips.append(h("span", "q-chip q-am", "Borrador"));
-      chips.append(h("span", "q-chip", (GR[d.para] || "Todos") + " · " + destinatarios(d).length));
+      if (CANAL === "min"){ if (!d.auto) chips.append(h("span", "q-chip", GRMIN[d.para] || "Todos")); }
+      else chips.append(h("span", "q-chip", (GR[d.para] || "Todos") + " · " + destinatarios(d).length));
       var ult = (d.historial || []).filter(function(x){ return !x.prueba; })[0];
       cb.append(h("h4", null, d.nombre || "Sin nombre"), h("div", "q-as", reemplazar(d.asunto, ejemplo(d)) || "Sin asunto"), chips,
         h("div", "q-as", ult ? "Último envío: " + fc(ult.f) + " a " + ult.n : "Todavía no se mandó"));
@@ -726,9 +835,27 @@
     });
     if (!VER_ARCH){ var nw = btn("q-new", null, elegirPlantilla); nw.append(h("b", null, "+"), h("span", null, "Nueva campaña")); g.append(nw); }
     box.append(g);
-    var arch = ROWS.filter(function(r){ return r.datos.archivado; }).length;
+    var arch = ROWS.filter(function(r){ return canalDe(r.datos) === CANAL && r.datos.archivado; }).length;
     if (arch || VER_ARCH){ var p = h("p", "q-note"); p.append(btn("q-sec", VER_ARCH ? "← Volver a las campañas" : "Ver archivadas (" + arch + ")", function(){ VER_ARCH = !VER_ARCH; pintar(); })); box.append(p); }
-    box.append(h("p", "q-note", "Las campañas programadas se van a mandar solas el día elegido cuando conectemos el envío. Mientras tanto podés armarlas y mandarte pruebas a tu mail."));
+    box.append(h("p", "q-note", CANAL === "min" ? "Dejalas armadas: cuando conectemos el envío de la tienda (Amazon SES desde hola@nervodesign.com) y los contactos, salen solas. Mientras tanto podés mandarte pruebas a tu mail." : "Las campañas programadas se van a mandar solas el día elegido cuando conectemos el envío. Mientras tanto podés armarlas y mandarte pruebas a tu mail."));
+  }
+  function pintarMin(box){
+    var bar = h("div", "q-bar"), seg = h("div", "q-seg");
+    [["camp", "Campañas"], ["dest", "Destinatarios"], ["hist", "Historial"]].forEach(function(x){ seg.append(btn(VISTA === x[0] ? "q-on" : "", x[1], function(){ VISTA = x[0]; pintar(); })); });
+    bar.append(seg, btn("q-pri", "+ Nueva campaña", elegirPlantilla));
+    box.append(bar);
+    var M = ROWS.filter(function(r){ return canalDe(r.datos) === "min" && !r.datos.archivado; });
+    var kp = h("div", "q-kp");
+    [["—", "contactos (se conectan después)"], [M.filter(function(r){ return r.datos.auto; }).length, "automáticos armados"], [M.filter(function(r){ return !r.datos.auto; }).length, "campañas armadas"], ["Falta", "conectar el envío"]].forEach(function(x){ var d = h("div"); d.append(h("b", null, String(x[0])), h("small", null, x[1])); kp.append(d); });
+    box.append(kp);
+    if (VISTA === "camp") pintarCamp(box);
+    else if (VISTA === "dest"){
+      var b = h("div", "q-box");
+      b.append(h("h4", null, "Contactos de la tienda"),
+        h("p", "q-note", "Acá van a aparecer los clientes de la tienda online (los que compraron en Tienda Nube) y los suscriptos al newsletter que hoy están en Perfit."),
+        h("p", "q-note", "Cuando hagamos la integración se cargan solos, se separan en grupos (compraron hace poco, hace +6 meses sin comprar, suscriptos) y se respetan las bajas."));
+      box.append(b);
+    } else pintarHist(box);
   }
   var FIL = "todos", BUS = "";
   function pintarDest(box){
@@ -771,7 +898,7 @@
   }
   function pintarHist(box){
     var b = h("div", "q-box"), H = historialTodo();
-    if (!H.length) b.append(h("p", "q-note", "Todavía no se mandó ningún mail. Las pruebas y los envíos van a aparecer acá."));
+    if (!H.length) b.append(h("p", "q-note", "Todavía no se mandó ningún mail" + (CANAL === "min" ? " a minoristas" : "") + ". Las pruebas y los envíos van a aparecer acá."));
     H.forEach(function(x){ var r = h("div", "q-hi"); r.append(h("b", null, x.camp), h("span", "q-chip " + (x.prueba ? "" : "q-ok"), x.prueba ? "Prueba" : "Enviado a " + x.n), h("span", "q-hf", fc(x.f) + (x.para ? " · " + x.para : "") + (x.por ? " · " + String(x.por).split("@")[0] : ""))); b.append(r); });
     box.append(b);
   }
@@ -785,12 +912,12 @@
     document.body.append(p); return { p: p, i: i, hd: hd };
   }
   function elegirPlantilla(){
-    var P = popup("¿Qué mail querés armar?"), g = h("div", "q-tp");
-    Object.keys(PLANT).forEach(function(k){ var t = PLANT[k], b = btn("", null, function(){ P.p.remove(); crear(k); }); b.append(h("span", null, t.ic), h("b", null, t.nombre), h("small", null, t.desc)); g.append(b); });
+    var P = popup(CANAL === "min" ? "¿Qué mail querés armar para minoristas?" : "¿Qué mail querés armar para mayoristas?"), g = h("div", "q-tp"), PL = CANAL === "min" ? PLANTMIN : PLANT;
+    Object.keys(PL).forEach(function(k){ var t = PL[k], b = btn("", null, function(){ P.p.remove(); crear(k); }); b.append(h("span", null, t.ic), h("b", null, t.nombre), h("small", null, t.desc)); g.append(b); });
     P.i.append(g);
   }
   function crear(k){
-    var t = PLANT[k], d = JSON.parse(JSON.stringify(t.d)); d.nombre = t.nombre; d.activo = false; d.productos = []; d.banner = ""; d.historial = [];
+    var t = (CANAL === "min" ? PLANTMIN : PLANT)[k], d = JSON.parse(JSON.stringify(t.d)); d.nombre = t.nombre; d.canal = CANAL; d.activo = false; d.productos = []; d.banner = ""; d.historial = [];
     var row = { id: "mc_" + Date.now().toString(36), orden: (ROWS.length + 1) * 10, datos: d };
     ROWS.push(row); guardar(row).then(function(){ pintar(); editar(row); });
   }
@@ -825,11 +952,13 @@
   /* ---------- editor ---------- */
   function editar(row){
     var d = row.datos; d.productos = d.productos || []; d.historial = d.historial || [];
+    ED_CANAL = canalDe(d); var ES_MIN = ED_CANAL === "min";
     var E = h("div", "nvme m-ed"), eh = h("div", "q-eh");
     var nm = h("input", "q-nm"); nm.value = d.nombre || ""; nm.placeholder = "Nombre de la campaña";
     var est = h("span", "q-st", "Todo guardado");
     var pru = btn("q-sec", "✉ Mandarme una prueba"), env = btn("q-pri", "Enviar ahora"); env.title = "Sale desde nervodesignmayorista@gmail.com";
     var cerrar = btn("q-x", "×", function(){ guardarYa(); E.remove(); document.body.style.overflow = ""; pintar(); });
+    if (ES_MIN){ env.textContent = "Enviar (falta conectar)"; env.disabled = true; env.title = "Se activa cuando conectemos el envío de la tienda"; }
     eh.append(nm, est, pru, env, cerrar);
     var mt = h("div", "q-mtabs"), ms = h("div", "q-seg");
     var bE = btn("q-on", "Editar", function(){ E.className = "nvme m-ed"; bE.className = "q-on"; bV.className = ""; }), bV = btn("", "Ver cómo queda", function(){ E.className = "nvme m-pv"; bV.className = "q-on"; bE.className = ""; refrescar(true); });
@@ -858,6 +987,22 @@
 
     // 1. a quién y cuándo
     var s1 = sec("1 · A quién y cuándo");
+    if (ES_MIN){
+      if (d.auto){
+        var la0 = h("label", null, "Se manda solo"), sa = h("select");
+        (d.auto === "compra" ? [[0, "Apenas compran"], [1, "1 día después de la compra"], [3, "3 días después"], [7, "7 días después"]] : [[90, "A los 3 meses sin comprar"], [120, "A los 4 meses sin comprar"], [180, "A los 6 meses sin comprar"]]).forEach(function(x){ var o = h("option", null, x[1]); o.value = x[0]; sa.append(o); });
+        sa.value = d.autoDias == null ? (d.auto === "compra" ? 1 : 120) : d.autoDias; sa.onchange = function(){ d.autoDias = +sa.value; cambio(); };
+        la0.append(sa); s1.append(la0);
+      } else {
+        var pcm = h("div", "q-pc");
+        function pintarParaMin(){ pcm.innerHTML = ""; Object.keys(GRMIN).forEach(function(k){ pcm.append(btn((d.para || "todos") === k ? "q-on" : "", GRMIN[k], function(){ d.para = k; pintarParaMin(); cambio(); })); }); }
+        pintarParaMin(); s1.append(pcm);
+        var dm = h("div", "q-two"), ldm = h("label", null, "Se manda el día"), sdm = h("select"), o0m = h("option", null, "Lo mando yo a mano"); o0m.value = ""; sdm.append(o0m);
+        for (var im2 = 1; im2 <= 28; im2++){ var om = h("option", null, im2 + " de cada mes"); om.value = im2; sdm.append(om); }
+        sdm.value = d.dia || ""; sdm.onchange = function(){ d.dia = sdm.value ? +sdm.value : ""; cambio(); }; ldm.append(sdm); dm.append(ldm); s1.append(dm);
+      }
+      s1.append(h("p", "q-hint", "Los contactos y el envío de la tienda se conectan en el próximo paso. Ya podés dejarlo armado y mandarte pruebas."));
+    } else {
     var pc = h("div", "q-pc"), cuenta = h("p", "q-hint");
     function pintarPara(){
       pc.innerHTML = "";
@@ -885,6 +1030,7 @@
     act.append(h("i"), actT); act.style.marginTop = "6px";
     act.onclick = function(){ if (!d.dia){ toast("Primero elegí qué día se manda"); return; } d.activo = !d.activo; act.className = "q-sw" + (d.activo ? " q-on" : ""); actT.textContent = d.activo ? "Programada" : "Pausada"; cambio(); };
     la.append(act); dos.append(la);
+    }
 
     // 2. asunto
     var s2 = sec("2 · Asunto");
@@ -894,7 +1040,25 @@
     // 3. diseño por bloques
     if (!d.tipo) d.tipo = tipoDe(row);
     if (!d.bloques || !d.bloques.length){ d.bloques = predet(d); d.estilo = d.estilo || clon(EST0); setTimeout(cambio, 0); }
+    var revisar = function(){}, cambio0 = cambio; cambio = function(){ cambio0(); revisar(); };
     editorBloques(ef, d, cambio, sec);
+    // antes de enviar: que no caiga en spam
+    var sx = sec("5 · Antes de enviar"), chk = h("div", "q-chk"); sx.append(chk);
+    revisar = function(){
+      var a = String(d.asunto || ""), B = d.bloques || [], L = [];
+      var ex = (a.match(/!/g) || []).length, may = a.replace(/[^A-ZÁÉÍÓÚÑ]/g, "").length, let2 = a.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, "").length;
+      L.push([a.trim() && a.length <= 60, a.trim() ? (a.length <= 60 ? "Asunto corto (" + a.length + " letras)" : "Asunto largo (" + a.length + " letras): se corta en el celu") : "Falta el asunto"]);
+      L.push([!(let2 > 6 && may / let2 > .5) && ex <= 1 && !/\b(gratis|urgente|100%|ganá|gana dinero|oferta única)\b/i.test(a), "Asunto sin MAYÚSCULAS, signos ni palabras que van a spam"]);
+      L.push([!!String(d.preheader || "").trim(), d.preheader ? "Tiene texto de vista previa" : "Falta el texto de vista previa"]);
+      L.push([B.some(function(b){ return b.t === "texto" && String(b.txt || "").trim().length > 40; }), "Tiene texto además de fotos (los mails de solo fotos van a spam)"]);
+      L.push([B.some(function(b){ return b.t === "pie"; }), "Tiene el link para darse de baja"]);
+      var malos = 0; B.forEach(function(b){ [b.link, b.l1, b.l2].concat((b.items || []).map(function(p){ return p && p.link; })).forEach(function(u){ if (u && !/^(https?:|mailto:)/.test(u)) malos++; }); });
+      L.push([!malos, malos ? malos + " link" + (malos > 1 ? "s" : "") + " sin https://" : "Todos los links andan"]);
+      L.push([!ES_MIN, ES_MIN ? "Envío desde hola@nervodesign.com con firma (SPF/DKIM): se conecta después" : "Sale desde nervodesignmayorista@gmail.com"]);
+      chk.innerHTML = "";
+      L.forEach(function(x){ var r = h("div", "q-ck" + (x[0] ? " q-ok" : "")); r.append(h("i", null, x[0] ? "✓" : "!"), h("span", null, x[1])); chk.append(r); });
+    };
+    revisar();
     if (!d.bloques) {
     // (diseño anterior, queda guardado pero ya no se muestra)
     var s3 = sec("3 · Foto del banner");
