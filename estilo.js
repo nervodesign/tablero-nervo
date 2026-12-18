@@ -955,3 +955,106 @@
   document.addEventListener("input", function(e){ if (e.target && (e.target.id === "stockQ" || (e.target.closest && e.target.closest(".stk2 .qty")))) setTimeout(aplicar, 60); }, true);
   aplicar();
 })();
+
+/* ===== Producción propia: en cada pago se ve qué cubrió, en cada retiro con qué pago se pagó, y arriba el adelanto o lo que se debe ===== */
+(function(){
+  if (window.__nvAsig27) return; window.__nvAsig27 = 1;
+  var X = "html:not(#a1):not(#a2):not(#a3):not(#a4):not(#a5):not(#a6) body ";
+  var CSS =
+    X + ".nvpg-det{grid-column:1 / -1;margin:2px 0 4px 0;padding:8px 12px;background:#FBF8F5;border-radius:10px;font-size:12.5px;color:#5E534D}" +
+    X + ".nvpg-det div{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px dashed #EAE1D8}" +
+    X + ".nvpg-det div:last-child{border-bottom:0}" +
+    X + ".nvpg-det div b{font-weight:500;color:#2B201C;white-space:nowrap}" +
+    X + ".nvpg-det div.ad{color:#7A5A2E;font-weight:500}" + X + ".nvpg-det div.ad b{color:#7A5A2E}" +
+    X + ".tc-st.nvpg-antes{background:#F3E6D3!important;color:#7A5A2E!important}" +
+    X + ".nvpg-kp{display:block;margin-top:6px;font-size:12.5px;color:#6E625B;line-height:1.35}" +
+    X + ".nvpg-kp b{font-weight:600;color:#2B201C}" + X + ".tc-kp .nvpg-kp{font-size:12.5px!important;font-weight:500!important}";
+  function css(){ if (!document.getElementById("nvasig-css")){ var s = document.createElement("style"); s.id = "nvasig-css"; s.textContent = CSS; document.head.appendChild(s); } }
+  function arr(v){ if (Array.isArray(v)) return v; try { var a = JSON.parse(v || "[]"); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
+  function plata(n){ return "$ " + Math.round(n).toLocaleString("es-AR"); }
+  function dm(f){ var m = /(\d{4})-(\d{2})-(\d{2})/.exec(f || ""); return m ? m[3] + "/" + m[2] : f; }
+  function iso(t){ var m = /(\d{2})\/(\d{2})\/(\d{2,4})/.exec(t || ""); if (!m) return ""; var y = m[3].length === 2 ? "20" + m[3] : m[3]; return y + "-" + m[2] + "-" + m[1]; }
+  function num(t){ return Number(String(t || "").replace(/[^\d]/g, "")) || 0; }
+  function limpio(c){ return String(c || "").replace(/\s*retirad[oa]s?\s*$/i, "").trim(); }
+  function deudas(p){
+    var L = [];
+    arr(p.cargos).forEach(function(c, i){ var m = Number(c.monto) || 0; if (m > 0) L.push({ f: c.fecha || "", m: m, que: limpio(c.concepto) || "Cargo", i: i }); });
+    arr(p.horas).forEach(function(h, i){ var m = (Number(h.horas) || 0) * (Number(h.valor) || 0) + (Number(h.cole) || 0); if (m > 0) L.push({ f: h.fecha || "", m: m, que: "Día de " + (Number(h.horas) || 0) + " h", i: 1000 + i }); });
+    return L.sort(function(a, b){ return a.f < b.f ? -1 : a.f > b.f ? 1 : a.i - b.i; });
+  }
+  function calcular(p){
+    var D = deudas(p), P = arr(p.pagos).map(function(x, i){ return { f: x.fecha || "", m: Number(x.monto) || 0, i: i, usa: [], resta: Number(x.monto) || 0 }; })
+      .sort(function(a, b){ return a.f < b.f ? -1 : a.f > b.f ? 1 : a.i - b.i; });
+    D.forEach(function(d){ d.partes = []; d.falta = d.m; });
+    function usar(pg, d){ var u = Math.min(pg.resta, d.falta); if (u <= 0) return; pg.resta -= u; d.falta -= u; d.partes.push({ f: pg.f, m: u }); pg.usa.push({ d: d, m: u, ultimo: d.falta === 0, primero: d.partes.length === 1 }); }
+    var fechas = []; D.concat(P).forEach(function(x){ if (fechas.indexOf(x.f) < 0) fechas.push(x.f); }); fechas.sort();
+    fechas.forEach(function(f){
+      var nuevos = D.filter(function(d){ return d.f === f; }), hoyP = P.filter(function(x){ return x.f === f; });
+      nuevos.forEach(function(d){ P.forEach(function(pg){ if (pg.f < f && pg.resta > 0 && d.falta > 0) usar(pg, d); }); });
+      hoyP.forEach(function(pg){
+        nuevos.forEach(function(d){ if (d.falta > 0 && pg.resta > 0) usar(pg, d); });
+        D.forEach(function(d){ if (d.f < f && d.falta > 0 && pg.resta > 0) usar(pg, d); });
+      });
+    });
+    var adel = P.reduce(function(a, x){ return a + x.resta; }, 0), debe = D.reduce(function(a, x){ return a + x.falta; }, 0);
+    return { D: D, P: P, adel: adel, debe: debe };
+  }
+  function etiqueta(d){
+    if (!d.partes.length) return null;
+    if (d.falta > 0) return { t: "Falta " + plata(d.falta) + " · pagado " + plata(d.m - d.falta), c: "" };
+    if (d.partes.length === 1){ var pf = d.partes[0].f; if (pf < d.f) return { t: "Pagado antes, con el pago del " + dm(pf), c: "antes" }; return { t: "✅ Pagado " + dm(pf), c: "" }; }
+    var fs = []; d.partes.forEach(function(x){ var k = dm(x.f); if (fs.indexOf(k) < 0) fs.push(k); });
+    if (fs.length === 1) return d.partes[0].f < d.f ? { t: "Pagado antes, con el pago del " + fs[0], c: "antes" } : { t: "✅ Pagado " + fs[0], c: "" };
+    var ult = fs.pop();
+    return { t: "✅ Pagado " + ult + " · parte el " + fs.join(", "), c: "" };
+  }
+  function persona(card){
+    var S = window.__nv && window.__nv.S; if (!S || !S.tejedoras) return null;
+    var hd = card.querySelector(".tc-hd"); if (!hd) return null;
+    var txt = hd.textContent.replace(/\s+/g, " ").trim();
+    return S.tejedoras.filter(function(t){ return t.nombre && txt.indexOf(t.nombre) === 0; })[0] || null;
+  }
+  function pintar(card){
+    var p = persona(card); if (!p) return;
+    var R = calcular(p), usadosD = {}, usadosP = {};
+    var secs = card.querySelectorAll(".tcx");
+    secs.forEach(function(sec){
+      var esPago = /Pagos hechos/i.test((sec.firstElementChild || sec).textContent);
+      sec.querySelectorAll(".tc-r").forEach(function(r){
+        var fe = iso((r.querySelector("small") || {}).textContent), mo = num((r.querySelector(".tc-m") || {}).textContent); if (!fe || !mo) return;
+        if (esPago){
+          var k = -1; for (var a = 0; a < R.P.length; a++){ if (!usadosP[a] && R.P[a].f === fe && R.P[a].m === mo){ k = a; break; } } if (k < 0) return; usadosP[k] = 1;
+          var pg = R.P[k], lin = pg.usa.map(function(u){ var pre = u.d.partes.length > 1 ? (u.ultimo ? "Resto de " : (u.primero ? "Parte de " : "Parte de ")) : ""; return [pre + u.d.que + " (" + dm(u.d.f) + ")", u.m, ""]; });
+          if (pg.resta > 0) lin.push(["Adelanto de Nervo · queda para lo próximo", pg.resta, "ad"]);
+          var firma = JSON.stringify(lin), det = r.nextElementSibling && r.nextElementSibling.classList.contains("nvpg-det") ? r.nextElementSibling : null;
+          if (det && det.dataset.f === firma) return;
+          if (!det){ det = document.createElement("div"); det.className = "nvpg-det"; r.after(det); }
+          det.dataset.f = firma; det.replaceChildren();
+          lin.forEach(function(l){ var dv = document.createElement("div"); if (l[2]) dv.className = l[2]; var s = document.createElement("span"); s.textContent = l[0]; var b = document.createElement("b"); b.textContent = plata(l[1]); dv.append(s, b); det.appendChild(dv); });
+        } else {
+          var st = r.querySelector(".tc-st"); if (!st) return;
+          var k2 = -1; for (var c = 0; c < R.D.length; c++){ if (!usadosD[c] && R.D[c].f === fe && R.D[c].m === mo){ k2 = c; break; } } if (k2 < 0) return; usadosD[k2] = 1;
+          var e = etiqueta(R.D[k2]); if (!e) return;
+          if (st.textContent !== e.t) st.textContent = e.t;
+          if (st.classList.contains("nvpg-antes") !== (e.c === "antes")) st.classList.toggle("nvpg-antes", e.c === "antes");
+          if (R.D[k2].falta === 0 && !st.classList.contains("s-ok")){ st.classList.remove("s-pag"); st.classList.add("s-ok"); }
+        }
+      });
+    });
+    var kp = card.querySelector(".tc-kp");
+    if (kp){
+      var linea = kp.querySelector(".nvpg-kp");
+      var txt = "";
+      if (R.adel > 0){ var orig = R.P.filter(function(x){ return x.resta > 0; }).map(function(x){ return dm(x.f); }); txt = "Adelanto de Nervo: " + plata(R.adel) + " · viene del pago del " + orig.join(", "); }
+      else if (R.debe > 0) txt = "Le debemos " + plata(R.debe);
+      else txt = "Al día: no se debe nada";
+      var ult = kp.lastElementChild;
+      if (!linea){ linea = document.createElement("span"); linea.className = "nvpg-kp"; (ult || kp).appendChild(linea); }
+      if (linea.innerHTML !== txt) linea.innerHTML = txt;
+    }
+  }
+  function revisar(){ try { css(); document.querySelectorAll("main#list .tc.tc2").forEach(pintar); } catch(e){ console.error(e); } }
+  var tm = null;
+  new MutationObserver(function(){ clearTimeout(tm); tm = setTimeout(revisar, 80); }).observe(document.documentElement, { childList: true, subtree: true });
+  revisar();
+})();
