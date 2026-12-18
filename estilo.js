@@ -665,3 +665,40 @@
   }
   setInterval(revisar, 1000); revisar();
 })();
+
+/* ===== Tareas: un solo botón para crear, tarrito para borrar, estados con la paleta nueva, vencidas bien visibles ===== */
+(function(){
+  if (window.__nvTar27) return; window.__nvTar27 = 1;
+  var X = "html:not(#q1):not(#q2):not(#q3):not(#q4):not(#q5):not(#q6):not(#q7) body ";
+  var TACHO = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+  var CSS =
+    X + ".ob2-dha .ob2-b1.nvt-off{display:none!important}" +
+    X + ".ob2-r:not(.ob2-add){grid-template-columns:34px minmax(0,1fr) 120px 92px 110px 150px 64px 34px!important}" +
+    X + ".ob2-r .ob2-chip{white-space:nowrap!important;max-width:none!important;overflow:visible!important}" +
+    X + ".tc-x.nvt-tacho{display:inline-flex!important;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;color:#B3A79F!important;background:transparent!important;border:0!important;font-size:0!important;cursor:pointer}" +
+    X + ".tc-x.nvt-tacho svg{pointer-events:none}" +
+    X + ".tc-x.nvt-tacho:hover{color:#B53389!important;background:#F8E6F0!important}" +
+    X + ".ob2-esel.nvt-e-pendiente{background:#F6E3E9!important;color:#8A4A5C!important;border:0!important}" +
+    X + ".ob2-esel.nvt-e-haciendo{background:#F3E6D3!important;color:#7A5A2E!important;border:0!important}" +
+    X + ".ob2-esel.nvt-e-pausa{background:#F1ECE7!important;color:#6E625B!important;border:0!important}" +
+    X + ".ob2-esel.nvt-e-hecha{background:#D5E6D7!important;color:#2F5B36!important;border:0!important}" +
+    X + ".ob2-gh{text-transform:none!important;letter-spacing:0!important;font-size:13px!important;color:#6E625B!important}" +
+    X + ".ob2-r>span:not([class]){text-transform:none!important;letter-spacing:0!important;font-size:12px!important;color:#8D827C!important}" +
+    X + ".ob2-chip.nvt-venc{background:#B53389!important;color:#fff!important;font-weight:600!important;border:0!important}" +
+    X + ".ob2-chip.nvt-venc *{color:#fff!important}";
+  function frase(t){ return t.charAt(0) + t.slice(1).toLowerCase(); }
+  function tc(c, on){ if (c.classList.contains(on) !== true) c.classList.add(on); }
+  function revisar(){
+    if (!document.getElementById("nvt27-css")){ var s = document.createElement("style"); s.id = "nvt27-css"; s.textContent = CSS; document.head.appendChild(s); }
+    document.querySelectorAll(".ob2-dha .ob2-b1:not(.nvt-off)").forEach(function(b){ if (/^\+\s*Tarea$/i.test(b.textContent.trim())) b.classList.add("nvt-off"); });
+    document.querySelectorAll(".tc-x:not(.nvt-tacho)").forEach(function(b){ if (b.textContent.trim() === "×" || b.textContent.trim() === "✕"){ b.innerHTML = TACHO; b.classList.add("nvt-tacho"); } });
+    document.querySelectorAll(".ob2-esel").forEach(function(s){ var k = "nvt-e-" + s.value; if (!s.classList.contains(k)){ [].slice.call(s.classList).forEach(function(c){ if (c.indexOf("nvt-e-") === 0) s.classList.remove(c); }); s.classList.add(k); } });
+    document.querySelectorAll(".ob2-chip").forEach(function(c){ var v = /venci/i.test(c.textContent); if (v !== c.classList.contains("nvt-venc")) c.classList.toggle("nvt-venc", v); });
+    document.querySelectorAll(".ob2-gh, .ob2-gh > span, .ob2-r > span:not([class])").forEach(function(e){
+      [].forEach.call(e.childNodes, function(n){ if (n.nodeType === 3){ var t = n.nodeValue; if (/[A-ZÁÉÍÓÚÑ]{3}/.test(t) && t === t.toUpperCase()){ var m = /^(\s*)(.*?)(\s*)$/.exec(t); n.nodeValue = m[1] + frase(m[2]) + m[3]; } } });
+    });
+  }
+  document.addEventListener("change", function(e){ if (e.target && e.target.classList && e.target.classList.contains("ob2-esel")) setTimeout(revisar, 0); }, true);
+  new MutationObserver(function(){ clearTimeout(revisar.t); revisar.t = setTimeout(revisar, 60); }).observe(document.documentElement, { childList: true, subtree: true });
+  revisar();
+})();
