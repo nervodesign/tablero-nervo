@@ -608,3 +608,60 @@
   }
   poner(); setInterval(poner, 1000);
 })();
+
+/* ===== Nervo 2026/2027: estados con la paleta nueva y pedidos separados por transporte dentro de cada estado ===== */
+(function(){
+  if (window.__nvEnv27) return; window.__nvEnv27 = 1;
+  var EST = [
+    [/^para revisar/i, "#F1ECE7", "#6E625B", "#B9AEA6"],
+    [/^para hacer/i, "#F6E3E9", "#8A4A5C", "#CC8799"],
+    [/^en proceso/i, "#F3E6D3", "#7A5A2E", "#C9A97E"],
+    [/^para embalar/i, "#EADFD6", "#6F4E37", "#8C6B55"],
+    [/^listo para enviar/i, "#EEF2E6", "#6B7A4E", "#A9B98C"],
+    [/^enviado/i, "#D5E6D7", "#2F5B36", "#4E8A57"]
+  ];
+  function est(t){ t = String(t || "").trim(); for (var i = 0; i < EST.length; i++) if (EST[i][0].test(t)) return EST[i]; return null; }
+  function setSt(e, p, v){ var m = e.__nv27 || (e.__nv27 = {}), k = p + "=" + v; if (m[p] && m[p].k === k && e.style.getPropertyValue(p) === m[p].r && e.style.getPropertyPriority(p) === "important"){ e.__nvT = e.getAttribute("style"); return; } e.style.setProperty(p, v, "important"); m[p] = { k: k, r: e.style.getPropertyValue(p) }; e.__nvT = e.getAttribute("style"); }
+  var CSS = ".nvcar-h td{padding:0!important;background:#FBF8F5!important;border-bottom:1px solid #F1EAE4!important}" +
+    ".nvcar-h .nvcar-in{position:sticky;left:0;display:inline-flex;align-items:center;gap:10px;padding:9px 14px;font:inherit;font-size:13px;color:#6E625B;white-space:nowrap}" +
+    ".nvcar-h b{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:4px 11px;border-radius:999px;color:#fff;background:#6F4E37}" +
+    ".nvcar-h.an b{background:#2B201C}.nvcar-h.ot b{background:#fff;color:#6E625B;border:1px solid #DCD2C8}";
+  function car(menv){ var s = String(menv || "").toLowerCase(); if (/v[ií]a\s*cargo/.test(s)) return 0; if (/andreani/.test(s)) return 1; return 2; }
+  var NOM = ["Vía Cargo", "Andreani", "Retira / otros"], CL = ["vc", "an", "ot"];
+  function datos(){ var S = window.__nv && window.__nv.S, D = S && S.bzData, o = {}; if (!D) return o; (D.min || []).forEach(function(r){ o[r.id] = r; }); return o; }
+  function agrupar(sr){
+    var X = datos();
+    sr.querySelectorAll(".gs table.grid").forEach(function(tb){
+      var rows = [].slice.call(tb.querySelectorAll("tr[data-id]")); if (!rows.length) return;
+      if (!rows.some(function(r){ return X[r.dataset.id]; })) return; /* solo ventas minoristas */
+      var g = [[], [], []]; rows.forEach(function(r){ var d = X[r.dataset.id]; g[car(d && d.menv)].push(r); });
+      var firma = g.map(function(a){ return a.map(function(r){ return r.dataset.id; }).join(","); }).join("|");
+      if (tb.dataset.nvcar === firma && tb.querySelector(".nvcar-h")) return;
+      tb.querySelectorAll(".nvcar-h").forEach(function(h){ h.remove(); });
+      var body = rows[0].parentNode, ancla = rows[rows.length - 1].nextSibling, cols = rows[0].children.length || 1;
+      g.forEach(function(a, i){
+        if (!a.length) return;
+        var h = document.createElement("tr"); h.className = "nvcar-h " + CL[i];
+        var td = document.createElement("td"); td.colSpan = cols;
+        td.innerHTML = '<span class="nvcar-in"><b>' + NOM[i] + '</b>' + a.length + (a.length === 1 ? " pedido" : " pedidos") + '</span>';
+        h.appendChild(td); body.insertBefore(h, ancla);
+        a.forEach(function(r){ body.insertBefore(r, ancla); });
+      });
+      tb.dataset.nvcar = firma;
+    });
+  }
+  function pintar(sr){
+    if (!sr.getElementById("nvcar-css")){ var s = document.createElement("style"); s.id = "nvcar-css"; s.textContent = CSS; sr.appendChild(s); }
+    sr.querySelectorAll("span.pill").forEach(function(p){ var e = est(p.textContent); if (!e) return; setSt(p, "background", e[1]); setSt(p, "color", e[2]); setSt(p, "text-transform", "none"); });
+    sr.querySelectorAll(".gs > .gsh").forEach(function(h){ var b = h.querySelector("b"), e = b && est(b.textContent), i = h.querySelector("i"); if (e && i) setSt(i, "background", e[3]); });
+    sr.querySelectorAll(".edash .edt").forEach(function(c){ var t = (c.querySelector("span") || c).textContent || c.textContent, e = est(String(t).replace(/^\d+/, "")); if (!e){ if (/demora/i.test(c.textContent)){ setSt(c, "border-color", "#B53389"); } return; } setSt(c, "--c", e[1]); setSt(c, "background", e[1]); });
+    try { agrupar(sr); } catch(err){}
+  }
+  var obs = null, hostVisto = null, t = null;
+  function revisar(){
+    var h = document.querySelector(".bz-host"), sr = h && h.shadowRoot; if (!sr) return;
+    if (h !== hostVisto){ hostVisto = h; if (obs) obs.disconnect(); obs = new MutationObserver(function(){ clearTimeout(t); t = setTimeout(function(){ pintar(sr); }, 120); }); obs.observe(sr, { childList: true, subtree: true }); }
+    pintar(sr);
+  }
+  setInterval(revisar, 1000); revisar();
+})();
