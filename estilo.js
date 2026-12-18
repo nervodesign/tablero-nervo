@@ -750,7 +750,7 @@
     X + ".nvst-meta .nvst-sep{color:#CFC5BC}" +
     X + ".nvst-meta button{all:unset;cursor:pointer;color:#6F4E37;text-decoration:underline;text-underline-offset:3px;font-size:12.5px}" +
     X + ".nvst-meta b{font-weight:500;color:#6E625B}" +
-    X + "#stockTools{display:flex!important;flex-wrap:wrap;align-items:center;gap:8px!important}" +
+    X.replace(" body ", ".nvst-on body ") + "#stockTools:not([hidden]){display:flex!important;flex-wrap:wrap;align-items:center;gap:8px!important}" +
     X + "#stockTools #stockLow{display:none!important}" +
     X + ".nvst-fil{display:inline-flex;gap:6px;flex-wrap:wrap}" +
     X + ".nvst-fil button{font:inherit;font-size:13px;padding:7px 13px;border-radius:999px;border:1px solid #E6DED6;background:#fff;color:#6E625B;cursor:pointer;white-space:nowrap}" +
