@@ -489,7 +489,7 @@ window.__nvRTxt = function(t){ var r = (t && t.rep) || ""; if (r === "diaria") r
   };
 
   /* ---------- lo que calcula Google (ventas, envíos, clima…): se muestra lo último al instante y se actualiza atrás ---------- */
-  var SWR = ["envios","pedidosGanancia","clima"];
+  var SWR = ["envios","clima"]; /* Ganancias ya no se pide a Google/Airtable: la arma plan.js con la base del tablero */
   /* Airtable ya no se usa: mayoristas, reseñas e historial salen de la copia guardada en el tablero */
   ["mayoristasAT","resenasAT","mayHistAT"].forEach(function(n){
     L[n] = function(a){
@@ -543,7 +543,7 @@ window.__nvRTxt = function(t){ var r = (t && t.rep) || ""; if (r === "diaria") r
   function refrescarVentas(){
     clearTimeout(tRef);
     tRef = setTimeout(function(){
-      ["ventas","pedidosGanancia"].forEach(function(n){
+      ["ventas"].forEach(function(n){
         var v = VIVOS[n]; if (!v || !v.cb) return;
         g(n, v.a).then(function(r){ guardarC(clave(n, v.a), r); try { v.cb(r); } catch(e){} }, function(){});
       });
