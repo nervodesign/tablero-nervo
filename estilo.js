@@ -1072,3 +1072,34 @@
     X + "#list .ob2 .ob2-r.ob2-add{display:block!important}" + X + "#list .ob2 .ob2-r.ob2-add>input{width:100%!important}}";
   (document.head || document.documentElement).appendChild(s);
 })();
+
+/* ---------- Etiquetas y Envíos: leen los pedidos al día de Nervo 2026 (no de la base vieja) ---------- */
+(function(){ if (window.__nvEtq27) return; window.__nvEtq27 = 1;
+  var VIEJO = null;
+  function f(s){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || "")); return m ? (+m[3]) + "/" + (+m[2]) + "/" + m[1] : String(s || ""); }
+  function armar(S){
+    var d = S.bzData; if (!d || !Array.isArray(d.min)) return null;
+    var ok = function(v){ return /EMBALAR|LIST/i.test(String(v || "")); };
+    var min = d.min.filter(function(r){ return r && !r.borrado && ok(r.env); }).map(function(r){
+      return { id: r.id, venta: r.venta || r.num || "", estado: String(r.env || "").toUpperCase(), cliente: r.cliente || "", datos: r.datos || "", productos: r.prods || "", cant: r.cant || "",
+        metodo: r.menv || "", tipo: r.tipo || "", sucursal: r.suc || "", obs: r.obs || "", etiqueta: r.etq || "", fecha: f(r.fecha) };
+    });
+    var may = (d.may || []).filter(function(r){ return r && !r.borrado && ok(r.estado || r.env); }).map(function(r){
+      var dat = r.datos || [r.cliente ? "Nombre: " + r.cliente : "", r.tel ? "Teléfono: " + r.tel : "", r.mail ? "Mail: " + r.mail : ""].filter(Boolean).join("\n");
+      return { id: r.id, venta: r.orden || r.venta || "", estado: String(r.estado || r.env || "").toUpperCase(), cliente: r.cliente || "", datos: dat, metodo: r.menv || r.transp || r.metodo || "", pedido: r.pedido || "", obs: r.obs || "", fecha: f(r.fecha) };
+    });
+    return { at: Date.now(), min: min, may: may };
+  }
+  function enganchar(){
+    var S = window.__nv && window.__nv.S; if (!S || S.__nvEtq27) return !!S;
+    VIEJO = S.envios || null;
+    try {
+      Object.defineProperty(S, "envios", { configurable: true, enumerable: true,
+        get: function(){ return armar(S) || VIEJO; },
+        set: function(v){ VIEJO = v; } });
+      S.__nvEtq27 = true;
+    } catch(e){}
+    return true;
+  }
+  var n = 0, t = setInterval(function(){ if (enganchar() || ++n > 120) clearInterval(t); }, 500);
+})();
