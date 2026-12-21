@@ -101,6 +101,7 @@
       window.__nvPrimDem = primera;
     }
   }
+  (window.__nvBaseP = window.__nvBaseP || []).push([5, ventas]);
   function hoyPipe(){
     document.querySelectorAll("#list .hp-leg > div, #list .nvpk-ch").forEach(function(d){ var i = d.querySelector("i"); if (i) attr(i, est(d.textContent)); });
   }
@@ -309,6 +310,7 @@
   window.__nvHoy3Run = armar;
   var t = 0; new MutationObserver(function(){ clearTimeout(t); t = setTimeout(function(){ try { armar(); } catch(e){ window.__nvHoy3Err = e.message; } }, 50); }).observe(document.documentElement, { childList: true, subtree: true });
   setInterval(function(){ try { armar(); } catch(e){} }, 1200);
+  (window.__nvBaseP = window.__nvBaseP || []).push([2, armar]);
   armar();
 })();
 /* Celu: Todas / De Euge / De Pau en un desplegable, y Tareas siempre en Lista */
@@ -552,8 +554,11 @@
   function pasar(){
     pend = false; ultimo = Date.now();
     try { limpiar(document); marcar(document); } catch(e){}
-    try { var h = document.querySelectorAll(".bz-host"); for (var i = 0; i < h.length; i++){ var sr = h[i].shadowRoot; if (!sr) continue; if (!sr.getElementById("nv-tema27s")){ var s = document.createElement("style"); s.id = "nv-tema27s"; s.textContent = SH; sr.appendChild(s); } marcar(sr); } } catch(e){}
+    try { var h = document.querySelectorAll(".bz-host"); for (var i = 0; i < h.length; i++){ var sr = h[i].shadowRoot; if (!sr) continue; hoja27(sr); marcar(sr); } } catch(e){}
   }
+  function hoja27(sr){ if (!sr.getElementById("nv-tema27s")){ var s = document.createElement("style"); s.id = "nv-tema27s"; s.textContent = SH; sr.appendChild(s); } }
+  (window.__nvBaseP = window.__nvBaseP || []).push([21, hoja27]);
+  (window.__nvBaseP = window.__nvBaseP || []).push([90, function(sr){ limpiar(sr); marcar(sr); }]);
   function pedir(){ if (pend) return; pend = true; var w = Math.max(0, 400 - (Date.now() - ultimo)); setTimeout(function(){ (window.requestIdleCallback || setTimeout)(pasar, { timeout: 600 }); }, w); }
   new MutationObserver(function(ms){ for (var i = 0; i < ms.length; i++){ if (ms[i].type === "childList" && ms[i].addedNodes.length){ pedir(); return; } } }).observe(document.body, { childList: true, subtree: true });
   /* un botón elegido que deja de estarlo (por ej. pestañas) vuelve a su color */
@@ -667,6 +672,7 @@
     pintar(sr);
   }
   setInterval(revisar, 1000); revisar();
+  (window.__nvBaseP = window.__nvBaseP || []).push([41, revisar]);
 })();
 
 /* ===== Tareas: un solo botón para crear, tarrito para borrar, estados con la paleta nueva, vencidas bien visibles ===== */

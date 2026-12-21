@@ -2295,6 +2295,7 @@
       });
     });
   }
+  (window.__nvBaseP = window.__nvBaseP || []).push([33, segChips]);
   window.__nvSegChips = segChips; setInterval(function(){ try { segChips(); window.__nvSegErr = ""; } catch(e){ window.__nvSegErr = String(e && e.stack || e); } }, 1500);
   function segPintar(){
     var B = document.getElementById("nluSeg"); if (!B) return;
@@ -2902,6 +2903,7 @@
       for (var i = 0; i < hs.length; i++){ var sr = hs[i].shadowRoot; if (!sr || sr.getElementById("nvMovil")) continue; var s = document.createElement("style"); s.id = "nvMovil"; s.textContent = CSS; sr.appendChild(s); }
     }
     setInterval(function(){ try { poner(); } catch(e){} }, 1000);
+    (window.__nvBaseP = window.__nvBaseP || []).push([20, poner]);
   })();
   /* ---------- Reparto: lo que llega (tejedoras, proveedores) ¿a stock o a pedidos? ---------- */
   var SKA = {}, SKAt = 0;
@@ -4843,6 +4845,7 @@
   var pend = 0;
   function correr(){ pend = 0; var X = datos(); if (!X) return; document.querySelectorAll(".bz-host").forEach(function(h){ if (h.shadowRoot) try { decorar(h.shadowRoot, X); } catch(e){} }); }
   function pedir(){ if (!pend){ pend = 1; setTimeout(correr, 120); } }
+  (window.__nvBaseP = window.__nvBaseP || []).push([30, function(sr){ var X = datos(); if (X) decorar(sr, X); }]);
   var vistos = typeof WeakSet === "function" ? new WeakSet() : null;
   function engancharTodo(){
     document.querySelectorAll(".bz-host").forEach(function(h){ var sr = h.shadowRoot; if (!sr || (vistos && vistos.has(sr))) return; if (vistos) vistos.add(sr);
@@ -5669,6 +5672,7 @@
   var pend = 0;
   function correr(){ pend = 0; var X = datos(); if (!X) return; document.querySelectorAll(".bz-host").forEach(function(h){ if (h.shadowRoot) try { decorar(h.shadowRoot, X); } catch(e){} }); }
   function pedir(){ if (!pend){ pend = 1; setTimeout(correr, 150); } }
+  (window.__nvBaseP = window.__nvBaseP || []).push([31, function(sr){ var X = datos(); if (X) decorar(sr, X); }]);
   var vistos = typeof WeakSet === "function" ? new WeakSet() : null;
   function engancharTodo(){
     document.querySelectorAll(".bz-host").forEach(function(h){ var sr = h.shadowRoot; if (!sr || (vistos && vistos.has(sr))) return; if (vistos) vistos.add(sr);
@@ -5747,6 +5751,7 @@
   var pend = 0;
   function correr(){ pend = 0; var X = datos(); if (!X) return; document.querySelectorAll(".bz-host").forEach(function(h){ if (h.shadowRoot) try { decorar(h.shadowRoot, X); } catch(e){} }); }
   function pedir(){ if (!pend){ pend = 1; setTimeout(correr, 160); } }
+  (window.__nvBaseP = window.__nvBaseP || []).push([32, function(sr){ var X = datos(); if (X) decorar(sr, X); }]);
   var vistos = typeof WeakSet === "function" ? new WeakSet() : null;
   function engancharTodo(){
     document.querySelectorAll(".bz-host").forEach(function(h){ var sr = h.shadowRoot; if (!sr || (vistos && vistos.has(sr))) return; if (vistos) vistos.add(sr);
@@ -5851,4 +5856,32 @@
   setTimeout(revisar, 4000);
   setInterval(revisar, 60000);
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) revisar(); });
+})();
+
+/* ===== Nervo 2026: todos los retoques de estilo se aplican juntos, antes de que la pantalla se vea (así no titila) ===== */
+(function(){
+  if (window.__nvBaseYa) return; window.__nvBaseYa = 1;
+  var P = window.__nvBaseP = window.__nvBaseP || [], enCurso = false, vistos = new WeakSet();
+  function escribiendo(sr){ var a = sr.activeElement; return !!(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)); }
+  function pasar(sr, o){
+    if (enCurso) return; enCurso = true;
+    var q = document.createElement("style"); q.textContent = "*,*::before,*::after{transition:none!important}";
+    try {
+      sr.appendChild(q);
+      P.slice().sort(function(a, b){ return a[0] - b[0]; }).forEach(function(x){ try { x[1](sr); } catch(e){} });
+      void sr.host.offsetWidth;
+    } catch(e){}
+    q.remove(); o.takeRecords(); enCurso = false;
+  }
+  function mirar(){
+    var h = document.querySelector(".bz-host"), sr = h && h.shadowRoot; if (!sr || vistos.has(sr)) return;
+    vistos.add(sr);
+    var o = new MutationObserver(function(ms){
+      if (!sr.host.isConnected || escribiendo(sr)) return; /* mientras se escribe, quedan los tiempos de siempre */
+      for (var i = 0; i < ms.length; i++) if (ms[i].addedNodes.length){ pasar(sr, o); return; }
+    });
+    o.observe(sr, { childList: true, subtree: true }); pasar(sr, o);
+  }
+  function ini(){ new MutationObserver(mirar).observe(document.body, { childList: true, subtree: true }); mirar(); }
+  if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
 })();

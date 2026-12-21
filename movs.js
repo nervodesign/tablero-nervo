@@ -1146,6 +1146,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     var ban = cand[0]; if (ban){ while (ban.parentElement && ban.parentElement.textContent.length < 400 && /entraron solas/.test(ban.parentElement.textContent) && ban.parentElement.childElementCount <= 3) ban = ban.parentElement; if (!ban.hasAttribute("data-nvocu")) ban.setAttribute("data-nvocu", ""); }
   }
   setInterval(function(){ try { ocultar(); } catch(e){} }, 1200);
+  (window.__nvBaseP = window.__nvBaseP || []).push([42, ocultar]);
 })();
 
 /* ---------- Configuración: qué avisos recibir, horarios, por persona (se guarda en la cuenta de cada una) ---------- */
