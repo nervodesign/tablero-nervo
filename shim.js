@@ -252,35 +252,66 @@ window.__nvRH = function(t){ var r = (t && t.rep) || ""; if (r === "diaria") ret
 window.__nvRTxt = function(t){ var r = (t && t.rep) || ""; if (r === "diaria") return "todos los días"; var m = /^dias:([\d,]*)/.exec(r); if (!m) return ""; var D = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"], L = m[1].split(",").filter(Boolean).map(Number).sort(function(a, b){ return ((a + 6) % 7) - ((b + 6) % 7); }); if (L.length === 7) return "todos los días"; if (L.join() === "1,2,3,4,5") return "lun a vie"; return L.map(function(d){ return D[d]; }).join(" · "); };
 
 /* ================= Datos en Supabase: el tablero lee y guarda acá (rápido); Google queda de copia ================= */
+/* ===== Nervo 2026 · Pedir a la base SOLO lo que cambió (en vez de bajar todo cada vez) =====
+   Devuelve las filas (también las borradas) con fecha de cambio posterior a "hasta" menos 10 minutos de margen.
+   Si algo falla devuelve null y quien llama baja todo completo, como antes. */
+window.__nvCambios = async function(tablas, hasta){
+  try {
+    var sb = window.__sb; if (!sb || !hasta) return null;
+    var desde = new Date(new Date(hasta).getTime() - 10 * 60e3).toISOString(), all = [], from = 0;
+    while (true){
+      var q = await sb.from("registros").select("tabla,id,data,borrado,actualizado").in("tabla", tablas).gt("actualizado", desde).order("actualizado").order("id").range(from, from + 999);
+      if (q.error) return null;
+      all = all.concat(q.data || []); if ((q.data || []).length < 1000) break; from += 1000; if (from > 20000) return null;
+    }
+    return all;
+  } catch(e){ return null; }
+};
 (function(){
   if (window.__nvLocal) return;
   var TABLAS = ["presupuestos","catalogo","config","mayoristas","campanas","contenido","seguimiento","costos","preciosweb","ganancias","tareas","proveedores","notas","links","recordatorios","stock","tejedoras","mayclientes","objetivos"];
   var LS = "nv-datos-v1", MEM = null, DEL = {}, CARGANDO = null, ULT = 0, VACIO_D = 0;
-  try { var c = JSON.parse(localStorage.getItem(LS) || "null"); if (c && c.d) MEM = c.d; } catch(e){}
+  var HASTA = "", FULL = 0; /* fecha del último cambio que ya tiene este aparato, y cuándo bajó todo completo */
+  try { var c = JSON.parse(localStorage.getItem(LS) || "null"); if (c && c.d){ MEM = c.d; HASTA = c.h || ""; FULL = c.f || 0; } } catch(e){}
   function SB(){ return window.__sb; }
   function tok(){ return window.__nvTok ? window.__nvTok() : Promise.resolve(); }
   function g(name, args){ return window.__nvGRun ? window.__nvGRun(name, args) : Promise.reject(new Error("sin Google")); }
   function s(v){ return v == null ? "" : String(v); }
   function limpio(d){ var o = {}; Object.keys(d || {}).forEach(function(k){ if (k !== "_n") o[k] = s(d[k]); }); return o; }
   function salida(){ var o = {}; TABLAS.forEach(function(t){ o[t] = ((MEM && MEM[t]) || []).map(limpio); }); return o; }
-  function guardarLS(){ try { localStorage.setItem(LS, JSON.stringify({ d: MEM, t: Date.now() })); } catch(e){} }
+  function guardarLS(){ try { localStorage.setItem(LS, JSON.stringify({ d: MEM, t: Date.now(), h: HASTA, f: FULL })); } catch(e){} }
   function ordenar(L){ L.sort(function(a, b){ return (Number(a._n) || 0) - (Number(b._n) || 0); }); }
 
   function traer(){
     if (CARGANDO) return CARGANDO;
     CARGANDO = (async function(){
-      var all = [], from = 0;
+      /* Ya tiene los datos guardados: baja SOLO lo que cambió desde la última vez (con 10 min de margen) */
+      if (MEM && HASTA && Date.now() - FULL < 12 * 3600e3){
+        var nuevos = await window.__nvCambios(TABLAS, HASTA);
+        if (nuevos){
+          var toc = {};
+          nuevos.forEach(function(r){
+            if (TABLAS.indexOf(r.tabla) < 0) return; var A = MEM[r.tabla] || (MEM[r.tabla] = []), i = fila(r.tabla, r.id);
+            if (r.borrado){ if (i >= 0) A.splice(i, 1); DEL[r.tabla + "|" + r.id] = 1; }
+            else { var d = r.data || {}; if (d.id == null || d.id === "") d.id = r.id; if (i >= 0) A[i] = d; else A.push(d); delete DEL[r.tabla + "|" + r.id]; toc[r.tabla] = 1; }
+            if (r.actualizado > HASTA) HASTA = r.actualizado;
+          });
+          Object.keys(toc).forEach(function(t){ ordenar(MEM[t]); });
+          ULT = Date.now(); guardarLS(); return MEM;
+        }
+      }
+      var all = [], from = 0, h = "";
       while (true){
-        var q = await SB().from("registros").select("tabla,id,data,borrado").in("tabla", TABLAS).order("tabla").order("id").range(from, from + 999);
+        var q = await SB().from("registros").select("tabla,id,data,borrado,actualizado").in("tabla", TABLAS).order("tabla").order("id").range(from, from + 999);
         if (q.error) throw q.error;
         all = all.concat(q.data || []); if ((q.data || []).length < 1000) break; from += 1000;
       }
       /* si llega vacío (todavía no terminó de entrar), no pisa nada: espera y vuelve a probar */
       if (!all.length){ VACIO_D++; if (VACIO_D < 8){ await new Promise(function(ok){ setTimeout(ok, 1500); }); CARGANDO = null; return traer(); } if (MEM) return MEM; } else VACIO_D = 0;
       var M = {}, D = {}; TABLAS.forEach(function(t){ M[t] = []; });
-      all.forEach(function(r){ if (r.borrado){ D[r.tabla + "|" + r.id] = 1; return; } var d = r.data || {}; if (d.id == null || d.id === "") d.id = r.id; M[r.tabla].push(d); });
+      all.forEach(function(r){ if (r.actualizado > h) h = r.actualizado; if (r.borrado){ D[r.tabla + "|" + r.id] = 1; return; } var d = r.data || {}; if (d.id == null || d.id === "") d.id = r.id; M[r.tabla].push(d); });
       TABLAS.forEach(function(t){ ordenar(M[t]); });
-      MEM = M; DEL = D; ULT = Date.now(); guardarLS(); return M;
+      MEM = M; DEL = D; ULT = Date.now(); HASTA = h; FULL = Date.now(); guardarLS(); return M;
     })();
     CARGANDO.then(function(){ CARGANDO = null; }, function(){ CARGANDO = null; });
     return CARGANDO;
@@ -426,25 +457,41 @@ window.__nvRTxt = function(t){ var r = (t && t.rep) || ""; if (r === "diaria") r
   var L = window.__nvLocal;
   var BT = ["base_min","base_may","fin_euge","fin_pau","fin_usd"];
   var LS = "nv-base-v1", MEM = null, ON = true, ULT = 0, CARG = null, RECIENTES = {}, ON_PEDIDO = false;
-  try { var c = JSON.parse(localStorage.getItem(LS) || "null"); if (c && c.d){ MEM = c.d; ON = c.on !== false; } } catch(e){}
+  var HASTA = "", FULL = 0;
+  try { var c = JSON.parse(localStorage.getItem(LS) || "null"); if (c && c.d){ MEM = c.d; ON = c.on !== false; HASTA = c.h || ""; FULL = c.f || 0; } } catch(e){}
   function SB(){ return window.__sb; }
   function tok(){ return window.__nvTok ? window.__nvTok() : Promise.resolve(); }
   function g(n, a){ return window.__nvGRun(n, a); }
   function s(v){ return v == null ? "" : (typeof v === "object" ? JSON.stringify(v) : String(v)); }
-  function gls(){ try { localStorage.setItem(LS, JSON.stringify({ d: MEM, on: ON, t: Date.now() })); } catch(e){} }
+  function gls(){ try { localStorage.setItem(LS, JSON.stringify({ d: MEM, on: ON, t: Date.now(), h: HASTA, f: FULL })); } catch(e){} }
   function ord(A){ A.sort(function(a, b){ return (Number(a._n) || 0) - (Number(b._n) || 0); }); }
   function limpio(d){ var o = {}; Object.keys(d || {}).forEach(function(k){ if (k !== "_n") o[k] = s(d[k]); }); return o; }
   function salida(){ var o = {}; BT.forEach(function(t){ o[t] = ((MEM && MEM[t]) || []).map(limpio); }); o.on = ON; return o; }
   function traer(){
     if (CARG) return CARG;
     CARG = (async function(){
-      var all = [], from = 0;
-      while (true){ var q = await SB().from("registros").select("tabla,id,data").in("tabla", BT).eq("borrado", false).order("tabla").order("id").range(from, from + 999); if (q.error) throw q.error; all = all.concat(q.data || []); if ((q.data || []).length < 1000) break; from += 1000; }
+      /* Ya tiene las ventas guardadas: baja SOLO lo que cambió desde la última vez */
+      if (MEM && HASTA && Date.now() - FULL < 12 * 3600e3 && BT.some(function(t){ return (MEM[t] || []).length; })){
+        var nuevos = await window.__nvCambios(BT, HASTA);
+        if (nuevos){
+          var toc = {};
+          nuevos.forEach(function(r){
+            if (BT.indexOf(r.tabla) < 0) return; var A = MEM[r.tabla] || (MEM[r.tabla] = []), i = idx(r.tabla, r.id);
+            if (r.borrado){ if (i >= 0) A.splice(i, 1); }
+            else { var d = r.data || {}; if (d.id == null || d.id === "") d.id = r.id; if (i >= 0) A[i] = d; else A.push(d); toc[r.tabla] = 1; }
+            if (r.actualizado > HASTA) HASTA = r.actualizado;
+          });
+          Object.keys(toc).forEach(function(t){ ord(MEM[t]); });
+          ULT = Date.now(); gls(); return MEM;
+        }
+      }
+      var all = [], from = 0, h = "";
+      while (true){ var q = await SB().from("registros").select("tabla,id,data,actualizado").in("tabla", BT).eq("borrado", false).order("tabla").order("id").range(from, from + 999); if (q.error) throw q.error; all = all.concat(q.data || []); if ((q.data || []).length < 1000) break; from += 1000; }
       var M = {}; BT.forEach(function(t){ M[t] = []; });
-      all.forEach(function(r){ var d = r.data || {}; if (d.id == null || d.id === "") d.id = r.id; M[r.tabla].push(d); });
+      all.forEach(function(r){ if (r.actualizado > h) h = r.actualizado; var d = r.data || {}; if (d.id == null || d.id === "") d.id = r.id; M[r.tabla].push(d); });
       if (!all.length){ VACIOS++; if (VACIOS < 6) setTimeout(function(){ traer().then(avisarBase, function(){}); }, 2500); if (MEM && BT.some(function(t){ return (MEM[t] || []).length; })) return MEM; }
       else VACIOS = 0;
-      BT.forEach(function(t){ ord(M[t]); }); MEM = M; if (all.length){ ULT = Date.now(); gls(); } return M;
+      BT.forEach(function(t){ ord(M[t]); }); MEM = M; if (all.length){ ULT = Date.now(); HASTA = h; FULL = Date.now(); gls(); } return M;
     })();
     CARG.then(function(){ CARG = null; }, function(){ CARG = null; });
     return CARG;
@@ -626,6 +673,22 @@ window.__nvRTxt = function(t){ var r = (t && t.rep) || ""; if (r === "diaria") r
   (function(){ var base = L.chatLeer; L.chatLeer = function(a){ var desde = Number(a && a[0]) || 0, n = 0;
     function prueba(){ return base(a).then(function(r){ if (!desde && (!r || !r.m || !r.m.length) && n++ < 6) return new Promise(function(ok){ setTimeout(ok, 1500); }).then(prueba); return r; }); }
     return prueba(); }; })();
+  /* el chat completo se guarda en el aparato: al abrir solo se piden los mensajes nuevos o cambiados */
+  (function(){ var base = L.chatLeer, CK = "nv-chat-v1", C = null;
+    try { C = JSON.parse(localStorage.getItem(CK) || "null"); } catch(e){}
+    function guardar(){ try { C.m.sort(function(x, y){ return x.creado - y.creado; }); if (C.m.length > 1500) C.m = C.m.slice(-1500); localStorage.setItem(CK, JSON.stringify(C)); } catch(e){} }
+    function sumar(M){ var pos = {}; C.m.forEach(function(x, i){ pos[x.id] = i; }); (M || []).forEach(function(x){ if (pos[x.id] != null) C.m[pos[x.id]] = x; else { pos[x.id] = C.m.length; C.m.push(x); } }); guardar(); }
+    L.chatLeer = function(a){
+      var desde = Number(a && a[0]) || 0;
+      var sirve = C && C.m && C.m.length && Date.now() - (C.f || 0) < 12 * 3600e3;
+      if (desde || !sirve) return base(a).then(function(r){
+        if (r && r.m){ if (!desde && r.m.length){ C = { m: r.m.slice(), f: Date.now() }; guardar(); } else if (desde && sirve) sumar(r.m); }
+        return r;
+      });
+      var mx = 0; C.m.forEach(function(x){ if (x.cambiado > mx) mx = x.cambiado; });
+      return base([mx - 10 * 60e3]).then(function(r){ sumar(r && r.m); return { v: (r && r.v) || {}, m: C.m.slice() }; });
+    };
+  })();
   L.chatEnviar = function(a){
     var m = a[0] || {}, now = Date.now();
     var d = { id: String(m.id || ("c" + now + Math.random().toString(36).slice(2, 6))), canal: String(m.canal || ""), texto: String(m.texto || "").slice(0, 4000), por: String(m.por || ""), creado: Number(m.creado) || now, cambiado: now, borrado: false, reac: m.padre ? { __p: String(m.padre) } : {}, adj: Array.isArray(m.adj) ? m.adj.slice(0, 10) : [] };
