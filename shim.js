@@ -255,6 +255,16 @@ window.__nvRTxt = function(t){ var r = (t && t.rep) || ""; if (r === "diaria") r
 /* ===== Nervo 2026 · Pedir a la base SOLO lo que cambió (en vez de bajar todo cada vez) =====
    Devuelve las filas (también las borradas) con fecha de cambio posterior a "hasta" menos 10 minutos de margen.
    Si algo falla devuelve null y quien llama baja todo completo, como antes. */
+/* guarda datos grandes en el aparato (IndexedDB). Si el navegador no deja, devuelve null y se baja todo como siempre */
+window.__nvGuarda = (function(){
+  var P = null;
+  function db(){ return P || (P = new Promise(function(ok, mal){ var r = indexedDB.open("nervo-guardado", 1); r.onupgradeneeded = function(){ r.result.createObjectStore("k"); }; r.onsuccess = function(){ ok(r.result); }; r.onerror = r.onblocked = function(){ mal(r.error); }; })); }
+  function op(modo, fn){ return Promise.race([db().then(function(d){ return new Promise(function(ok, mal){ var t = d.transaction("k", modo), q = fn(t.objectStore("k")); t.oncomplete = function(){ ok(q.result); }; t.onerror = t.onabort = function(){ mal(t.error); }; }); }), new Promise(function(ok, mal){ setTimeout(function(){ mal(new Error("tarda")); }, 4000); })]); }
+  return {
+    leer: function(k){ return op("readonly", function(s){ return s.get(k); }).then(function(v){ return v == null ? null : v; }, function(){ return null; }); },
+    poner: function(k, v){ return op("readwrite", function(s){ return s.put(v, k); }).then(function(){ return true; }, function(){ return false; }); }
+  };
+})();
 window.__nvCambios = async function(tablas, hasta){
   try {
     var sb = window.__sb; if (!sb || !hasta) return null;

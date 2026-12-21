@@ -27,18 +27,50 @@
 
   /* ---------- datos (lectura directa de la base) ---------- */
   function SB(){ return window.__sb; }
-  function leer(t){
-    var all = [], from = 0;
-    function paso(){ return SB().from("registros").select("id,data").eq("tabla", t).eq("borrado", false).range(from, from + 999).then(function(q){ if (q.error) throw q.error; all = all.concat(q.data || []); if ((q.data || []).length < 1000) return all.map(function(r){ return r.data || {}; }); from += 1000; return paso(); }); }
-    return paso();
-  }
   function leerUno(t, id){ return SB().from("registros").select("data").eq("tabla", t).eq("id", id).maybeSingle().then(function(q){ return q && q.data ? q.data.data : null; }, function(){ return null; }); }
 
   var TB = ["base_min","base_may","fin_euge","fin_pau","fin_usd","seguimiento","mayclientes","stock","proveedores","tejedoras","arca_emit","h_pack"];
+  /* Los meses cerrados quedan guardados en este aparato: se bajan una sola vez.
+     Después solo se pide lo que cambió (el mes en curso, o una corrección a un mes viejo) y se controla que la cantidad de registros coincida con la base. */
+  var GK = "historial-v1";
+  function leerF(t){
+    var all = [], from = 0;
+    function paso(){ return SB().from("registros").select("id,data,actualizado").eq("tabla", t).eq("borrado", false).order("id").range(from, from + 999).then(function(q){ if (q.error) throw q.error; all = all.concat(q.data || []); if ((q.data || []).length < 1000) return all; from += 1000; return paso(); }); }
+    return paso();
+  }
+  function cuantos(){ return SB().from("registros").select("id", { count: "exact", head: true }).in("tabla", TB).eq("borrado", false).then(function(q){ return q.error ? null : q.count; }); }
+  function largo(T){ return TB.reduce(function(a, t){ return a + (T[t] || []).length; }, 0); }
+  async function deAparato(){
+    if (!window.__nvGuarda || !window.__nvCambios) return null;
+    var G = await window.__nvGuarda.leer(GK); if (!G || !G.t || !G.h || !largo(G.t)) return null;
+    var N = await window.__nvCambios(TB, G.h); if (!N) return null;
+    var toco = false;
+    N.forEach(function(r){
+      var A = G.t[r.tabla]; if (!A) return; var i = A.findIndex(function(x){ return x[0] === r.id; });
+      if (r.borrado){ if (i >= 0){ A.splice(i, 1); toco = true; } }
+      else if (i < 0){ A.push([r.id, r.data]); toco = true; }
+      else if (JSON.stringify(A[i][1]) !== JSON.stringify(r.data)){ A[i] = [r.id, r.data]; toco = true; }
+      if (r.actualizado > G.h){ G.h = r.actualizado; toco = true; }
+    });
+    var n = await cuantos(); if (n == null || n !== largo(G.t)) return null;
+    if (toco) await window.__nvGuarda.poner(GK, G);
+    return G.t;
+  }
+  async function traerTodo(){
+    var T = null; try { T = await deAparato(); } catch(e){ T = null; }
+    if (!T){
+      var R = await Promise.all(TB.map(leerF)), h = ""; T = {};
+      TB.forEach(function(t, i){ T[t] = R[i].map(function(x){ if (x.actualizado > h) h = x.actualizado; return [x.id, x.data]; }); });
+      if (window.__nvGuarda && largo(T)) await window.__nvGuarda.poner(GK, { t: T, h: h, f: Date.now() });
+    }
+    var b = {}; TB.forEach(function(t){ b[t] = T[t].slice().sort(function(x, y){ return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0; }).map(function(x){ return x[1] || {}; }); });
+    /* la copia vieja de mayoristas solo hace falta si no está el archivo de años anteriores */
+    b.hist = b.h_pack.some(function(p){ return p.tipo === "may" && (p.rows || []).length; }) ? null : await leerUno("at_copia", "mayHistAT");
+    return b;
+  }
   function cargar(){
     if (CARGANDO || !SB()) return; CARGANDO = true; ERR = ""; pintar();
-    Promise.all(TB.map(leer).concat([leerUno("at_copia", "mayHistAT")])).then(function(r){
-      var b = {}; TB.forEach(function(t, i){ b[t] = r[i] || []; }); b.hist = r[TB.length];
+    traerTodo().then(function(b){
       D = armar(b); CARGANDO = false;
       if (!V.y || D.anios.indexOf(V.y) < 0) V.y = D.anios[D.anios.length - 1] || new Date().getFullYear();
       pintar();

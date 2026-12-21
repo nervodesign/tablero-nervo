@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797892856617"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797894542507"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -8786,9 +8786,9 @@ const BZY=()=>G.bzYear||(()=>{ try{ return localStorage.getItem("nvBzYear"); }ca
   ];
   const webMsgs = () => { const r=S.config.find(x=>x.id==="web_msgs"); const L=r&&r.datos&&r.datos.list; return Array.isArray(L)&&L.length?L:WEB_MSG_DEF; };
   const webCont = () => { const r=S.config.find(x=>x.id==="web_carr"); return (r&&r.datos&&r.datos.ids)||{}; };
-  function webLoad(forzar){ if(S.webBusy||(S.web&&!forzar)) return; S.webBusy=true; S.webErr=null;
+  function webLoad(forzar){ if(S.webBusy||(S.web&&!forzar)||(S.webErr&&!forzar&&Date.now()-(S.webErrT||0)<60000)) return; S.webBusy=true; S.webErr=null;
     call("tnWeb",!!forzar).then(d=>{ S.web=d||{ventas:[],carritos:[]}; S.webBusy=false; if(S.tab==="web"||S.tab==="hoy") render(); })
-      .catch(e=>{ S.webBusy=false; S.webErr=String(e&&e.message||e); if(S.tab==="web") render(); }); }
+      .catch(e=>{ S.webBusy=false; S.webErr=String(e&&e.message||e); S.webErrT=Date.now(); if(S.tab==="web") render(); }); }
   const webNom = s => { let n=String(s||"").trim().split(" ")[0].toLowerCase(); return n.charAt(0).toUpperCase()+n.slice(1); };
   const webHace = iso => { const ms=Date.now()-new Date(iso).getTime(); const h=Math.floor(ms/36e5); if(h<1) return "hace un rato"; if(h<24) return "hace "+h+(h===1?" hora":" horas"); const d=Math.floor(h/24); return "hace "+d+(d===1?" día":" días"); };
   const webProdTxt = it => { const L=(it.items||[]).map(p=>(p.q>1?p.q+" ":"")+p.n); return L.length>1?L.slice(0,-1).join(", ")+" y "+L[L.length-1]:(L[0]||""); };
@@ -9029,9 +9029,9 @@ const BZY=()=>G.bzYear||(()=>{ try{ return localStorage.getItem("nvBzYear"); }ca
   const mcatTot = t => { const n=Number(String(t||"").split("$").join("").split(" ").join("")); if(!t) return ""; if(!isNaN(n)&&n>0) return money(n<10000?Math.round(n*1000):n); return String(t); };
   const mcatItem = x => String(x).split(" — —").join("").split("— —").join("").trim();
   const MCAT_CATS = {colgantes:"Colgantes", veladores:"Veladores de mesa", pie:"Veladores de pie", apliques:"Apliques", combos:"Combos"};
-  function mcatLoad(force){ if(S.mcatBusy||(S.mcat&&!force)) return; S.mcatBusy=true; S.mcatErr="";
+  function mcatLoad(force){ if(S.mcatBusy||(S.mcat&&!force)||(S.mcatErr&&!force&&Date.now()-(S.mcatErrT||0)<60000)) return; S.mcatBusy=true; S.mcatErr="";
     call("mayCatalogo").then(d=>{ S.mcat=d; S.mcatBusy=false; if(S.tab==="mayoristas"||S.tab==="hoy"||S.tab==="catalogos") render(); })
-      .catch(e=>{ S.mcatBusy=false; S.mcatErr=String(e&&e.message||e); if(S.tab==="mayoristas"||S.tab==="catalogos") render(); }); }
+      .catch(e=>{ S.mcatBusy=false; S.mcatErr=String(e&&e.message||e); S.mcatErrT=Date.now(); if(S.tab==="mayoristas"||S.tab==="catalogos") render(); }); }
   async function mcatSave(tipo,it,cambios,msg){ if(!(await ensureMe())) return; Object.assign(it,cambios); render();
     try{ await call("mayCatGuardar",tipo,it.id,cambios); toast(msg||"Guardado. En la web se ve en unos minutos."); if(tipo==="prod"&&(cambios.precio!=null||cambios.medidas_precio!=null)) lkDesdeWeb(it,cambios); }catch(e){ toast("No pude guardar en el catálogo. Probá de nuevo."); mcatLoad(true); } }
   const mcatMedidas = p => String(p.medidas_precio||"").split("|").map(x=>x.trim()).filter(Boolean).map(x=>{ const a=x.split(":"); return {m:a[0]||"", p:Number(a[1])||0, stock:a[2]!=="NO"}; });

@@ -30,12 +30,23 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
 
   /* ---------- datos ---------- */
   function cargar(){
+    var t0 = Date.now();
     return SB.from("movimientos").select("*").order("msg_at", { ascending: false }).limit(2000).then(function(r){
       if (r.error){ console.warn("movimientos:", r.error.message); return; }
-      ROWS = r.data || []; LISTO = true; pintar();
+      ROWS = r.data || []; LISTO = true; ULTC = t0; pintar();
     });
   }
-  function upsertLocal(row){ var i = ROWS.findIndex(function(x){ return x.id === row.id; }); if (i >= 0) ROWS[i] = row; else ROWS.unshift(row); }
+  /* Las demás partes (resumen del canal, chat al lado) usan esta misma lista en vez de bajarla de nuevo cada 8 segundos.
+     Con el aviso en vivo andando se repasa completa cada 5 minutos; si el aviso se corta, cada 20 segundos. */
+  var ULTC = 0, VIVO = false, YENDO = null, OCULTA = 0;
+  function alDia(){ return LISTO && Date.now() - ULTC < (VIVO ? 5 * 60e3 : 20e3); }
+  window.__nvMovs = { leer: function(ya){
+    if (!ya && alDia()) return Promise.resolve(ROWS);
+    if (!YENDO || ya){ var p = cargar(), fin = function(){ if (YENDO === p) YENDO = null; }; YENDO = p; p.then(fin, fin); }
+    return YENDO.then(function(){ return LISTO ? ROWS : null; });
+  } };
+  document.addEventListener("visibilitychange", function(){ if (document.hidden) OCULTA = Date.now(); else if (OCULTA && Date.now() - OCULTA > 30e3) ULTC = 0; });
+  function upsertLocal(row){ var i = ROWS.findIndex(function(x){ return x.id === row.id; }); if (i >= 0) ROWS[i] = Object.assign({}, ROWS[i], row); else ROWS.unshift(row); }
   function guardar(row, campos){
     Object.assign(row, campos, { cambiado: new Date().toISOString(), cambiado_por: SOY });
     pintar();
@@ -46,7 +57,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
       if (p.eventType === "DELETE"){ ROWS = ROWS.filter(function(x){ return x.id !== (p.old || {}).id; }); }
       else if (p.new) upsertLocal(p.new);
       pintarSuave();
-    }).subscribe();
+    }).subscribe(function(est){ var antes = VIVO; VIVO = est === "SUBSCRIBED"; if (VIVO && !antes && LISTO) ULTC = Math.min(ULTC, Date.now() - 4 * 60e3); });
   }
 
   /* ---------- la IA lee cada mensaje nuevo del canal ---------- */
@@ -1340,7 +1351,8 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   var DATA = null, ULT = 0, CARG = false;
   function traer(){
     if (CARG || !window.__sb) return; CARG = true;
-    window.__sb.from("movimientos").select("msg_id,estado,signo,monto,tipo").then(function(r){ CARG = false; if (r && !r.error){ DATA = r.data || []; ULT = Date.now(); pintar(); } }, function(){ CARG = false; });
+    if (!window.__nvMovs){ CARG = false; return; }
+    window.__nvMovs.leer().then(function(R){ CARG = false; ULT = Date.now(); if (R){ DATA = R; pintar(); } }, function(){ CARG = false; });
   }
   function f2(n){ return String(n).padStart(2, "0"); }
   function pintar(){
@@ -1738,7 +1750,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   var MODO = (function(){ try { return localStorage.getItem("nv-mc-modo") || ""; } catch(e){ return ""; } })();
   function modo(){ if (MODO) return MODO; return innerWidth > 900 ? "dos" : "lista"; }
   function setModo(m){ MODO = m; try { localStorage.setItem("nv-mc-modo", m); } catch(e){} pintarSw(); acomodar(); if (m !== "lista") setTimeout(alFondo, 50); }
-  var FIL = "todo", ROWS = {}, ULTR = 0, BOX = null, LISTA = null, CL = "", Q = "";
+  var FIL = "todo", ROWS = {}, ULTR = 0, CARGO1 = false, BOX = null, LISTA = null, CL = "", Q = "";
   function nrm(t){ return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
   /* marca la palabra buscada dentro del texto, sin tocar el resto */
   function marcar(el, txt, q){
@@ -1793,10 +1805,10 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
       .sort(function(a, b){ return a.creado - b.creado; });
   }
   function cargarRows(){
-    if (Date.now() - ULTR < 8000) return; ULTR = Date.now();
-    SB().from("movimientos").select("msg_id,estado,tipo,monto,por,texto,cambiado,concepto,falta,signo").gte("msg_at", new Date(Date.now() - 46 * 864e5).toISOString()).then(function(r){
-      if (r.error) return; var o = {}; (r.data || []).forEach(function(x){ if (x.msg_id) o[x.msg_id] = x; }); ROWS = o; pintar();
-    });
+    if (Date.now() - ULTR < 2000 || !window.__nvMovs) return; var ya = !ULTR && CARGO1; ULTR = Date.now();
+    window.__nvMovs.leer(ya).then(function(R){
+      if (!R) return; CARGO1 = true; var o = {}, lim = Date.now() - 46 * 864e5; R.forEach(function(x){ if (x.msg_id && Date.parse(x.msg_at) >= lim) o[x.msg_id] = x; }); ROWS = o; pintar();
+    }, function(){});
   }
   function plata(n){ return "$" + String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
   function estado(m){ if (/^\s*✅\s*TODO ACTUALIZADO/i.test(m.texto || "")) return ["✅ Revisión cerrada hasta acá", "c-ok", "ok"];

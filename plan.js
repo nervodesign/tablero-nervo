@@ -1428,9 +1428,15 @@
   function luci(t, acc){ return lcEnviar(t, "luci", acc); }
   function lcLeer(){
     if (!sb() || LC.busy) return; LC.busy = true;
-    sb().from("registros").select("data").eq("tabla", "chat").order("actualizado", { ascending: false }).limit(400).then(function(r){
+    /* la primera vez baja los últimos 400; después solo lo nuevo o cambiado (y todo de nuevo cada 30 min, por las dudas) */
+    var ent = !LC.crudo || Date.now() - LC.crudoF > 30 * 60e3, t0 = Date.now();
+    var q = sb().from("registros").select("data,actualizado").eq("tabla", "chat");
+    if (!ent) q = q.gt("actualizado", new Date(new Date(LC.crudo[0].actualizado).getTime() - 2 * 60e3).toISOString());
+    q.order("actualizado", { ascending: false }).limit(400).then(function(r){
       LC.busy = false; if (r.error) return;
-      var ms = (r.data || []).map(function(x){ return x.data; }).filter(function(d){ return d && d.canal === "luci" && !d.borrado; });
+      if (ent){ LC.crudo = (r.data || []).length ? r.data : null; LC.crudoF = t0; }
+      else if ((r.data || []).length){ var nue = {}; r.data.forEach(function(x){ nue[(x.data || {}).id] = 1; }); LC.crudo = r.data.concat(LC.crudo.filter(function(x){ return !nue[(x.data || {}).id]; })).slice(0, 400); }
+      var ms = (LC.crudo || []).map(function(x){ return x.data; }).filter(function(d){ return d && d.canal === "luci" && !d.borrado; });
       ms.sort(function(a, b){ return (a.creado || 0) - (b.creado || 0); });
       var sig = ms.map(function(m){ return m.id + (m.est || "") + (m.cambiado || ""); }).join("|");
       if (sig !== LC.sig){ LC.sig = sig; LC.msgs = ms.slice(-120); lcPintar(); }
@@ -4473,12 +4479,24 @@
   function sb(){ return window.__sb; }
   function J(v){ if (Array.isArray(v)) return v; try { var x = JSON.parse(v || "[]"); return Array.isArray(x) ? x : []; } catch(e){ return v ? [String(v)] : []; } }
   function nz(s){ return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+  /* estas copias están congeladas (no cambian más): se guardan en el aparato y se repasan una vez por semana */
   function copia(n){
-    return sb().from("registros").select("data").eq("tabla", "at_copia").eq("id", n).then(function(q){
-      var d = (q.data || [])[0]; return d && d.data && d.data.r != null ? d.data.r : null;
+    var G = window.__nvGuarda, k = "copia-" + n;
+    return (G ? G.leer(k) : Promise.resolve(null)).then(function(c){
+      if (c && c.r != null && Date.now() - c.f < 7 * 864e5) return c.r;
+      return sb().from("registros").select("data").eq("tabla", "at_copia").eq("id", n).then(function(q){
+        var d = (q.data || [])[0], r = d && d.data && d.data.r != null ? d.data.r : null;
+        if (G && r != null) G.poner(k, { r: r, f: Date.now() });
+        return r;
+      });
     });
   }
   function baseMin(){
+    var L0 = window.__nvLocal;
+    if (L0 && L0.baseLeer) return L0.baseLeer([]).then(function(b){ if (b && (b.base_min || []).length) return b.base_min; return baseMinRed(); }, baseMinRed);
+    return baseMinRed();
+  }
+  function baseMinRed(){
     return sb().from("registros").select("id,data").eq("tabla", "base_min").eq("borrado", false).limit(20000).then(function(r){
       if (r.error) throw new Error(r.error.message);
       return (r.data || []).map(function(x){ var o = Object.assign({}, x.data || {}); o.id = x.id; return o; });
