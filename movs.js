@@ -37,9 +37,9 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     });
   }
   /* Las demás partes (resumen del canal, chat al lado) usan esta misma lista en vez de bajarla de nuevo cada 8 segundos.
-     Con el aviso en vivo andando se repasa completa cada 5 minutos; si el aviso se corta, cada 20 segundos. */
+     Con el aviso en vivo andando se repasa completa cada 20 minutos; si el aviso se corta, cada 20 segundos. */
   var ULTC = 0, VIVO = false, YENDO = null, OCULTA = 0;
-  function alDia(){ return LISTO && Date.now() - ULTC < (VIVO ? 5 * 60e3 : 20e3); }
+  function alDia(){ return LISTO && Date.now() - ULTC < (VIVO ? 20 * 60e3 : 20e3); }
   window.__nvMovs = { leer: function(ya){
     if (!ya && alDia()) return Promise.resolve(ROWS);
     if (!YENDO || ya){ var p = cargar(), fin = function(){ if (YENDO === p) YENDO = null; }; YENDO = p; p.then(fin, fin); }
@@ -68,10 +68,11 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   }
   function enVivo(){
     SB.channel("nervo-mov").on("postgres_changes", { event: "*", schema: "public", table: "movimientos" }, function(p){
+      if (window.__nvHubo) window.__nvHubo("movimientos");
       if (p.eventType === "DELETE"){ ROWS = ROWS.filter(function(x){ return x.id !== (p.old || {}).id; }); }
       else if (p.new) upsertLocal(p.new);
       pintarSuave();
-    }).subscribe(function(est){ var antes = VIVO; VIVO = est === "SUBSCRIBED"; if (VIVO && !antes && LISTO) ULTC = Math.min(ULTC, Date.now() - 4 * 60e3); });
+    }).subscribe(function(est){ var antes = VIVO; VIVO = est === "SUBSCRIBED"; if (VIVO && !antes && LISTO) ULTC = Math.min(ULTC, Date.now() - 19 * 60e3); if (window.__nvVivo) window.__nvVivo("movimientos", VIVO); });
   }
 
   /* ---------- la IA lee cada mensaje nuevo del canal ---------- */
@@ -103,14 +104,17 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
       guardar(x, c);
     }, function(){});
   }
+  /* un mensaje que ya está en la base no se vuelve a cargar: se trae esa fila y listo */
+  var YAEN = {};
+  function yaEstaba(id){ YAEN[id] = Date.now(); SB.from("movimientos").select("*").eq("msg_id", id).limit(1).then(function(r){ var x = r && r.data && r.data[0]; if (x){ upsertLocal(x); pintarSuave(); } }, function(){}); }
   function procesar(){
     var N = window.__nv, S = N && N.S; if (!LISTO || !S || !S.chat || !S.chat.m || !SOY) return;
     var ahora = Date.now();
     var nuevos = S.chat.m.filter(function(m){
-      return m.canal === CANAL && !m.borrado && !m.padre && !(m.reac && m.reac.__p) && m.creado >= DESDE && ahora - m.creado > 6000 && !ENCURSO[m.id] && !/^\s*✅\s*TODO ACTUALIZADO/i.test(m.texto || "");
+      return m.canal === CANAL && !m.borrado && !m.padre && !(m.reac && m.reac.__p) && m.creado >= DESDE && ahora - m.creado > 6000 && !ENCURSO[m.id] && !(ahora - YAEN[m.id] < 10 * 60e3) && !/^\s*✅\s*TODO ACTUALIZADO/i.test(m.texto || "");
     });
     nuevos.forEach(function(m){
-      var row = ROWS.find(function(x){ return x.msg_id === m.id; });
+      var row = ROWS.find(function(x){ return String(x.msg_id) === String(m.id); });
       if (row && !(row.estado === "procesando" && ahora - Date.parse(row.cambiado || row.creado) > 120000)) return;
       ENCURSO[m.id] = 1;
       var paso = row ? Promise.resolve(row) : SB.from("movimientos").insert({ msg_id: m.id, msg_at: new Date(m.creado).toISOString(), autor: m.por, texto: m.texto || "", adj: m.adj || [], estado: "procesando" }).select().then(function(r){
@@ -130,7 +134,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
             if (res.nota) aplicarNota(x, res.nota);
           });
         });
-      }).catch(function(e){ if (!/duplicate|23505/i.test(String(e && (e.code || e.message)))) console.warn(e); }).then(function(){ delete ENCURSO[m.id]; });
+      }).catch(function(e){ if (/duplicate|23505/i.test(String(e && (e.code || "") + " " + (e.message || "")))) yaEstaba(m.id); else console.warn(e); }).then(function(){ delete ENCURSO[m.id]; });
     });
   }
 
@@ -755,7 +759,8 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   function ovDe(id){ var o = OV && OV[String(id)]; if (o) return JSON.parse(JSON.stringify(o)); try { return JSON.parse(localStorage.getItem("nvfinov_" + id) || "{}") || {}; } catch(e){ return {}; } }
   function ovSet(id, o){ OV = OV || {}; OV[String(id)] = o; try { localStorage.removeItem("nvfinov_" + id); } catch(e){} SB.from("fin_ajustes").upsert({ id: String(id), datos: o, cambiado: new Date().toISOString(), cambiado_por: (typeof SOY !== "undefined" ? SOY : null) }).then(function(){}, function(){}); }
   function ovTraer(){ SB.from("fin_ajustes").select("id,datos").then(function(r){ if (!r || r.error) return; var nu = {}; (r.data || []).forEach(function(x){ nu[x.id] = x.datos || {}; }); var hh = JSON.stringify(nu); if (hh === OVH) return; OVH = hh; OV = nu; var a = document.activeElement; if (document.body.classList.contains("nvmov-on") && !(a && a.closest && a.closest(".nvmovp"))) { try { pintar(); } catch(e){} } }, function(){}); }
-  setTimeout(ovTraer, 1500); setInterval(function(){ if (!document.hidden) ovTraer(); }, 15000);
+  setTimeout(ovTraer, 1500); setInterval(function(){ if (!document.hidden) ovTraer(); }, 60000);
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) ovTraer(); });
   function finAuto(it){
     var v = it.row, cat = catVenta(v.metodo, v.fact), mon = Number(v.cobrado) || 0;
     return { concepto: ("Venta #" + (v.num || "") + " · " + (v.cliente || "")).toUpperCase(), fecha: v.fecha || "", cat: cat, total: mon, notas: "" };
@@ -1530,7 +1535,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     } catch(e){ corriendo = false; }
   }
   setTimeout(mirar, 3000); setTimeout(completa, 12000);
-  setInterval(function(){ mirar(); if (PEND && !editando()) aplicar(); }, 12000);
+  setInterval(function(){ if (!document.hidden && (!window.__nvHay || window.__nvHay("cambios", "base", 60e3))) mirar(); if (PEND && !editando()) aplicar(); }, 12000);
   var oculto = 0;
   document.addEventListener("visibilitychange", function(){ if (document.hidden){ oculto = Date.now(); return; } mirar(); if (oculto && Date.now() - oculto > 60000) completa(); });
 })();

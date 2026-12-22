@@ -1091,7 +1091,7 @@
       var cambio = JSON.stringify(a) !== JSON.stringify(LSB) || JSON.stringify(z) !== JSON.stringify(LZZ) || JSON.stringify(et) !== JSON.stringify(LET); LSB = a; LZZ = z; LET = et; if (cambio) try { luRepintar(); } catch(e){}
     }, function(){});
   }
-  setTimeout(lsbLeer, 1500); setInterval(lsbLeer, 60000);
+  setTimeout(lsbLeer, 1500); setInterval(function(){ if (!ST0.f || !window.__nvHay || window.__nvHay("luci_ok", "lsb", 10 * 60e3)) lsbLeer(); }, 60000);
   function lsbGuardar(pref, d, data){
     var id = pref + d.id; if (pref === "sabe-") LSB[d.id] = data.k; else LZZ[d.id] = data.hasta;
     data.id = id; data.por = soy(); data.fecha = hoyISO();
@@ -1255,6 +1255,11 @@
   function luClick(el){
     var a = el.dataset.a;
     if (a === "lu-c0"){ c0Abrir(); return true; }
+    if (a === "lu-mm"){ var mm = window.__nvMailMes, cn = el.dataset.c, mx = el.dataset.x; if (!mm) return true;
+      if (mx === "tema"){ mm.elegir(+el.dataset.i); luRepintar(); }
+      else if (mx === "zz"){ toast("Dale, te lo recuerdo mañana"); lsbGuardar("zz-", { id: "mail-" + cn + "-" + mm.clave() }, { hasta: hoyISO() }); }
+      else mm.preparar(cn);
+      return true; }
     if (a === "lu-tarea"){ try { N().setTab("tareas"); window.scrollTo(0,0); } catch(e){} return true; }
     if (a === "lu-card"){ var x = buscar(el.dataset.pv, el.dataset.pid); if (x) sheetEtapa(x.pv, x.d); return true; }
     if (a === "lu-do"){
@@ -1381,6 +1386,7 @@
   function luciUsd(){
     if (!sb() || Date.now() - LUUSD < 90e3) return; LUUSD = Date.now();
     var desde = new Date(Math.max(Date.now() - 3 * 864e5, Date.parse("2026-11-27T20:30:00Z"))).toISOString();
+    if (window.__nvHay && !window.__nvHay("movimientos", "usd", 5 * 60e3, "movimientos")) return;
     sb().from("movimientos").select("id,msg_id,texto,autor,monto,creado,adj,cat,por,cuenta,contraparte,estado,signo").gte("creado", desde).order("id", { ascending: false }).limit(60).then(function(r){
       (r.data || []).forEach(function(mv){
         var t = String(mv.texto || ""), low = t.toLowerCase();
@@ -2124,6 +2130,7 @@
   function lcMovs(){
     if (!sb() || !provs().length || Date.now() - LCMOV < 60e3) return; LCMOV = Date.now();
     var desde = new Date(Math.max(Date.now() - 2 * 864e5, LUCI_INICIO)).toISOString();
+    if (window.__nvHay && !window.__nvHay("movimientos", "mv", 5 * 60e3, "movimientos")) return;
     sb().from("movimientos").select("id,texto,autor,monto,contraparte,signo,creado").gte("creado", desde).order("id", { ascending: false }).limit(60).then(function(r){
       (r.data || []).forEach(function(mv){
         if (!(+mv.monto > 0) || mv.signo === "ingreso") return;
@@ -2307,6 +2314,7 @@
   try { LCVISTOS = JSON.parse(localStorage.getItem(LSLCX) || "{}") || {}; } catch(e){ LCVISTOS = {}; }
   function lcExternos(){
     var yo = soy(); if (!sb() || !yo || !(LOADED || ST().loaded)) return;
+    if (window.__nvHay && !window.__nvHay("chat", "ext", 60e3)) return;
     var desde = Math.max(LCEXT, Date.now() - 10 * 60e3) - 5000;
     sb().from("registros").select("id,data").eq("tabla", "chat").eq("por", yo).gte("actualizado", new Date(desde).toISOString()).then(function(r){
       (r && r.data || []).forEach(function(x){ var d = x.data || {};
@@ -3912,6 +3920,34 @@
     ejecutar({ cmd: "stkmov", b: { sep: 1, items: [{ sid: o.sid, n: -o.hay }], asig: { v: o.v, por: por } } }).then(function(t){ toast(String(t).split("\n").length > 1 ? "Listo ✓ Separado para " + o.v : t); luRepintar(); }, function(){ toast("No se pudo guardar. Probá de nuevo"); luRepintar(); });
   }, true);
   var LUSOP = [["Stock con cada venta", "avisa si falta", 1], ["Retiros de tejedoras", "stock / ventas", 1], ["Pedidos que llegan", "stock / ventas", 1], ["Entregas parciales", "lo que se tilda", 1], ["Remitos de Grass", "qué vino", 1], ["Etiquetas y empaque", "martes y jueves", 1], ["Pagos y vencimientos", "proveedores y Grass", 1], ["Conteo semanal", "5 productos", 0], ["Reclamo por falla", "a proveedor", 0], ["Aviso de aumentos", "precios", 0]];
+  /* del 1 al 10: catálogo a mayoristas y "bienvenido el mes" a minoristas. Luci los prepara, ustedes los mandan */
+  function luMails(){ var m = window.__nvMailMes; if (!m) return []; return m.faltan().filter(function(c){ var z = LZZ["mail-" + c + "-" + m.clave()]; return !(z && z >= hoyISO()); }); }
+  function luMailsHtml(L){
+    if (!L.length) return ""; var m = window.__nvMailMes, me = m.mes(), t = m.temas(), i = m.tema();
+    function bts(c){ return '<div class="lm-b"><button type="button" class="nlu-btn dk" data-a="lu-mm" data-x="ir" data-c="' + c + '">Revisar y mandar</button><button type="button" class="nlu-btn" data-a="lu-mm" data-x="zz" data-c="' + c + '">Mañana</button></div>'; }
+    return '<div class="ld-c lm"><h3>💌 ' + (L.length > 1 ? "Empezó " + me + ": hay 2 mails para mandar" : "Falta un mail de " + me) + '</h3><p class="ld-sub">Del 1 al 10. Se los dejo preparados: ustedes los revisan y los mandan.</p><div class="lm-g' + (L.length > 1 ? "" : " uno") + '">' +
+      (L.indexOf("may") >= 0 ? '<div class="lm-i"><b>Mayoristas: catálogo de ' + me + '</b><small>Para los que tienen mail cargado</small>' + bts("may") + '</div>' : "") +
+      (L.indexOf("min") >= 0 ? '<div class="lm-i"><b>Minoristas: bienvenido ' + me + '</b><small>Elegí un tema y armo el mail</small><div class="lm-t">' + t.map(function(x, k){ return '<button type="button" data-a="lu-mm" data-x="tema" data-i="' + k + '" aria-pressed="' + (k === i) + '">' + esc(x[0]) + '</button>'; }).join("") + '</div>' + bts("min") + '</div>' : "") + '</div></div>';
+  }
+  window.__nvLuMails = function(){ luRepintar(); };
+  /* lo avisa en el chat el primer día hábil del mes y otra vez el último hábil antes del 10, si todavía falta alguno */
+  var LUMM = 0;
+  function luciMails(){
+    var m = window.__nvMailMes; if (!m || !sb() || !(LOADED || ST().loaded) || Date.now() - LUMM < 10 * 60e3 || finde()) return;
+    var d = new Date(), dia = d.getDate(); if (dia > 10 || d.getHours() < 9) return; LUMM = Date.now();
+    m.leer().then(function(ok){
+      var L = m.faltan(); if (!ok || !L.length) return;
+      var u = new Date(d.getFullYear(), d.getMonth(), 10); while (u.getDay() === 0 || u.getDay() === 6) u.setDate(u.getDate() - 1);
+      var fin = dia >= u.getDate(), id = "luci-mail-" + m.clave() + (fin ? "-fin" : ""), me = m.mes(), now = Date.now();
+      var q = L.length > 1 ? "el catálogo a mayoristas y el «Bienvenido " + me + "» a minoristas" : L[0] === "may" ? "el catálogo a mayoristas" : "el «Bienvenido " + me + "» a minoristas";
+      var tx = "@Pau @Euge " + (fin ? "Último aviso del mes: todavía falta mandar " + q + " 💌" : "Empezó " + me + " 💌 Falta mandar " + q + ".") + "\nEntrá a Luci y tocá «Revisar y mandar»: te lo dejo preparado y lo mandás vos.";
+      sb().from("registros").select("id").eq("tabla", "chat").eq("id", id).then(function(r){
+        if (r.error || (r.data && r.data.length)) return;
+        sb().from("registros").upsert({ tabla: "chat", id: id, data: { id: id, adj: [], por: "luci", reac: {}, canal: "luci", texto: tx, creado: now, borrado: false, cambiado: now }, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id", ignoreDuplicates: true }).then(function(w){ if (!w.error){ luciPush(fin ? "Falta mandar un mail de " + me + " 💌" : "Empezó " + me + ": hay mails para mandar 💌", id); lcLeer(); } });
+      });
+    }, function(){ LUMM = 0; });
+  }
+  setInterval(function(){ try { luciMails(); } catch(e){} }, 60000);
   function vLuci(){
     var viejo = vLuciViejo(); if (!provs().length) return viejo;
     if (!LUD.ska){ LUD.ska = true; try { skaCargar().then(function(){ luRepintar(); }); } catch(e){} }
@@ -3920,15 +3956,17 @@
     var P = (LC.msgs || []).filter(function(m){ return m.por === "luci" && m.acc && !m.est && m.acc.tipo !== "seg" && m.acc.tipo !== "conteo" && m.acc.tipo !== "iacmd" && !luDup(m); });
     var H = (LC.msgs || []).filter(function(m){ return m.por === "luci" && m.acc && m.est && m.porResp && (Date.now() - (m.resAt || 0)) < 2 * 864e5; }).slice(-3).reverse();
     var c0 = c0Pend();
-    var nA = (LA || []).length + (c0 ? 1 : 0), nNec = P.length + nA, E = luEsperando(), SP = luSeparar(), W = luSemana(), WP = luPagos(), me = soy(), hoy = new Date();
+    var MM = luMails(); if (window.__nvMailMes) window.__nvMailMes.leer();
+    var nA = (LA || []).length + (c0 ? 1 : 0) + MM.length, nNec = P.length + nA, E = luEsperando(), SP = luSeparar(), W = luSemana(), WP = luPagos(), me = soy(), hoy = new Date();
     var urg = P.length ? String(P[0].texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n")[0] : (LA || []).length ? luTxt(LA[0].t) : "";
     var h = '<div class="ld">';
     h += '<div class="ld-hero"><img src="' + LUCI_IMG + '" alt="Luci"><div class="ld-hx"><b class="ld-ttl">Hola ' + (me ? luNom(me) : "chicas") + ' 👋 Hoy es ' + DIAS7[hoy.getDay()] + '</b><p>' +
       (nNec ? 'Tengo <b>' + nNec + (nNec === 1 ? " cosa" : " cosas") + '</b> que necesito que me respondan.' + (urg ? " Lo primero: " + esc(urg.length > 120 ? urg.slice(0, 117) + "…" : urg) : "") : "Hoy no tengo nada para preguntarles ✓ Todo en orden.") + '</p></div>' +
       '<div class="ld-st"><div class="ld-pill' + (nNec ? " r" : "") + '"><small>Te necesito</small><b>' + nNec + '</b></div><div class="ld-pill' + (E.length ? " a" : "") + '"><small>Esperando mercadería</small><b>' + E.length + '</b></div><div class="ld-pill"><small>Pagos 7 días</small><b>' + (WP.tot ? plata(WP.tot).replace("$ ", "$") : "—") + '</b></div></div></div>';
+    h += luMailsHtml(MM);
     h += '<div class="ld-g2"><div class="ld-c"><h3>📌 Necesito de ustedes' + (nNec ? '<span class="n">' + nNec + '</span>' : "") + '</h3><p class="ld-sub">Respondé acá mismo. Lo que responde una, le desaparece a la otra.</p>' +
       (c0 ? '<div class="nlu-msg"><div class="nlu-dot" style="background:#E4ECF7">📦</div><div class="t">Hoy contamos todo el stock<small>Por grupos y las dos a la vez, si quieren. Se guarda solo.</small></div><div class="bt"><button class="nlu-btn dk" data-a="lu-c0">Contar ahora</button></div></div>' : "") +
-      (P.length ? P.map(luQ).join("") : "") + (alerts ? alerts : "") + (!nNec ? '<div class="ld-z">Nada pendiente ✓ Cuando algo se trabe, te aviso acá.</div>' : "") +
+      (P.length ? P.map(luQ).join("") : "") + (alerts ? alerts : "") + (!(nNec - MM.length) ? '<div class="ld-z">Nada pendiente ✓ Cuando algo se trabe, te aviso acá.</div>' : "") +
       (H.length ? '<div class="ld-k">Ya respondido</div>' + H.map(function(m){ return '<div class="ld-hr"><span>' + esc(String(m.texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n")[0]) + '</span>' + luQuien(m) + '</div>'; }).join("") : "") + '</div>';
     W.items = W.items.filter(function(x){ return !x.m; });
     h += '<div class="ld-col">' + luPagosHtml(WP) + '<div class="ld-c"><h3>📦 Esperando mercadería' + (E.length ? '<span class="n">' + E.length + '</span>' : "") + '</h3><p class="ld-sub">Ventas que no salen hasta que llegue algo. Cuando llega, les pregunto.</p>' +
@@ -3948,6 +3986,8 @@
   }
   (function(){ var s = document.createElement("style"); s.textContent = [
     "#nfiRoot .nlu-hero,#nfiRoot .nlu-rut{display:none}",
+    ".ld-c.lm{margin-top:14px;background:#FDF3F6;border-color:#F6DEE6}.lm-g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lm-g.uno{grid-template-columns:1fr}.lm-i{background:#fff;border:1px solid #F3E4EA;border-radius:var(--lmr,14px);padding:13px 15px;min-width:0;display:flex;flex-direction:column}.lm-i>b{font-weight:500;font-size:15px}.lm-i>small{color:#7A6D64;font-size:13px}.lm-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:12px}",
+    ".lm-t{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.lm-t button{border:1px solid #E8E1DB;background:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;color:#2F2624;cursor:pointer;text-align:left}.lm-t button[aria-pressed=true]{background:#5F4C47;border-color:#5F4C47;color:#fff}@media(max-width:760px){.lm-g{grid-template-columns:1fr}}",
     ".ld{font-family:Outfit,system-ui,sans-serif;color:#2F2624}.ld b{font-weight:600}",
     ".ld-hero{display:flex;gap:18px;align-items:center;background:linear-gradient(120deg,#F6E9EE,#FBF4EC);border:1px solid #F0E2E7;border-radius:22px;padding:18px 20px;flex-wrap:wrap}",
     ".ld-hero>img{width:70px;height:70px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 4px #fff,0 0 0 6px #E9D3DC;flex:none}.ld-hx{flex:1;min-width:220px}.ld-ttl{font-size:20px;display:block}.ld-hx p{margin:4px 0 0;color:#5f514b;font-size:14.5px;line-height:1.45}",
@@ -4159,7 +4199,8 @@
   var LSV = "nvMayVista";
   var PED = {}, WEB = {}, LOADED = false, BUSY = false, ROOT = null, SEG = null;
   var V = { vista: "", sub: "res", ver: {} };
-  V.vista = "cat"; /* Mayoristas abre siempre en Catálogo web */
+  V.vista = ""; /* Mayoristas abre siempre en Clientes */
+  window.__nvMayVista = function(v){ V.vista = v || ""; montar(); };
   var EST = { nuevo: ["Nuevo", "#F3E4EA", "#8A4F65"], contactado: ["Contactado", "#E4ECF5", "#46618A"], confirmado: ["Confirmado", "#E2EBDB", "#3F5E31"], enviado: ["Enviado", "#ECE4DB", "#5A4334"], cancelado: ["Cancelado", "#F1EDE9", "#7A6D64"], prueba: ["🧪 De prueba", "#EFEAF5", "#6A5A86"] }; /* "de prueba": no cuenta en los números */
 
   function N(){ return window.__nv || {}; }
@@ -4317,12 +4358,12 @@
     }
     if (!SEG || !SEG.isConnected){
       SEG = document.createElement("div"); SEG.id = "nmwSeg";
-      SEG.innerHTML = '<button data-v="cat">Catálogo web</button><button data-v="">Clientes y mails</button><button data-v="web">Web mayorista</button>';
+      SEG.innerHTML = '<button type="button" data-v="">Clientes</button><button type="button" data-v="web">Pedidos de la web</button><button type="button" data-v="cat">Catálogo web</button>';
       SEG.addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; V.vista = b.dataset.v; try { localStorage.setItem(LSV, V.vista); } catch(x){} montar(); window.scrollTo(0,0); });
       list0.parentNode.insertBefore(SEG, list0);
     }
     var nb = Object.keys(PED).filter(function(k){ return (PED[k].estado || "nuevo") === "nuevo"; }).length;
-    SEG.querySelector('[data-v="web"]').textContent = "Web mayorista" + (nb ? " · " + nb + " nuevo" + (nb > 1 ? "s" : "") : "");
+    SEG.querySelector('[data-v="web"]').textContent = "Pedidos de la web" + (nb ? " · " + nb : "");
     [].forEach.call(SEG.children, function(b){ b.classList.toggle("on", (b.dataset.v || "") === (V.vista || "")); });
     if (V.vista === "web"){
       document.body.classList.add("nmw-on");
@@ -4337,7 +4378,7 @@
     try { window.__nvCat && window.__nvCat(V.vista === "cat", list0); } catch(x){ console.warn(x); }
   }
   setInterval(montar, 700); setTimeout(montar, 300);
-  setInterval(function(){ if (!document.hidden && (V.vista === "web" || ST().tab === "mayoristas")) leer(); }, 60000);
+  setInterval(function(){ if (!document.hidden && (V.vista === "web" || ST().tab === "mayoristas")){ var hp = !window.__nvHay || window.__nvHay("may_pedidos", "web", 5 * 60e3), hw = !window.__nvHay || window.__nvHay("may_web", "web", 5 * 60e3); if (hp || hw) leer(); } }, 60000);
   setTimeout(leer, 4000);
 })();
 
@@ -6222,6 +6263,7 @@
   }
   function revisar(){
     if (!sb() || document.hidden && VISTOS) return;
+    if (VISTOS && window.__nvHay && !window.__nvHay("may_pedidos", "aviso", 5 * 60e3)) return;
     sb().from("registros").select("id,data,borrado").eq("tabla", "may_pedidos").order("actualizado", { ascending: false }).limit(200).then(function(r){
       if (!r || r.error) return;
       var rows = (r.data || []).filter(function(x){ return !x.borrado; });

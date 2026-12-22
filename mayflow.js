@@ -445,5 +445,6 @@
 
   window.__nvMay27 = { pintar: pintar, traerWeb: traerWeb, revisarAprobados: revisarAprobados, _t: { totalProd: totalProd, totalPed: totalPed, falta: falta, pagado: pagado, msgPedido: msgPedido, msgSaldo: msgSaldo } };
   setTimeout(function(){ traerWeb(); revisarAprobados(); repintar(); }, 3000);
-  setInterval(function(){ if (!document.hidden){ traerWeb(); revisarAprobados(); } }, 45000);
+  setInterval(function(){ if (document.hidden || !ST().bzData) return; var H = window.__nvHay;
+    if (!H || H("may_pedidos", "ventas", 5 * 60e3)) traerWeb(); if (!H || H("movimientos", "senas", 5 * 60e3, "movimientos")) revisarAprobados(); }, 45000);
 })();

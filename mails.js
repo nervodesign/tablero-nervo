@@ -9,7 +9,7 @@
   /* dos canales: mayoristas (Gmail mayorista + catálogo nervomayorista) y minoristas (tienda online, se conecta después) */
   var CATMIN = "https://ymraduqedgmvstmlqevx.supabase.co/storage/v1/object/public/mails/catalogo/minorista.json";
   var CANAL = "may", ED_CANAL = "may";
-  try { if (localStorage.getItem("nvml-canal") === "min") CANAL = "min"; } catch(e){}
+  try { CANAL = localStorage.getItem("nvml-canal") === "may" ? "may" : "min"; } catch(e){}
   function canalDe(d){ return d && d.canal === "min" ? "min" : "may"; }
   var GRMIN = { todos: "Todos", c90: "Compraron hace poco", c180: "Hace +6 meses sin comprar", news: "Suscriptos al newsletter", mano: "Elegidos a mano" };
   var AUTO = { compra: "Después de cada compra", inactivo: "Si hace tiempo que no compran" };
@@ -19,14 +19,16 @@
   var C = "#nvml";
   var CSS = [
     "main#list.nvml-on > :not(.my-top):not(#nvml){display:none!important}",
-    "main#list.nvml-on .my-top .pz-sw button:not(.nvml-tab){background:transparent!important;box-shadow:none!important;color:#7A5E50!important}",
-    "html:not(#nv) .my-top .pz-sw button.nvml-tab.on{background:#fff!important;color:#3B2418!important;box-shadow:0 1px 3px rgba(58,36,28,.08)!important}",
     C + "{font-family:Outfit,system-ui,sans-serif;color:#3B2418;margin-top:18px}",
     C + " button{font:inherit;cursor:pointer}",
-    C + " .q-canal{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}",
-    C + " .q-canal button{all:unset;cursor:pointer;box-sizing:border-box;padding:13px 16px;border-radius:16px;background:#F3EEE8;border:1.5px solid transparent;display:flex;flex-direction:column;gap:2px}",
-    C + " .q-canal button b{font-size:16px;font-weight:600;color:#3B2418}" + C + " .q-canal button small{font-size:12px;color:#8C7D71}",
-    C + " .q-canal button.q-on{background:#fff;border-color:#3B2418;box-shadow:0 2px 8px rgba(58,36,28,.08)}",
+    C + " .q-canal{display:inline-flex;gap:4px;background:#F2EDE8;border-radius:var(--qca,12px);padding:4px;margin-bottom:16px}" + C + " .q-canal button{border-radius:var(--qcb,9px);border:0;padding:8px 22px;background:none;color:#6E625B;font-size:15px;display:block;text-align:center}" + C + " .q-canal button.q-on{background:#fff;color:#2A211C;font-weight:500;box-shadow:0 1px 3px rgba(58,36,28,.1)}",
+    C + " .q-tabs{display:flex;gap:22px;flex:1;border-bottom:1px solid #EAE4DE;min-width:0}" + C + " .q-tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 0 11px;font-size:15px;color:#7A6D64}" + C + " .q-tabs button.q-on{color:#2A211C;font-weight:500;border-bottom-color:#CF6A84}",
+    C + " .q-mes{display:flex;align-items:center;gap:14px;background:#FDF3F6;border:1px solid #F6DEE6;border-radius:var(--qca,16px);padding:15px 18px;margin-bottom:14px}" + C + " .q-mes>div:first-child{flex:1;min-width:0}" + C + " .q-mes b{display:block;font-size:16.5px;font-weight:500;color:#2A211C}" + C + " .q-mes small{font-size:13.5px;color:#6E625B}",
+    C + " .q-tm{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}" + C + " .q-tm button," + C + " .q-fil button{border:1px solid #E8E1DB;background:#fff;color:#2A211C;border-radius:999px;padding:7px 13px;font-size:13.5px;white-space:nowrap;flex:none}" + C + " .q-tm button.q-on," + C + " .q-fil button.q-on{background:#5F4C47;border-color:#5F4C47;color:#fff}" + C + " .q-fil button i{font-style:normal;opacity:.65;margin-left:5px}",
+    C + " .q-bus{width:100%;box-sizing:border-box;border:1px solid #E8E1DB;background:#fff;border-radius:var(--qcb,12px);padding:11px 15px;font:inherit;font-size:16px;color:#2A211C;margin-bottom:12px;outline-offset:2px}" + C + " .q-fil{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}",
+    C + " .q-pe{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.5fr) minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 18px;border-top:1px solid #F3EEE9;font-size:13.5px;color:#6E625B}" + C + " .q-pe:first-child{border-top:0}" + C + " .q-pe b{display:block;font-size:15px;font-weight:500;color:#2A211C}" + C + " .q-pe>div{min-width:0;overflow-wrap:anywhere}" + C + " .q-pe .q-si{color:#3F6B47}" + C + " .q-pe .q-nop{color:#8A4F65}",
+    C + " .q-pd{grid-column:1/-1;background:#FBF8F5;border-radius:var(--qcb,12px);padding:10px 14px;color:#2A211C}" + C + " .q-pl{display:flex;justify-content:space-between;gap:14px;padding:5px 0}" + C + " .q-pl span:last-child{color:#6E625B;white-space:nowrap}" + C + " .q-pa{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #EFE9E3;margin-top:8px;padding-top:10px;color:#6E625B}",
+    "@media(max-width:760px){" + C + " .q-canal{display:flex}" + C + " .q-canal button{flex:1}" + C + " .q-mes{flex-wrap:wrap}" + C + " .q-mes>div:first-child{flex-basis:100%}" + C + " .q-fil{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}" + C + " .q-fil::-webkit-scrollbar{display:none}" + C + " .q-pe{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 14px}" + C + " .q-pe>div:not(.q-pd){grid-column:1}" + C + " .q-pe>button{grid-column:2;grid-row:1/4}" + C + " .q-pe .q-pd{margin-top:8px}}",
     C + " .q-box h4{margin:0 0 6px;font-size:16px;font-weight:600;color:#3B2418}",
     C + " .q-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}",
     C + " .q-seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:#ECE6DF;box-shadow:inset 2px 2px 5px rgba(120,100,85,.14),inset -2px -2px 5px rgba(255,255,255,.8)}",
@@ -224,7 +226,7 @@
   function logCli(c, texto){ var L = J(c.log); L.unshift([hoy(), texto, "mail", SOY]); return guardarCli(c, { log: JSON.stringify(L.slice(0, 200)) }); }
 
   /* ---------- minoristas: contactos, permisos y envío (siempre a mano) ---------- */
-  var CONT = null, ESTMAIL = null, CACHE = null, CACHE_T = 0, FILMIN = "todos", VERMAS = 80, MANDANDO = false;
+  var CONT = null, ESTMAIL = null, CACHE = null, CACHE_T = 0, FILMIN = "todos", VERMAS = 40, MANDANDO = false;
   var REMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   function paginas(q){ var T = []; function sig(i){ return q().range(i, i + 999).then(function(r){ if (r.error) throw r.error; T = T.concat(r.data || []); return (r.data || []).length === 1000 ? sig(i + 1000) : T; }); } return sig(0); }
   function servicio(b){ return SB().functions.invoke("mails", { body: b }).then(function(r){ if (r.error) throw r.error; return r.data || {}; }); }
@@ -235,6 +237,10 @@
       .then(cargarCont).catch(function(){ CONT = CONT || []; toast("No se pudieron leer los contactos. Probá de nuevo en un rato."); });
   }
   function mailDe(t){ var m = String(t || "").replace(/\\/g, "").match(/[a-z0-9._%+\-]+@[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,}/i); return m ? m[0].toLowerCase() : ""; }
+  function prodsMin(v){
+    var Q = String(v.cant || "").split("\n").map(function(l){ var x = /^\s*\[[ xX]?\]\s*(\d+)/.exec(l); return x ? +x[1] : 0; });
+    return J(v.prods).map(function(p, i){ var n = String(p).replace(/[*\\_]+/g, "").trim().toLowerCase().replace(/(^|\s)\S/g, function(x){ return x.toUpperCase(); }); return n + (Q[i] > 1 ? " x" + Q[i] : ""); }).filter(Boolean);
+  }
   function ventasMin(){ return ((S().bzData || {}).min) || []; }
   /* junta los contactos guardados con quienes compraron. Comprar NO alcanza para mandarle: tiene que haber aceptado */
   function contactosMin(){
@@ -246,9 +252,11 @@
       var nom = String(v.cliente || "").replace(/\S*@\S*/g, "").trim();
       var c = M[e] || (M[e] = { id: e, email: e, nombre: "", cont: "", origen: "Venta", acepta: null, fuente: "", baja: null, motivo: "", guardado: false, ult: 0, n: 0 });
       if (!c.nombre && nom) c.nombre = c.cont = nom;
+      if (/CANCEL|DEVOLUCION/i.test(v.env || "")) return;
       var f = fechaN(v.fecha); c.n++; if (f > c.ult) c.ult = f;
+      (c.cs = c.cs || []).push({ f: v.fecha, k: f, p: prodsMin(v), t: +v.facturar || +v.cobrado || 0 });
     });
-    CACHE = Object.keys(M).map(function(k){ return M[k]; }); CACHE_T = Date.now();
+    CACHE = Object.keys(M).map(function(k){ var c = M[k]; c.cs = (c.cs || []).sort(function(a, b){ return b.k - a.k; }); c.tot = c.cs.reduce(function(s, x){ return s + x.t; }, 0); return c; }); CACHE_T = Date.now();
     return CACHE;
   }
   function recibeMin(c){ return !!c.acepta && !c.baja; }
@@ -299,27 +307,38 @@
       : m === "falta" ? "Falta conectar Amazon. Podés dejar todo armado." : m ? "No pude hablar con el servicio de mails. Fijate la conexión." : "Cargando…";
   }
   function puedeEnviar(){ return !!ESTMAIL && (ESTMAIL.modo === "listo" || ESTMAIL.modo === "prueba"); }
+  var ABRE = {};
+  function pesos(n){ return "$ " + Math.round(+n || 0).toLocaleString("es-AR"); }
   function pintarDestMin(box){
-    var T = contactosMin(), b = h("div", "q-box"), tl = h("div", "q-tools"), inp = h("input"); inp.placeholder = "Buscar por nombre o mail…"; inp.value = BUS;
-    var F = { todos: function(){ return true; }, si: recibeMin, sin: function(c){ return !c.acepta && !c.baja; }, baja: function(c){ return !!c.baja; } };
-    var sg = h("div", "q-seg"); [["todos", "Todos"], ["si", "Reciben"], ["sin", "Sin confirmar"], ["baja", "Bajas"]].forEach(function(x){ sg.append(btn(FILMIN === x[0] ? "q-on" : "", x[1], function(){ FILMIN = x[0]; VERMAS = 80; pintar(); })); });
-    tl.append(inp, sg, btn("q-sec", "Cargar lista", importarMin)); b.append(tl);
-    var lista = h("div"); b.append(lista); box.append(b);
+    var T = contactosMin(), inp = h("input", "q-bus"); inp.type = "search"; inp.placeholder = "Buscar por nombre, mail o producto"; inp.setAttribute("aria-label", "Buscar persona"); inp.value = BUS;
+    var F = { todos: ["Todos", function(){ return true; }], c90: ["Compraron hace poco", function(c){ return enGrupoMin(c, "c90"); }], c180: ["Hace más de 6 meses", function(c){ return enGrupoMin(c, "c180"); }], si: ["Reciben mails", recibeMin], sin: ["Falta permiso", function(c){ return !c.acepta && !c.baja; }], baja: ["Bajas", function(c){ return !!c.baja; }] };
+    var sg = h("div", "q-fil"); Object.keys(F).forEach(function(k){ var b = btn(FILMIN === k ? "q-on" : "", F[k][0], function(){ FILMIN = k; VERMAS = 40; pintar(); }); b.append(h("i", null, String(T.filter(F[k][1]).length))); sg.append(b); });
+    var lista = h("div", "q-box"); box.append(inp, sg, lista);
+    function una(c){
+      var r = h("div", "q-pe"), a = h("div"), p = h("div"), u = h("div"), on = recibeMin(c), x = c.cs[0], ab = !!ABRE[c.id];
+      a.append(h("b", null, c.nombre || "Sin nombre"), c.email);
+      var P = x ? x.p : []; p.textContent = x ? (P.slice(0, 2).join(", ") || "Sin productos cargados") + (P.length > 2 ? " y " + (P.length - 2) + " más" : "") : "Todavía no compró";
+      u.append(h("div", null, x ? fc(x.f) + " · " + pesos(x.t) : c.origen || ""), h("span", on ? "q-si" : "q-nop", on ? "Recibe mails" : c.baja ? (c.motivo === "rebote" ? "Ese mail rebota" : c.motivo === "queja" ? "Lo marcó como spam" : "Se dio de baja") : "Falta su permiso"));
+      var b = btn("q-sec", ab ? "Cerrar" : "Ver", function(){ ABRE[c.id] = !ab; r.replaceWith(una(c)); }); b.setAttribute("aria-expanded", ab); r.append(a, p, u, b);
+      if (ab){
+        var d = h("div", "q-pd");
+        if (!c.cs.length) d.append(h("div", "q-pl", "Sin compras cargadas en 2026."));
+        c.cs.forEach(function(y){ var l = h("div", "q-pl"); l.append(h("span", null, y.p.join(", ") || "Sin productos cargados"), h("span", null, fc(y.f) + " · " + pesos(y.t))); d.append(l); });
+        if (c.cs.length > 1){ var tt = h("div", "q-pl"); tt.append(h("span", null, "Total · " + c.cs.length + " compras"), h("span", null, pesos(c.tot))); d.append(tt); }
+        var ac = h("div", "q-pa"); ac.append(h("span", null, on ? "Aceptó recibir mails" + (c.fuente ? ": " + c.fuente : "") + "." : c.baja ? "No se le manda nada." : "Compró, pero no sabemos si aceptó recibir mails."), btn("q-sec", on ? "Dar de baja" : c.baja ? "Vuelve a recibir" : "Me dijo que sí", function(){ tocarMin(c); })); d.append(ac); r.append(d);
+      }
+      return r;
+    }
     function lleno(){
       lista.innerHTML = ""; var q = N(BUS);
-      var L = T.filter(function(c){ return F[FILMIN](c) && (!q || N(c.nombre + " " + c.email).indexOf(q) >= 0); }).sort(function(a, c){ return c.ult - a.ult || a.email.localeCompare(c.email); });
-      if (!L.length) lista.append(h("p", "q-note", "No hay contactos con ese filtro."));
-      L.slice(0, VERMAS).forEach(function(c){
-        var r = h("div", "q-fr"), on = recibeMin(c), s = btn("q-swb q-sw" + (on ? " q-on" : ""), null, function(){ tocarMin(c); });
-        s.append(h("i"), h("span", null, on ? "Recibe mails" : c.baja ? (c.motivo === "rebote" ? "Rebotó" : c.motivo === "queja" ? "Marcó spam" : "De baja") : "Sin confirmar"));
-        r.append(h("b", null, c.nombre || "Sin nombre"), h("span", "q-ml", c.email), h("span", "q-chip q-gq", c.ult ? "Compró " + ultFecha(c) : c.origen || "Suscripta"), s);
-        lista.append(r);
-      });
-      if (L.length > VERMAS){ var p = h("p", "q-note"); p.append(btn("q-sec", "Ver más (quedan " + (L.length - VERMAS) + ")", function(){ VERMAS += 200; lleno(); })); lista.append(p); }
+      var L = T.filter(function(c){ return F[FILMIN][1](c) && (!q || N(c.nombre + " " + c.email + " " + c.cs.map(function(y){ return y.p.join(" "); }).join(" ")).indexOf(q) >= 0); }).sort(function(a, c){ return c.ult - a.ult || a.email.localeCompare(c.email); });
+      if (!L.length) lista.append(h("p", "q-note", !T.length && !S().bzData ? "Cargando personas…" : "No hay nadie con ese filtro."));
+      L.slice(0, VERMAS).forEach(function(c){ lista.append(una(c)); });
+      if (L.length > VERMAS){ var p = h("p", "q-note"); p.style.padding = "0 16px"; p.append(btn("q-sec", "Ver más (quedan " + (L.length - VERMAS) + ")", function(){ VERMAS += 80; lleno(); })); lista.append(p); }
     }
-    inp.oninput = function(){ BUS = inp.value; VERMAS = 80; lleno(); };
+    inp.oninput = function(){ BUS = inp.value; VERMAS = 40; lleno(); };
     lleno();
-    box.append(h("p", "q-note", "Solo les llega a quienes dicen “Recibe mails”. “Sin confirmar” son personas que compraron pero no sabemos si aceptaron: a ellas no se les manda. Quien toca “No quiero recibir más mails” pasa solo a Bajas."));
+    var pie = h("p", "q-note", "Solo les llega a quienes dicen “Recibe mails”. Haber comprado no alcanza: tienen que haber aceptado. "); pie.append(btn("q-sec", "Cargar lista de Tienda Nube o Perfit", importarMin)); box.append(pie);
   }
 
   /* cargar la lista que se baja de Tienda Nube o Perfit (.csv) */
@@ -1021,6 +1040,7 @@
   }
   function guardar(row){
     row.cambiado = new Date().toISOString();
+    if (RES){ var rs = resumen(row), ix = RES.findIndex(function(x){ return x.id === row.id; }); if (ix >= 0) RES[ix] = JSON.parse(JSON.stringify(rs)); else RES.push(JSON.parse(JSON.stringify(rs))); }
     return SB().from("mail_campanas").upsert({ id: row.id, orden: row.orden || 0, datos: row.datos, cambiado: row.cambiado, por: SOY }).then(function(r){ if (r.error){ toast("No se pudo guardar: " + r.error.message); throw r.error; } });
   }
   function historialTodo(){
@@ -1034,21 +1054,13 @@
     box.innerHTML = "";
     if (!ROWS){ box.append(h("p", "q-note", "Cargando…")); return; }
     var cn = h("div", "q-canal");
-    [["may", "Mayoristas", "Gmail mayorista · catálogo nervomayorista"], ["min", "Minoristas", "Clientes de la tienda · hola@nervodesign.com"]].forEach(function(x){
-      var b = btn(CANAL === x[0] ? "q-on" : "", null, function(){ CANAL = x[0]; if (CANAL === "min" && !CONT) cargarMin().then(pintar); try { localStorage.setItem("nvml-canal", CANAL); } catch(e){} pintar(); });
-      b.append(h("b", null, x[1]), h("small", null, x[2])); cn.append(b);
-    });
+    [["min", "Minoristas"], ["may", "Mayoristas"]].forEach(function(x){ cn.append(btn(CANAL === x[0] ? "q-on" : "", x[1], function(){ if (CANAL === x[0]) return; ponerCanal(x[0]); BUS = ""; pintar(); })); });
     box.append(cn);
     if (CANAL === "min") return pintarMin(box);
-    var bar = h("div", "q-bar"), seg = h("div", "q-seg");
-    [["camp", "Campañas"], ["dest", "Destinatarios"], ["hist", "Historial"]].forEach(function(x){ seg.append(btn(VISTA === x[0] ? "q-on" : "", x[1], function(){ VISTA = x[0]; pintar(); })); });
-    bar.append(seg, btn("q-pri", "+ Nueva campaña", elegirPlantilla));
-    box.append(bar);
+    solapas(box);
     var T = todos(), sus = suscriptos().length, bajas = T.filter(function(c){ return conMail(c) && c.mailbaja; }).length, sin = T.filter(function(c){ return !conMail(c); }).length;
-    var act = ROWS.filter(function(r){ return canalDe(r.datos) === "may" && r.datos.activo && !r.datos.archivado; }).length;
-    var kp = h("div", "q-kp");
-    [[sus, "reciben mails"], [bajas, "se dieron de baja"], [sin, "sin mail cargado"], [act, "con día elegido"]].forEach(function(x){ var d = h("div"); d.append(h("b", null, String(x[0])), h("small", null, x[1])); kp.append(d); });
-    box.append(kp);
+    if (VISTA === "camp") tarjetaMes(box);
+    box.append(h("p", "q-note", sus + " reciben mails · " + bajas + (bajas === 1 ? " baja" : " bajas") + " · " + sin + " sin mail cargado"));
     if (VISTA === "camp") pintarCamp(box); else if (VISTA === "dest") pintarDest(box); else pintarHist(box);
   }
   function pintarCamp(box){
@@ -1081,23 +1093,26 @@
     if (arch || VER_ARCH){ var p = h("p", "q-note"); p.append(btn("q-sec", VER_ARCH ? "← Volver a las campañas" : "Ver archivadas (" + arch + ")", function(){ VER_ARCH = !VER_ARCH; pintar(); })); box.append(p); }
     box.append(h("p", "q-note", "Ningún mail sale solo: se manda cuando entrás a la campaña, apretás Enviar y confirmás."));
   }
+  function ponerCanal(c){ CANAL = c; try { localStorage.setItem("nvml-canal", c); } catch(e){} if (c === "min" && !CONT) cargarMin().then(pintar); }
+  function solapas(box){
+    var bar = h("div", "q-bar"), t = h("div", "q-tabs");
+    [["camp", "Campañas"], ["dest", "Personas"], ["hist", "Enviados"]].forEach(function(x){ t.append(btn(VISTA === x[0] ? "q-on" : "", x[1], function(){ VISTA = x[0]; BUS = ""; pintar(); })); });
+    bar.append(t); box.append(bar);
+  }
   function pintarMin(box){
-    var bar = h("div", "q-bar"), seg = h("div", "q-seg");
-    [["camp", "Campañas"], ["dest", "Destinatarios"], ["hist", "Historial"]].forEach(function(x){ seg.append(btn(VISTA === x[0] ? "q-on" : "", x[1], function(){ VISTA = x[0]; pintar(); })); });
-    bar.append(seg, btn("q-pri", "+ Nueva campaña", elegirPlantilla));
-    box.append(bar);
+    solapas(box);
     if (!CONT){ box.append(h("p", "q-note", "Cargando contactos…")); return; }
-    var T = contactosMin(), kp = h("div", "q-kp");
-    [[T.filter(recibeMin).length, "reciben mails"], [T.filter(function(c){ return !c.acepta && !c.baja; }).length, "sin confirmar"], [T.filter(function(c){ return c.baja; }).length, "bajas y rebotes"], [ROWS.filter(function(r){ return canalDe(r.datos) === "min" && !r.datos.archivado && enviadosMin(r.datos); }).length, "campañas enviadas"]].forEach(function(x){ var d = h("div"); d.append(h("b", null, String(x[0])), h("small", null, x[1])); kp.append(d); });
-    box.append(kp, h("p", "q-note q-est", textoEstado()));
+    var T = contactosMin(), re = T.filter(recibeMin).length, ba = T.filter(function(c){ return c.baja; }).length;
+    if (VISTA === "camp") tarjetaMes(box);
+    box.append(h("p", "q-note q-est", re + " reciben mails · " + (T.length - re - ba) + " sin permiso · " + ba + (ba === 1 ? " baja" : " bajas") + ". " + textoEstado()));
     if (VISTA === "camp") pintarCamp(box); else if (VISTA === "dest") pintarDestMin(box); else pintarHist(box);
   }
   var FIL = "todos", BUS = "";
   function pintarDest(box){
-    var b = h("div", "q-box"), tl = h("div", "q-tools"), inp = h("input"); inp.placeholder = "Buscar por nombre o mail…"; inp.value = BUS;
-    var sg = h("div", "q-seg");
+    var b = h("div", "q-box"), inp = h("input", "q-bus"); inp.type = "search"; inp.placeholder = "Buscar por nombre o mail"; inp.setAttribute("aria-label", "Buscar cliente"); inp.value = BUS;
+    var sg = h("div", "q-fil");
     [["todos", "Todos"], ["act", "Activos"], ["con", "En contacto"], ["dor", "Para activar"], ["baja", "Bajas"], ["sin", "Sin mail"]].forEach(function(x){ sg.append(btn(FIL === x[0] ? "q-on" : "", x[1], function(){ FIL = x[0]; pintar(); })); });
-    tl.append(inp, sg); b.append(tl);
+    box.append(inp, sg);
     var lista = h("div"); b.append(lista); box.append(b);
     function fila(c){
       var r = h("div", "q-fr"), g = grupoDe(c);
@@ -1417,28 +1432,95 @@
 
   /* ---------- montar en Mayoristas ---------- */
   var OBS = null, CAJA = null;
+  /* ---------- los mails del mes: del 1 al 10 (los avisa Luci, los mandan ustedes) ---------- */
+  var TEMAS = [
+    [["Luz para las noches de verano", "Las noches largas piden una luz baja y tranquila, adentro o en la galería."], ["Renová un rincón de tu casa", "Año nuevo: a veces alcanza con cambiar una lámpara para que un ambiente se sienta otro."], ["Tu casa, tu refugio", "Empezamos el año con ganas de casa: calma, luz cálida y piezas para quedarse."]],
+    [["Volver de vacaciones a una casa linda", "Volver también puede ser lindo. Te dejamos ideas para reencontrarte con tu casa."], ["Un rincón para bajar un cambio", "Un sillón, una luz suave y listo: tu lugar para cortar el día."], ["Luz cálida para cenar en casa", "Una lámpara sobre la mesa cambia la cena entera. Mirá cuáles van con la tuya."]],
+    [["Arranca la rutina, que sea linda", "Volvió la rutina. Una buena luz ayuda a que la casa acompañe."], ["Ordenar, renovar, iluminar", "Un cambio chico por ambiente y la casa se siente nueva."], ["Tu lugar para trabajar en casa", "Luz pareja, cálida y sin cansar la vista: ideas para tu escritorio."]],
+    [["Llega el otoño, prendé la luz cálida", "Los días se acortan y la casa se disfruta más temprano."], ["Texturas para el otoño", "Fibras, tejidos y luz suave para abrigar tus ambientes."], ["Rincones de lectura", "Una lámpara al lado del sillón y un libro. Nada más."]],
+    [["Días cortos, casas cálidas", "Oscurece temprano: es el momento de pensar bien la luz de casa."], ["El living que invita a quedarse", "Luces bajas y repartidas: así se arma un living cómodo."], ["Luz al lado de la cama", "Un velador con luz suave cambia cómo termina el día."]],
+    [["Invierno puertas adentro", "Afuera frío, adentro luz cálida. Te mostramos ideas para tu casa."], ["Mesa larga y luz baja", "Una colgante sobre la mesa junta a todos alrededor."], ["Abrigá tus ambientes", "Texturas y luz cálida para pasar el invierno en casa."]],
+    [["Vacaciones de invierno en casa", "Más tiempo en casa: que cada rincón tenga su luz."], ["Noches de película y luz suave", "Una luz indirecta y el living queda listo."], ["Dormitorios que abrazan", "Ideas simples para que tu cuarto sea tu refugio."]],
+    [["Renovar antes de la primavera", "Un cambio ahora y la casa llega lista a la primavera."], ["Pasillos y rincones con vida", "Esos lugares olvidados también merecen una linda luz."], ["Hecho para durar en tu casa", "Piezas para usar todos los días, muchos años."]],
+    [["Llega la primavera a tu casa", "Más luz, más aire. Te dejamos ideas para acompañar el cambio."], ["Abrí las ventanas, cambiá la luz", "Renovar una lámpara es la forma más simple de estrenar ambiente."], ["Colores naturales para la primavera", "Fibras y tonos claros que van con todo."]],
+    [["La galería vuelve a usarse", "Vuelven las tardes afuera. Prepará la luz para cuando baja el sol."], ["Cenas que se alargan", "Con la luz justa, nadie se quiere ir de la mesa."], ["Un ambiente nuevo en un día", "Cambiás la lámpara y cambia todo."]],
+    [["Prepará tu casa para recibir", "Se vienen los encuentros. Que la casa esté lista."], ["La mesa de fin de año", "La luz sobre la mesa es la mitad de la decoración."], ["Llegar a fin de año con la casa linda", "Todavía estás a tiempo de renovar ese rincón."]],
+    [["Fiestas con luz cálida", "Casas llenas, mesas largas y luz suave. Te dejamos ideas."], ["Noches de verano en casa", "Llegó el calor: luces bajas y ventanas abiertas."], ["Cerrar el año en tu refugio", "Un último cambio para arrancar el año con la casa como te gusta."]]
+  ];
+  var RES = null, RES_T = 0, RES_P = null;
+  function resumen(r){ var d = r.datos || {}; return { id: r.id, canal: canalDe(d), tipo: tipoDe(r), mes: d.mes || "", arch: !!d.archivado, h: d.historial || [] }; }
+  function claveMes(){ return hoy().slice(0, 7); }
+  function temaN(){ var v = 0; try { v = +(localStorage.getItem("nvml-tema-" + claveMes()) || 0); } catch(e){} return TEMAS[new Date().getMonth()][v] ? v : 0; }
+  function leerMes(ya){
+    if (!SB() || new Date().getDate() > 10) return Promise.resolve(false);
+    if (RES_P) return RES_P; if (!ya && RES && Date.now() - RES_T < 5 * 60e3) return Promise.resolve(true); if (!RES && Date.now() - RES_T < 20e3) return Promise.resolve(false);
+    RES_T = Date.now();
+    return RES_P = SB().from("mail_campanas").select("id,canal:datos->>canal,tipo:datos->>tipo,mes:datos->>mes,arch:datos->>archivado,h:datos->historial").then(function(r){
+      RES_P = null; if (r.error || !r.data) return false;
+      var n = r.data.map(function(x){ return resumen({ id: x.id, datos: { canal: x.canal, tipo: x.tipo, mes: x.mes, archivado: x.arch === "true", historial: x.h } }); }), c = JSON.stringify(n) !== JSON.stringify(RES); RES = n; if (c){ if (MODO && VISTA === "camp") pintar(); if (window.__nvLuMails) window.__nvLuMails(); } return true;
+    }, function(){ RES_P = null; return false; });
+  }
+  /* ya salió: el del mes, o cualquier catálogo a mayoristas mandado este mes (las pruebas no cuentan) */
+  function salio(c){ var k = claveMes(); return (RES || []).some(function(r){ return r.canal === c && r.h.some(function(x){ return !x.prueba && +x.n > 0 && String(x.f).slice(0, 7) === k; }) && (r.mes === k || (c === "may" && r.tipo === "catalogo")); }); }
+  function faltanMes(){ if (!RES || new Date().getDate() > 10) return []; return ["may", "min"].filter(function(c){ return !salio(c); }); }
+  function prepararMes(c){
+    var k = claveMes(), m = MES[new Date().getMonth()], i = temaN(), tema = c === "min" ? TEMAS[new Date().getMonth()][i] : null;
+    abrir(c, "camp");
+    cargar().then(function(){
+      if (!ROWS.length && RES && RES.length) return; /* no se pudo leer: ya avisó */
+      var r = ROWS.filter(function(x){ var d = x.datos; return canalDe(d) === c && !d.archivado && d.mes === k && (c === "may" || d.tema === tema[0]) && !(d.historial || []).some(function(y){ return !y.prueba; }); })[0];
+      if (r){ pintar(); return editar(r); }
+      var d, base = c === "may" && ROWS.filter(function(x){ return canalDe(x.datos) === "may" && !x.datos.archivado && tipoDe(x) === "catalogo"; }).sort(function(a, b){ return String(b.cambiado || "") < String(a.cambiado || "") ? -1 : 1; })[0];
+      if (base) d = clon(base.datos); else d = clon((c === "may" ? PLANT.catalogo : PLANTMIN.novedades).d);
+      ["fecha", "avisada", "auto", "autoDias", "elegidos"].forEach(function(x){ delete d[x]; });
+      d.canal = c; d.tipo = c === "may" ? "catalogo" : "novedades"; d.para = "todos"; d.mes = k; d.activo = false; d.archivado = false; d.historial = []; d.productos = d.productos || []; d.banner = d.banner || "";
+      d.nombre = c === "may" ? "Catálogo de " + m : "Bienvenido " + m;
+      if (c === "min"){
+        d.tema = tema[0]; d.asunto = "Bienvenido " + m + " 🤎 " + tema[0]; d.preheader = tema[1];
+        d.bloques = predetMin(d); d.estilo = clon(EST0);
+        d.bloques.forEach(function(b){ if (b.t === "titulo"){ b.et = "Bienvenido " + m; b.a = tema[0]; b.b = ""; b.tam = 34; } if (b.t === "texto") b.txt = "Hola {nombre}! " + tema[1]; if (b.t === "productos") b.tit = "Elegidas para " + m; });
+      }
+      var row = { id: "mc_" + Date.now().toString(36), orden: (ROWS.length + 1) * 10, datos: d };
+      guardar(row).then(function(){ ROWS.push(row); pintar(); editar(row); }, function(){});
+    });
+  }
+  function tarjetaMes(box){
+    leerMes(); if (faltanMes().indexOf(CANAL) < 0) return;
+    var m = MES[new Date().getMonth()], min = CANAL === "min", c = h("div", "q-mes"), t = h("div");
+    t.append(h("small", null, "Para mandar del 1 al 10 de " + m), h("b", null, min ? "Bienvenido " + m : "Catálogo de " + m), h("small", null, min ? "Elegí un tema y te lo dejo armado:" : "Con el catálogo de nervomayorista.com"));
+    if (min){ var g = h("div", "q-tm"); TEMAS[new Date().getMonth()].forEach(function(x, i){ g.append(btn(i === temaN() ? "q-on" : "", x[0], function(){ elegirTema(i); pintar(); })); }); t.append(g); }
+    c.append(t, btn("q-pri", "Revisar y mandar", function(){ prepararMes(CANAL); })); box.append(c);
+  }
+  function elegirTema(i){ try { localStorage.setItem("nvml-tema-" + claveMes(), i); } catch(e){} }
+  window.__nvMailMes = { leer: leerMes, faltan: faltanMes, clave: claveMes, mes: function(){ return MES[new Date().getMonth()]; }, temas: function(){ return TEMAS[new Date().getMonth()]; }, tema: temaN, elegir: elegirTema, preparar: prepararMes };
+
+  /* ---------- Mails es una solapa propia (usa el lugar de Mayoristas, sin mezclarse) ---------- */
+  function abrir(c, v){
+    if (window.__nvAbrir) window.__nvAbrir(function(){ return !!document.querySelector("main#list.nvml-on #nvml"); });
+    if (c) ponerCanal(c); if (v) VISTA = v;
+    if (S().tab !== "mayoristas"){ MODO = false; window.__nv.setTab("mayoristas"); }
+    MODO = true; BUS = ""; if (window.__nvMayVista) window.__nvMayVista("");
+    var bx = document.getElementById("nvml"); if (bx) bx.remove(); CAJA = null; montar(); window.scrollTo(0, 0);
+    if (ROWS) cargar().then(pintar); if (CANAL === "min" && CONT) cargarMin().then(pintar);
+  }
+  window.__nvMailsAbrir = abrir;
   function montar(){
     var main = document.querySelector("main#list"); if (!main) return;
     if (OBS !== main){ OBS = main; new MutationObserver(function(){ if (MODO && !document.getElementById("nvml")) try { montar(); } catch(e){} }).observe(main, { childList: true }); }
-    var top = main.querySelector(".my-top"), sw = top && top.querySelector(".pz-sw");
-    if (!sw){ main.classList.remove("nvml-on"); MODO = false; CAJA = null; var bx = document.getElementById("nvml"); if (bx) bx.remove(); return; }
-    var b = sw.querySelector(".nvml-tab");
-    if (!b){ b = document.createElement("button"); b.type = "button"; b.className = "nvml-tab"; b.textContent = "Mails"; sw.appendChild(b); }
-    b.classList.toggle("on", MODO);
-    main.classList.toggle("nvml-on", MODO);
-    var box = document.getElementById("nvml");
-    if (MODO){
-      if (!box && CAJA) { top.after(CAJA); return; }
-      if (!box || box.parentNode !== main){ if (box) box.remove(); box = CAJA = document.createElement("div"); box.id = "nvml"; top.after(box); pintar(); if (!ROWS) cargar().then(pintar); if (CANAL === "min" && !CONT) cargarMin().then(pintar); }
-    } else { if (box) box.remove(); CAJA = null; }
+    if (S().tab !== "mayoristas") MODO = false;
+    main.classList.toggle("nvml-on", MODO); document.body.classList.toggle("nvml-b", MODO);
+    var box = document.getElementById("nvml"), mb = document.getElementById("tab-mails"), mv = document.getElementById("tab-may"), t = document.getElementById("secTitle");
+    if (mb && mb.getAttribute("aria-selected") !== String(MODO)) mb.setAttribute("aria-selected", String(MODO));
+    if (mv && S().tab === "mayoristas" && mv.getAttribute("aria-selected") !== String(!MODO)) mv.setAttribute("aria-selected", String(!MODO));
+    if (t && S().tab === "mayoristas"){ var es = /^mails/i.test(t.textContent.trim()); if (MODO && !es) t.textContent = "Mails · campañas y personas"; else if (!MODO && es) t.textContent = "Mayoristas · clientes, pedidos y catálogo"; }
+    if (!MODO){ if (box) box.remove(); CAJA = null; return; }
+    if (box && box.parentNode === main) return;
+    var top = main.querySelector(".my-top"), nueva = !CAJA; if (box) box.remove();
+    if (nueva){ CAJA = document.createElement("div"); CAJA.id = "nvml"; }
+    if (top) top.after(CAJA); else main.prepend(CAJA);
+    if (nueva){ pintar(); if (!ROWS) cargar().then(pintar); if (CANAL === "min" && !CONT) cargarMin().then(pintar); }
   }
-  document.addEventListener("click", function(e){
-    var b = e.target.closest && e.target.closest("main#list .my-top .pz-sw button"); if (!b) return;
-    var era = MODO; MODO = b.classList.contains("nvml-tab");
-    if (MODO && !era && ROWS) cargar().then(pintar);
-    if (MODO && !era && CANAL === "min" && CONT) cargarMin().then(pintar);
-    setTimeout(montar, 0); setTimeout(montar, 200);
-  }, true);
+  document.addEventListener("click", function(e){ if (e.target.closest && e.target.closest("#tab-may") && MODO){ MODO = false; setTimeout(montar, 0); } }, true);
   function quienSoy(){ try { SB().auth.getUser().then(function(r){ SOY = (r && r.data && r.data.user && r.data.user.email) || ""; }); } catch(e){} }
   quienSoy();
   setInterval(function(){ try { if (!SOY && SB()) quienSoy(); montar(); } catch(e){} }, 600);

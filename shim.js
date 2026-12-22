@@ -57,6 +57,34 @@
   var SB = window.supabase.createClient("https://ymraduqedgmvstmlqevx.supabase.co", "sb_publishable_s-fvStpdSozLEcaZ-tuRNw_Zk70WObS",
     { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "nervo-sesion" } });
   window.__sb = SB;
+  /* menos consultas: 1) un aviso de Luci que ya existe no se vuelve a preguntar */
+  (function(){
+    var K = "nv-ya-avisado", YA = {}, t = null, f0 = SB.rest && SB.rest.fetch; if (!f0) return;
+    try { YA = JSON.parse(localStorage.getItem(K) || "{}") || {}; } catch(e){ YA = {}; }
+    function guardar(){ clearTimeout(t); t = setTimeout(function(){ var k = Object.keys(YA); if (k.length > 1500) k.sort(function(a, b){ return YA[a] - YA[b]; }).slice(0, k.length - 1200).forEach(function(x){ delete YA[x]; }); try { localStorage.setItem(K, JSON.stringify(YA)); } catch(e){} }, 1500); }
+    SB.rest.fetch = function(u, o){
+      var id = "";
+      try { if (!o || !o.method || o.method === "GET"){ var m = /\/rest\/v1\/registros\?select=id&tabla=eq\.chat&id=eq\.(luci-[^&]+)$/.exec(String((u && u.url) || u)); if (m) id = decodeURIComponent(m[1].replace(/\+/g, " ")); } } catch(e){}
+      if (!id) return f0.apply(this, arguments);
+      if (YA[id]) return Promise.resolve(new Response(JSON.stringify([{ id: id }]), { status: 200, headers: { "Content-Type": "application/json" } }));
+      return f0.apply(this, arguments).then(function(res){
+        if (res && res.ok) res.clone().json().then(function(d){ if (Array.isArray(d) && d.length){ YA[id] = Date.now(); guardar(); } }, function(){});
+        return res;
+      });
+    };
+  })();
+  /* 2) con el aviso en vivo andando se lee cuando algo cambió; si se corta, se lee como siempre */
+  (function(){
+    var T = {}, V = {}, ON = {}, GEN = 0, oc = 0;
+    window.__nvHubo = function(tabla){ T[tabla] = Date.now(); };
+    window.__nvVivo = function(canal, on){ if (on && !ON[canal]) GEN = Date.now(); ON[canal] = !!on; };
+    window.__nvHay = function(tabla, quien, max, canal){
+      var k = tabla + "|" + quien, u = V[k] || 0, n = Date.now();
+      if (u && ON[canal || "registros"] && n - u < max && (T[tabla] || 0) < u && GEN < u) return false;
+      V[k] = n; return true;
+    };
+    document.addEventListener("visibilitychange", function(){ if (document.hidden) oc = Date.now(); else if (oc && Date.now() - oc > 30e3) GEN = Date.now(); });
+  })();
   var espera = null;
   function token(){
     return SB.auth.getSession().then(function(r){
@@ -484,12 +512,12 @@ window.__nvCambios = async function(tablas, hasta){
   setTimeout(function(){
     try {
       SB().channel("nervo-registros").on("postgres_changes", { event: "*", schema: "public", table: "registros" }, function(p){
-        var r = p.new || {}; if (!MEM || TABLAS.indexOf(r.tabla) < 0) return;
+        var r = p.new || {}; if (r.tabla) window.__nvHubo(r.tabla); if (!MEM || TABLAS.indexOf(r.tabla) < 0) return;
         var i = fila(r.tabla, r.id);
         if (r.borrado){ if (i >= 0) MEM[r.tabla].splice(i, 1); DEL[r.tabla + "|" + r.id] = 1; }
         else { var d = r.data || {}; if (i >= 0) MEM[r.tabla][i] = d; else { MEM[r.tabla].push(d); ordenar(MEM[r.tabla]); } }
         ULT = Date.now(); guardarLS();
-      }).subscribe();
+      }).subscribe(function(est){ window.__nvVivo("registros", est === "SUBSCRIBED"); });
     } catch(e){}
   }, 3000);
 })();

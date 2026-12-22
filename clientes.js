@@ -4,8 +4,15 @@
   var MODO = true, ABIERTO = {}, GRUPO = { act: false, con: false, dor: false }, SEC = {}, BUSCA = "", BASE = null, CARGANDO = false;
   var css = document.createElement("style");
   css.textContent = [
-    "main#list .my-top .pz-sw > button:not(.nvcl-tab):not(.nvml-tab){display:none!important}",
+    "html:not(#nv) main#list .my-top{display:none!important}",
     "main#list.nvcl-on > *:not(.my-top):not(#nvcl){display:none!important}",
+    "#nvcl .nc-h{display:flex;align-items:center;gap:14px;background:#FDF3F6;border:1px solid #F6DEE6;border-radius:var(--ncr,16px);padding:15px 18px;margin-bottom:14px}#nvcl .nc-h>div{flex:1;min-width:0}#nvcl .nc-h b{display:block;font-size:16.5px;font-weight:500;color:#2A211C}#nvcl .nc-h p{margin:2px 0 0;font-size:13.5px;color:#6E625B;line-height:1.4}",
+    "#nvcl .nc-b{border:1px solid #E0D7D0;background:#fff;color:#2A211C;border-radius:var(--ncb,10px);padding:8px 14px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap;text-decoration:none;flex:none}#nvcl .nc-b.os{background:#5F4C47;border-color:#5F4C47;color:#fff}#nvcl .nc-b[disabled]{opacity:.5;cursor:default}",
+    "#nvcl .nc-f{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}#nvcl .nc-f button{border:1px solid #E8E1DB;background:#fff;color:#2A211C;border-radius:999px;padding:7px 13px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap;flex:none}#nvcl .nc-f button i{font-style:normal;opacity:.65;margin-left:5px}#nvcl .nc-f button.on{background:#5F4C47;border-color:#5F4C47;color:#fff}",
+    "#nvcl .nc-l{background:#fff;border:1px solid #EFE9E3;border-radius:var(--ncr,16px);overflow:hidden}#nvcl .nc-l .c:first-child{border-top:0}#nvcl .nc-r{display:flex;align-items:center;gap:12px;padding-right:18px}#nvcl .nc-r .ch{flex:1;min-width:0;grid-template-columns:minmax(0,1.5fr) minmax(0,1.2fr) minmax(0,1fr);gap:14px;padding:13px 0 13px 18px}#nvcl .nc-r .ch>span{font-size:13.5px;color:#6E625B;min-width:0}#nvcl .nc-r .nm{font-weight:500;font-size:15px}#nvcl .nc-r .nm i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px}#nvcl .nc-q{display:flex;align-items:center;gap:8px;font-size:13.5px;color:#6E625B;flex:none}#nvcl .nc-m{padding:12px 18px;border-top:1px solid #F3EEE9}",
+    "#nvcl .nc-l .c.on{background:#FDFBFA}#nvcl .nc-l .fi{padding:4px 18px 18px}#nvcl input.bus{font-size:16px;background:#fff;border:1px solid #E8E1DB;box-shadow:none;border-radius:var(--ncs,12px)}",
+    "@media(max-width:760px){#nvcl .nc-h{flex-wrap:wrap;gap:10px}#nvcl .nc-h>div{flex-basis:100%}#nvcl .nc-f{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}#nvcl .nc-f::-webkit-scrollbar{display:none}#nvcl .nc-r{padding-right:14px}#nvcl .nc-r .ch{grid-template-columns:minmax(0,1fr);gap:3px;padding:12px 0 12px 14px}#nvcl .nc-r.preg{flex-wrap:wrap}#nvcl .nc-r.preg .ch{flex-basis:100%;padding-bottom:0}#nvcl .nc-r.preg .nc-q{padding:0 0 12px 14px;flex-wrap:wrap}#nvcl .in{font-size:16px}}",
+    "#nvcl .fi .acc{background:none!important;box-shadow:none!important;border:0!important;padding:0!important}",
     "#nvcl{--ar:#F6F2ED;--hu:#ECE6DF;--bo:#E2DAD1;--ti:#4A3F37;--su:#8C7D71;--ma:#9C7B62;--ro:#B9776B;--ve:#6E8F72;--az:#7E9AA6;color:var(--ti);margin-top:14px}",
     "#nvcl .k{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}",
     "#nvcl .k div{background:var(--hu);border-radius:20px;padding:14px 16px;box-shadow:inset 3px 3px 8px rgba(120,100,85,.15),inset -3px -3px 8px rgba(255,255,255,.75)}",
@@ -218,75 +225,81 @@
     }));
     return f;
   }
+  /* ---------- activar: Luci propone 5 por día, los que más compraron primero ---------- */
+  var FIL = "", CINCO = false, VERN = 40, PREG = {}, PORDIA = 5, MARCA = "Le escribimos para activar";
+  var COL = { act: "#6E9A74", con: "#D3A84F", dor: "#CF6A84" };
+  function hechosHoy(L){ var h0 = hoy(); return L.filter(function(I){ return I.log.some(function(x){ return x[0] === h0 && String(x[1]).indexOf(MARCA) === 0; }); }).length; }
+  function propuestos(L, dor){ return dor.filter(function(I){ return !!waLink(I.c, ""); }).slice(0, Math.max(0, PORDIA - hechosHoy(L))); }
+  function msjPara(I){ var k = I.auto && msjs()[I.auto.k] ? I.auto.k : "rea"; return msjs()[k][1]; }
+  function escribir(I){ window.open(waLink(I.c, msjPara(I)), "_blank", "noopener"); PREG[I.c.id] = 1; pintar(); }
+  function yaEscribi(I){
+    var c = I.c, L = J(c.log); L.unshift([hoy(), MARCA + (c.paso ? " · paso anterior: " + c.paso : ""), "ct", soy()]);
+    delete PREG[c.id]; guardar(c, { log: JSON.stringify(L.slice(0, 200)), paso: "Ver si respondió", fp: sumarDias(hoy(), 3) }); pintar();
+  }
+  function lugarDe(c){ var l = c.ciu || (String(c.datos || "").match(/(?:-|,)\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{3,})\s*-/) || [])[1]; return l ? String(l).trim().toLowerCase().replace(/(^|\s)\S/g, function(x){ return x.toUpperCase(); }) : ""; }
   function fila(I){
-    var c = I.c, w = h("div", "c" + (ABIERTO[c.id] ? " on" : "")), b = h("button", "ch"); b.type = "button";
-    var mid = h("div"), sb = h("div", "sb");
-    mid.append(h("div", "nm", c.nombre || "Sin nombre"), sb);
-    var lugar = c.ciu || (String(c.datos || "").match(/(?:-|,)\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{3,})\s*-/) || [])[1];
-    if (lugar) sb.append(h("span", null, String(lugar).trim().toLowerCase().replace(/(^|\s)\S/g, function(x){ return x.toUpperCase(); })));
-    sb.append(h("span", "tag" + (I.grupo === "act" ? " ve" : I.d <= 180 ? " am" : ""), I.ult ? "últ. compra " + hace(I.d) : "sin compras"));
+    var c = I.c, on = !!ABIERTO[c.id], w = h("div", "c" + (on ? " on" : "")), r = h("div", "nc-r"), b = h("button", "ch"); b.type = "button"; b.setAttribute("aria-expanded", on);
+    var a = h("div"), nm = h("div", "nm"), p = h("i"); p.style.background = COL[I.grupo]; nm.append(p, c.nombre || "Sin nombre"); a.append(nm);
+    var sb = h("div", "sb"), lu = lugarDe(c); if (lu) sb.append(h("span", null, lu));
     if (I.debe) sb.append(h("span", "tag am", "💳 esperando pago"));
-    if (I.tienePaso){ var at = c.fp && c.fp < hoy(); sb.append(h("span", "tag" + (at ? " ro" : ""), (at ? "pendiente · " : (c.fp ? fc(c.fp) + " · " : "")) + c.paso)); }
-    else if (I.auto && I.auto.k !== "rea") sb.append(h("span", "tag am", I.auto.ic + " " + I.auto.paso.toLowerCase()));
-    var tot = h("div", "tot", plata(I.tot)); tot.append(h("small", null, I.C.length + " compra" + (I.C.length === 1 ? "" : "s")));
-    var av = h("span", "av", ini(c.nombre)); var fl = h("span", "fl", "›");
-    b.append(av, mid, tot, fl);
-    b.onclick = function(){ ABIERTO[c.id] = !ABIERTO[c.id]; w.classList.toggle("on", !!ABIERTO[c.id]); if (ABIERTO[c.id] && !w.querySelector(".fi")) w.append(ficha(I)); };
-    w.append(b); if (ABIERTO[c.id]) w.append(ficha(I));
+    if (I.tienePaso){ var at = c.fp && c.fp < hoy(); sb.append(h("span", "tag" + (at ? " ro" : ""), (c.fp ? fc(c.fp) + " · " : "") + c.paso)); }
+    else if (I.auto && I.auto.k !== "rea" && I.auto.fp <= hoy()) sb.append(h("span", "tag am", I.auto.ic + " " + I.auto.paso.toLowerCase()));
+    a.append(sb);
+    b.append(a, h("span", null, I.C.length ? "Compró " + I.C.length + (I.C.length === 1 ? " vez" : " veces") + " · " + plata(I.tot) : "Todavía no compró"), h("span", null, I.ult ? "Última compra " + hace(I.d) : ""));
+    b.onclick = function(){ ABIERTO[c.id] = !ABIERTO[c.id]; w.classList.toggle("on", !!ABIERTO[c.id]); b.setAttribute("aria-expanded", !!ABIERTO[c.id]); if (ABIERTO[c.id] && !w.querySelector(".fi")) w.append(ficha(I)); };
+    r.append(b);
+    function bt(cl, t, f){ var x = h("button", "nc-b" + cl, t); x.type = "button"; x.onclick = f; return x; }
+    if (PREG[c.id]){ r.classList.add("preg"); var q = h("div", "nc-q"); q.append("¿Se lo mandaste?", bt(" os", "Sí", function(){ yaEscribi(I); }), bt("", "No", function(){ delete PREG[c.id]; pintar(); })); r.append(q); }
+    else if (I.grupo === "dor" && waLink(c, "")) r.append(bt(" os", "Escribirle", function(){ escribir(I); }));
+    else r.append(bt("", I.grupo === "dor" ? "Sin celular" : "Ver ficha", function(){ b.click(); }));
+    w.append(r); if (on) w.append(ficha(I));
     return w;
   }
   function pintar(){
     var box = document.getElementById("nvcl"); if (!box) return;
     if (!BASE) cargarBase();
-    var L = (S().mayclientes || []).map(info), q = N(BUSCA);
-    if (q) L = L.filter(function(I){ return N([I.c.nombre, I.c.ciu, I.c.datos, I.c.email, I.c.tel, J(I.c.alias).join(" ")].join(" ")).indexOf(q) >= 0; });
-    var G = { act: [], con: [], dor: [] }; L.forEach(function(I){ G[I.grupo].push(I); });
+    var T = (S().mayclientes || []).filter(function(c){ return c && c.id && !c.borrado; }).map(info), q = N(BUSCA), G = { act: [], con: [], dor: [] };
+    T.forEach(function(I){ G[I.grupo].push(I); });
     G.act.sort(function(a, b){ return a.d - b.d; });
     G.con.sort(function(a, b){ return (a.c.fp || "9") < (b.c.fp || "9") ? -1 : 1; });
     G.dor.sort(function(a, b){ return b.tot - a.tot; });
-    var hoyN = L.filter(function(I){ return (I.tienePaso && I.c.fp && I.c.fp <= hoy()) || (I.auto && I.auto.k !== "rea" && I.auto.fp <= hoy()); }).length;
-    var scroll = window.scrollY, foco = document.activeElement && document.activeElement.classList.contains("bus");
+    G.hoy = T.filter(function(I){ return (I.tienePaso && I.c.fp && I.c.fp <= hoy()) || (I.auto && I.auto.k !== "rea" && I.auto.fp <= hoy()); }).sort(function(a, b){ return (a.c.fp || "9") < (b.c.fp || "9") ? -1 : 1; });
+    G.todos = G.act.concat(G.con, G.dor);
+    if (!FIL) FIL = "dor";
+    var cinco = propuestos(T, G.dor), hechos = hechosHoy(T);
+    if (CINCO && !cinco.length && !Object.keys(PREG).length) CINCO = false;
+    var L = q ? G.todos.filter(function(I){ return N([I.c.nombre, I.c.cont, I.c.ciu, I.c.datos, I.c.email, I.c.tel, J(I.c.alias).join(" ")].join(" ")).indexOf(q) >= 0; }) : CINCO ? cinco : G[FIL];
+    var scroll = window.scrollY, viejo = box.querySelector(".bus"), foco = document.activeElement === viejo && viejo, cur = foco && viejo.selectionStart, fv = box.querySelector(".nc-f"), fx = fv ? fv.scrollLeft : 0;
     box.innerHTML = "";
-    var k = h("div", "k");
-    [[G.act.length, "activos · compraron en 3 meses"], [G.con.length, "en contacto"], [G.dor.length, "para activar"], [hoyN, "para hacer hoy"]].forEach(function(x){ var d = h("div"); d.append(h("b", null, String(x[0])), h("span", null, x[1])); k.append(d); });
-    var bus = h("input", "bus"); bus.placeholder = "Buscar cliente por nombre, ciudad, mail o celular…"; bus.value = BUSCA;
-    bus.oninput = function(){ BUSCA = bus.value; clearTimeout(bus._t); bus._t = setTimeout(pintar, 200); };
-    box.append(k, bus);
-    [["act", "Activos", "compraron en los últimos 3 meses", "#6E8F72"], ["con", "En contacto", "les escribimos o tienen un próximo paso", "#C9A24F"], ["dor", "Para activar", "hace más de 3 meses que no compran · arriba los que más compraron", "#B9776B"]].forEach(function(g){
-      var lista = G[g[0]], abierto = q ? true : GRUPO[g[0]];
-      var s = h("div", "g" + (abierto ? "" : " cerr")), gh = h("button", "gh"); gh.type = "button";
-      var dot = h("span", "dot"); dot.style.background = g[3];
-      gh.append(dot, h("b", null, g[1]), h("small", null, g[2]), h("i", null, String(lista.length)), h("em", null, "▾"));
-      gh.onclick = function(){ GRUPO[g[0]] = !GRUPO[g[0]]; pintar(); };
-      s.append(gh);
-      if (abierto){ if (!lista.length) { var v = h("div", "vac", "Nadie por acá."); v.style.padding = "0 18px 14px"; s.append(v); } lista.forEach(function(I){ s.append(fila(I)); }); }
-      box.append(s);
-    });
-    if (foco){ bus.focus(); bus.setSelectionRange(bus.value.length, bus.value.length); }
+    if (cinco.length || hechos){
+      var hd = h("div", "nc-h"), tx = h("div");
+      tx.append(h("b", null, cinco.length ? "Para activar hoy" : "Listo por hoy ✓"), h("p", null, cinco.length ? (hechos ? "Van " + hechos + " de " + (hechos + cinco.length) + ". " : "Luci elige " + cinco.length + ", empezando por los que más compraron. ") + "Tocás «Escribirle», se abre WhatsApp con el mensaje escrito y lo mandás vos." : "Le escribiste a " + hechos + (hechos === 1 ? " cliente." : " clientes.") + " Mañana Luci te propone otros."));
+      hd.append(tx);
+      if (cinco.length){ var go = h("button", "nc-b" + (CINCO ? "" : " os"), CINCO ? "Ver todos" : hechos ? "Seguir" : cinco.length === 1 ? "Empezar" : "Empezar con los " + cinco.length); go.type = "button"; go.onclick = function(){ CINCO = !CINCO; BUSCA = ""; pintar(); }; hd.append(go); }
+      box.append(hd);
+    }
+    var bus = h("input", "bus"); bus.type = "search"; bus.placeholder = "Buscar por nombre, ciudad, mail o celular"; bus.setAttribute("aria-label", "Buscar cliente"); bus.value = BUSCA;
+    bus.oninput = function(){ BUSCA = bus.value; CINCO = false; clearTimeout(bus._t); bus._t = setTimeout(pintar, 200); };
+    var f = h("div", "nc-f");
+    [["todos", "Todos"], ["act", "Activos"], ["con", "En contacto"], ["dor", "Para activar"], ["hoy", "Para hacer hoy"]].forEach(function(x){ var b = h("button", !q && !CINCO && FIL === x[0] ? "on" : "", x[1]); b.type = "button"; b.append(h("i", null, String(G[x[0]].length))); b.onclick = function(){ FIL = x[0]; CINCO = false; BUSCA = ""; VERN = 40; pintar(); }; f.append(b); });
+    box.append(bus, f); f.scrollLeft = fx;
+    var li = h("div", "nc-l");
+    if (!L.length) li.append(h("div", "vac nc-m", q ? "No encontré a nadie con ese dato." : FIL === "act" ? "Activos son los que compraron en los últimos 3 meses. Hoy no hay ninguno." : "Nadie por acá."));
+    L.slice(0, VERN).forEach(function(I){ li.append(fila(I)); });
+    if (L.length > VERN){ var mas = h("div", "nc-m"), mb = h("button", "nc-b", "Ver más (quedan " + (L.length - VERN) + ")"); mb.type = "button"; mb.onclick = function(){ VERN += 60; pintar(); }; mas.append(mb); li.append(mas); }
+    box.append(li);
+    if (foco){ bus.focus(); try { bus.setSelectionRange(cur, cur); } catch(e){} }
     window.scrollTo(0, scroll);
   }
   window.__nvClientesPintar = pintar; window.__nvCliInfo = info;
 
   function montar(){
     var main = document.querySelector("main#list"); if (!main) return;
-    var top = main.querySelector(".my-top"), sw = top && top.querySelector(".pz-sw");
-    if (!sw){ main.classList.remove("nvcl-on"); var bx = document.getElementById("nvcl"); if (bx) bx.remove(); return; }
-    var b = sw.querySelector(".nvcl-tab");
-    if (!b){ b = document.createElement("button"); b.type = "button"; b.className = "nvcl-tab"; b.textContent = "Clientes"; sw.insertBefore(b, sw.firstChild); }
-    var mails = main.classList.contains("nvml-on"); if (mails) MODO = false;
-    b.classList.toggle("on", MODO);
-    sw.querySelectorAll("button:not(.nvcl-tab):not(.nvml-tab)").forEach(function(x){ x.classList.remove("on"); });
-    main.classList.toggle("nvcl-on", MODO);
-    var box = document.getElementById("nvcl");
-    if (MODO){ if (!box || box.parentNode !== main){ if (box) box.remove(); box = document.createElement("div"); box.id = "nvcl"; top.after(box); pintar(); } }
-    else if (box) box.remove();
+    var va = S().tab === "mayoristas" && !main.classList.contains("nvml-on") && !!S().mayclientes, box = document.getElementById("nvcl"), top = main.querySelector(".my-top");
+    main.classList.toggle("nvcl-on", va);
+    if (!va){ if (box) box.remove(); return; }
+    if (!box || box.parentNode !== main){ if (box) box.remove(); box = document.createElement("div"); box.id = "nvcl"; if (top) top.after(box); else main.prepend(box); pintar(); }
   }
-  document.addEventListener("click", function(e){
-    var b = e.target.closest && e.target.closest("main#list .my-top .pz-sw button"); if (!b) return;
-    if (b.classList.contains("nvcl-tab")){ MODO = true; var m = document.querySelector("main#list"); if (m) m.classList.remove("nvml-on"); }
-    else MODO = false;
-    setTimeout(montar, 30);
-  }, true);
   (window.__nvDeco = window.__nvDeco || []).push(montar);
   setInterval(function(){ try { montar(); } catch(e){} }, 700); /* titileo */
 })();
