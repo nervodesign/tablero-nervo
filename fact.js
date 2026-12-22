@@ -7,6 +7,7 @@
   var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
   var NERVO = { mail: "nervodesigncordoba@gmail.com", tel: "+54 9 3518 62-2392", dir: "Córdoba Capital, CP 5000", web: "www.nervodesign.com", lema: "Tu casa, tu refugio." };
   (function(){ var s = document.createElement("style"); s.id = "nvtema-keep"; s.textContent = "html:not(#a) body .nvf-tot b{color:#fff !important}.nvf-tr .c small{display:block;font-size:11px;margin-top:2px;color:#8D827C}.nvf-tr .c small i{font-style:normal;padding:1px 6px;border-radius:4px;margin-left:4px}.nvf-tr .c small i.euge{background:#FCE4EE;color:#8E3C5E}.nvf-tr .c small i.pau{background:#E3EDF6;color:#46627B}"; document.head.append(s); })();
+  (function(){ var s = document.createElement("style"); s.id = "nvf-hoy"; s.textContent = "html:not(#b1):not(#b2):not(#b3):not(#b4) body.nvf-on main#list{display:none!important}@media(min-width:761px){html:not(#f1):not(#f2):not(#f3):not(#f4) body .nvf-tr{grid-template-columns:78px 88px minmax(120px,1.3fr) 76px 92px 104px minmax(108px,1fr) 176px!important}}"; document.head.append(s); })();
   var ARCA_LISTO = { euge: true, pau: true }; /* cuentas con certificado ARCA conectado */
   var F = {}, CFG = {}, CARG = false, ESPERA = 0, MES = mesHoy(), FILTRO = "pend", TIPO = "todas", QUIEN = "todas", BUS = "";
 
@@ -20,15 +21,48 @@
   function toast(t){ var e = h("div", "nvf-toast", t); document.body.append(e); setTimeout(function(){ e.classList.add("on"); }, 10); setTimeout(function(){ e.classList.remove("on"); setTimeout(function(){ e.remove(); }, 300); }, 2600); }
 
   /* ---------- datos ---------- */
-  function cargar(){
-    return Promise.all([SB.from("facturas").select("*"), SB.from("fact_config").select("*")]).then(function(r){
-      F = {}; (r[0].data || []).forEach(function(x){ F[x.id] = x; });
-      CFG = {}; (r[1].data || []).forEach(function(x){ CFG[x.id] = x.datos || {}; });
-      CARG = true;
-    });
+  function leerTodo(t){
+    var out = [];
+    function pag(i){ return SB.from(t).select("*").order("id").range(i, i + 999).then(function(r){ if (r.error) throw r.error; out = out.concat(r.data || []); return (r.data || []).length === 1000 ? pag(i + 1000) : out; }); }
+    return pag(0);
   }
-  function guardarF(f){ f.cambiado = new Date().toISOString(); f.por = soy(); F[f.id] = f; return SB.from("facturas").upsert(f).then(function(r){ if (r.error) toast("No se pudo guardar: " + r.error.message); return r; }); }
-  function guardarCfg(id, d){ CFG[id] = d; return SB.from("fact_config").upsert({ id: id, datos: d, cambiado: new Date().toISOString(), por: soy() }); }
+  var FALLO = false;
+  /* si no se puede leer, se deja lo que estaba: nunca mostrar como "para facturar" algo que ya se facturó */
+  function cargar(){
+    return Promise.all([leerTodo("facturas"), leerTodo("fact_config")]).then(function(r){
+      F = {}; r[0].forEach(function(x){ F[x.id] = x; });
+      CFG = {}; r[1].forEach(function(x){ CFG[x.id] = x.datos || {}; });
+      CARG = true; FALLO = false;
+    }, function(){ FALLO = true; });
+  }
+  function leerF(id){ return SB.from("facturas").select("*").eq("id", id).maybeSingle(); }
+  function esEmitida(f){ return !!(f && f.estado === "emitida"); }
+  var YA = "Esta venta ya fue facturada desde otro dispositivo. No se cambió nada.";
+  /* guarda sin pisar nunca una factura ya emitida */
+  function guardarF(f){
+    f.cambiado = new Date().toISOString(); f.por = soy();
+    function mal(e){ toast("No se pudo guardar: " + (e && e.message || e)); return { error: e || { message: "sin conexión" } }; }
+    function ya(){ return leerF(f.id).then(function(r){ if (r.data) F[f.id] = r.data; toast(YA); pintar(); return { error: { message: YA }, ya: true }; }); }
+    return leerF(f.id).then(function(r){
+      if (r.error) return mal(r.error);
+      var act = r.data;
+      if (esEmitida(f)){
+        if (act && act.nc && !f.nc) f.nc = act.nc;
+        return SB.from("facturas").upsert(f).then(function(z){ if (z.error) return mal(z.error); F[f.id] = JSON.parse(JSON.stringify(f)); return z; });
+      }
+      if (esEmitida(act)) return ya();
+      var q = act ? SB.from("facturas").update(f).eq("id", f.id).neq("estado", "emitida").select("id") : SB.from("facturas").insert(f).select("id");
+      return q.then(function(z){ if (z.error) return z.error.code === "23505" ? ya() : mal(z.error); if (!(z.data || []).length) return ya(); F[f.id] = JSON.parse(JSON.stringify(f)); return z; });
+    }).then(null, mal);
+  }
+  /* cambia un solo dato de la configuración, sobre lo último guardado (no pisa lo que cargó la otra) */
+  function cambiarCfg(id, fn){
+    return SB.from("fact_config").select("*").eq("id", id).maybeSingle().then(function(r){
+      if (r.error) return r;
+      var d = Object.assign({}, (r.data || {}).datos || {}); fn(d);
+      return SB.from("fact_config").upsert({ id: id, datos: d, cambiado: new Date().toISOString(), por: soy() }).then(function(z){ if (!z.error) CFG[id] = d; return z; });
+    }).then(function(z){ if (z && z.error) toast("No se pudo guardar: " + z.error.message); return z || {}; }, function(e){ toast("No se pudo guardar: " + (e && e.message || e)); return { error: e || {} }; });
+  }
 
   function datosCli(txt){
     var o = {}, s = String(txt || "");
@@ -67,6 +101,12 @@
       else x.p = ws && base ? Math.round((tot * ws[i] / base) * 100) / 100 : Math.floor((tot / u) * 100) / 100;
       acc += x.p * x.c;
     });
+    var n = it.length - 1, cn = n > 0 ? it[n].c : 1, C = function(v){ return Math.round(v * 100); };
+    if (cn > 1){
+      var falta = C(tot) - it.reduce(function(a, x, i){ return i < n ? a + C(x.p) * x.c : a; }, 0), hecho = falta % cn === 0;
+      for (var i = 0; i < n && !hecho; i++) for (var k = 1; k < cn && !hecho; k++) if ((falta - k * it[i].c) % cn === 0){ it[i].p = (C(it[i].p) + k) / 100; falta -= k * it[i].c; hecho = true; }
+      if (hecho) it[n].p = falta / cn / 100;
+    }
     return it;
   }
   function itemsMin(v){
@@ -78,7 +118,7 @@
     return repartir(ps.map(function(p, i){ return { d: p, c: cs[i] || 1, p: 0 }; }), tot);
   }
   function itemsMay(v){
-    var ls = (Array.isArray(v.pedido) ? v.pedido : String(v.pedido || "").split(/\n|,(?=\s*\*)/)).map(function(x){ return x.trim(); }).filter(Boolean);
+    var ls = (Array.isArray(v.pedido) ? v.pedido : String(v.pedido || "").split(/\n|,(?=\s*\*)/)).map(function(x){ return x.replace(/^\s*\[.?\]\s*/, "").replace(/\s*\(\s*\$[^)]*\)\s*(:\s*\$\s*[\d.,]+)?\s*$/, "").replace(/\s*:\s*\$\s*[\d.,]+\s*$/, "").trim(); }).filter(function(x){ return x && !/^\*?\s*(sub)?total\b/i.test(x); });
     var tot = num(v.sena) + num(v.saldo);
     var it = ls.map(function(l){ var m = l.match(/^\*?\s*(\d+)\s*[x×]?\s*(.+)$/i); return m ? { d: m[2].trim(), c: Number(m[1]) || 1, p: 0 } : { d: l.replace(/^\*\s*/, ""), c: 1, p: 0 }; });
     if (!it.length) it = [{ d: "Pedido mayorista", c: 1, p: 0 }];
@@ -123,7 +163,7 @@
     var f = F[x.id];
     if (!f){
       f = { id: x.id, origen: x.origen, venta_id: x.v.id, mes: MES, cuenta: x.cuenta || "", estado: "borrador",
-        datos: { fecha: x.fecha, num: x.num, cliente: { nombre: x.cliente || x.cli.nombre, doc: x.cli.doc, email: x.cli.email, dir: x.cli.dir, cond: "Consumidor Final" }, items: x.items(x.v), envio: x.envio > 0 ? x.envio : 0, conEnvio: x.envio > 0 } };
+        datos: { fecha: x.fecha, num: x.num, cliente: { nombre: x.cliente || x.cli.nombre, doc: x.cli.doc, email: x.cli.email, dir: x.cli.dir, cond: x.origen === "may" ? "" : "Consumidor Final" }, items: x.items(x.v), envio: x.envio > 0 ? x.envio : 0, conEnvio: x.envio > 0 } };
     }
     return f;
   }
@@ -135,7 +175,9 @@
   function totalDe(f){ return Math.round((brutoDe(f) - descDe(f)) * 100) / 100; }
   /* facturas hechas a mano por ARCA (fuera del tablero): suman al mes y al tope */
   function manuales(cu){ return ((CFG[cu] || {}).manuales || []).filter(function(m){ return m && Number(m.monto); }); }
-  function manualesAnio(cu){ var y = String(new Date().getFullYear()); return manuales(cu).filter(function(m){ return String(m.fecha || "").slice(0, 4) === y; }).reduce(function(s, m){ return s + Number(m.monto); }, 0); }
+  function fechaF(f){ var q = String(f.fecha || "").replace(/\D/g, ""); return q.length >= 8 ? q.slice(0, 4) + "-" + q.slice(4, 6) : String(f.emitida_at || "").slice(0, 7) || f.mes; }
+  function previoDe(cu){ var c = CFG[cu] || {}; return String(c.previoAnio || 2026) === MES.slice(0, 4) ? Number(c.previo) || 0 : 0; }
+  function manualesAnio(cu){ var y = MES.slice(0, 4); return manuales(cu).filter(function(m){ return String(m.fecha || "").slice(0, 4) === y; }).reduce(function(s, m){ return s + Number(m.monto); }, 0); }
   function manualesMes(cu){ return manuales(cu).filter(function(m){ return String(m.fecha || "").slice(0, 7) === MES; }).reduce(function(s, m){ return s + Number(m.monto); }, 0); }
   function cargaManual(cu, nom){
     var cap = h("div", "nvf-cap"), p = h("div", "nvf-ed nvf-cfg"); cap.append(p); p.style.maxWidth = "460px";
@@ -156,20 +198,20 @@
       lis.append(h("h3", null, "Cargadas en " + MESES[Number(MES.split("-")[1]) - 1].toLowerCase()));
       ms.forEach(function(m){ var r = h("div"); r.style.cssText = "display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #EFE7E1";
         var tx = h("span", null, fechaTx(m.fecha) + " · " + plata(m.monto) + (m.det ? " · " + m.det : "")); tx.style.flex = "1";
-        var x = h("button", "nvf-del", "✕"); x.type = "button"; x.title = "Borrar"; x.onclick = function(){ if (!confirm("¿Borrar esta carga de " + plata(m.monto) + "?")) return; var d = Object.assign({}, CFG[cu] || {}); d.manuales = (d.manuales || []).filter(function(z){ return z.id !== m.id; }); guardarCfg(cu, d).then(function(){ toast("Borrada"); pintarLis(); }); };
+        var x = h("button", "nvf-del", "✕"); x.type = "button"; x.title = "Borrar"; x.onclick = function(){ if (!confirm("¿Borrar esta carga de " + plata(m.monto) + "?")) return; cambiarCfg(cu, function(d){ d.manuales = (d.manuales || []).filter(function(z){ return z.id !== m.id; }); }).then(function(r){ if (r.error) return; toast("Borrada"); pintarLis(); }); };
         r.append(tx, x); lis.append(r); });
     }
     var acc = h("div", "nvf-acc"); acc.style.cssText = "margin:4px 0 0;padding:0;border:0;display:flex;justify-content:flex-end";
     var bg = h("button", "nvf-bt pri", "Guardar"); bg.type = "button";
     bg.onclick = function(){ var mo = num(im.value); if (!mo){ toast("Poné el monto"); im.focus(); return; } if (!fe.value){ toast("Poné la fecha"); return; }
-      var d = Object.assign({}, CFG[cu] || {}); d.manuales = (d.manuales || []).concat([{ id: "m" + Date.now(), monto: mo, fecha: fe.value, det: de.value.trim(), por: soy() || "", at: new Date().toISOString() }]);
-      bg.disabled = true; guardarCfg(cu, d).then(function(r){ bg.disabled = false; if (r && r.error){ toast("No se pudo guardar: " + r.error.message); return; } toast("Cargado ✓ " + plata(mo)); im.value = ""; de.value = ""; pintarLis(); }); };
+      var nueva = [{ id: "m" + Date.now(), monto: mo, fecha: fe.value, det: de.value.trim(), por: soy() || "", at: new Date().toISOString() }];
+      bg.disabled = true; cambiarCfg(cu, function(d){ d.manuales = (d.manuales || []).concat(nueva); }).then(function(r){ bg.disabled = false; if (r.error) return; toast("Cargado ✓ " + plata(mo)); im.value = ""; de.value = ""; pintarLis(); }); };
     acc.append(bg); lis.style.marginTop = "4px"; bd.append(acc, lis); pintarLis();
     document.body.append(cap); requestAnimationFrame(function(){ cap.classList.add("on"); });
   }
-  function emitidasAnio(cu){ var y = new Date().getFullYear() + "-"; var t = manualesAnio(cu); Object.keys(F).forEach(function(k){ var f = F[k]; if (f.cuenta === cu && f.estado === "emitida" && !f.nc && String(f.emitida_at || "").slice(0, 5) === y) t += Number(f.total) || 0; }); return t; }
-  function emitidasDe(cu, key){ var t = manuales(cu).filter(function(m){ return String(m.fecha || "").slice(0, 7) === key; }).reduce(function(s, m){ return s + Number(m.monto); }, 0); Object.keys(F).forEach(function(k){ var f = F[k]; if (f.cuenta === cu && f.estado === "emitida" && !f.nc && f.mes === key) t += Number(f.total) || 0; }); return t; }
-  function emitidasMes(cu){ var t = manualesMes(cu); Object.keys(F).forEach(function(k){ var f = F[k]; if (f.cuenta === cu && f.estado === "emitida" && !f.nc && f.mes === MES) t += Number(f.total) || 0; }); return t; }
+  function emitidasAnio(cu){ var y = MES.slice(0, 5); var t = manualesAnio(cu); Object.keys(F).forEach(function(k){ var f = F[k]; if (f.cuenta === cu && f.estado === "emitida" && !f.nc && fechaF(f).slice(0, 5) === y) t += Number(f.total) || 0; }); return t; }
+  function emitidasDe(cu, key){ var t = manuales(cu).filter(function(m){ return String(m.fecha || "").slice(0, 7) === key; }).reduce(function(s, m){ return s + Number(m.monto); }, 0); Object.keys(F).forEach(function(k){ var f = F[k]; if (f.cuenta === cu && f.estado === "emitida" && !f.nc && fechaF(f) === key) t += Number(f.total) || 0; }); return t; }
+  function emitidasMes(cu){ var t = manualesMes(cu); Object.keys(F).forEach(function(k){ var f = F[k]; if (f.cuenta === cu && f.estado === "emitida" && !f.nc && fechaF(f) === MES) t += Number(f.total) || 0; }); return t; }
 
   /* ---------- documento (factura / remito) ---------- */
   /* QR oficial de ARCA (se arma en la compu, no se manda a terceros) */
@@ -337,14 +379,17 @@
     if (x.cli && d && d.cliente){ if (!d.cliente.email && x.cli.email) d.cliente.email = x.cli.email; if (!d.cliente.doc && x.cli.doc) d.cliente.doc = x.cli.doc; if (!d.cliente.dir && x.cli.dir) d.cliente.dir = x.cli.dir; }
     var cap = h("div", "nvf-cap"), p = h("div", "nvf-ed"); cap.append(p);
     function cerrar(){ cap.classList.remove("on"); setTimeout(function(){ cap.remove(); }, 220); }
-    cap.onclick = function(e){ if (e.target === cap) cerrar(); };
+    function foto(){ return JSON.stringify([f.cuenta, d]); }
+    var limpio = null;
+    function salir(){ if (!emitida && limpio !== null && foto() !== limpio && !confirm("Hay cambios sin guardar. ¿Cerrar igual?")) return; cerrar(); }
+    cap.onclick = function(e){ if (e.target === cap) salir(); };
     var emitida = f.estado === "emitida";
     function campo(lab, val, set, tipo){ var w = h("label", "nvf-fl"); w.append(h("span", null, lab)); var i = h("input", "nvf-in"); i.type = tipo || "text"; i.value = val == null ? "" : val; i.disabled = emitida; i.oninput = function(){ set(i.value); pintarPrev(); }; w.append(i); return w; }
     var prev = h("div", "nvf-prev"), tg = h("div", "nvf-seg");
     var vista = "factura";
     [["factura", "Factura"], ["remito", "Remito"]].concat(f.nc ? [["nc", "Nota de crédito"]] : []).forEach(function(o){ var b = h("button", o[0] === vista ? "on" : "", o[1]); b.type = "button"; b.onclick = function(){ vista = o[0]; tg.querySelectorAll("button").forEach(function(z){ z.classList.toggle("on", z === b); }); pintarPrev(); }; tg.append(b); });
     function pintarPrev(){ prev.innerHTML = docHTML(f, vista, false); tot.textContent = plata(totalDe(f)); if (tfi && document.activeElement !== tfi) tfi.value = plata(totalDe(f)); }
-    var cab = h("div", "nvf-edh"); cab.append(h("h2", null, (x.num || "Venta") + " · " + (x.cliente || "")), h("button", "nvf-x", "✕")); cab.lastChild.onclick = cerrar;
+    var cab = h("div", "nvf-edh"); cab.append(h("h2", null, (x.num || "Venta") + " · " + (x.cliente || "")), h("button", "nvf-x", "✕")); cab.lastChild.onclick = salir;
     var izq = h("div", "nvf-edl"), der = h("div", "nvf-edr");
     /* cuenta */
     var cu = h("div", "nvf-cu"); cu.append(h("span", null, "Factura"));
@@ -390,7 +435,7 @@
     /* acciones */
     var acc = h("div", "nvf-acc");
     function boton(t, cls, fn){ var b = h("button", "nvf-bt " + (cls || ""), t); b.type = "button"; b.onclick = fn; acc.append(b); return b; }
-    if (!emitida) boton("Guardar cambios", "sec", function(){ f.total = totalDe(f); guardarF(f).then(function(){ toast("Guardado ✓"); pintar(); }); });
+    if (!emitida) boton("Guardar cambios", "sec", function(){ f.total = totalDe(f); guardarF(f).then(function(r){ if (r.ya) return cerrar(); if (r.error) return; limpio = foto(); toast("Guardado ✓"); pintar(); }); });
     var cfg = CFG[f.cuenta] || {};
     if (!emitida){
       var be = boton("Facturar", "pri", function(){
@@ -398,13 +443,16 @@
         var c2 = CFG[f.cuenta] || {};
         if (!c2.conectado && !ARCA_LISTO[f.cuenta]){ toast("Falta conectar ARCA para " + (f.cuenta === "pau" ? "Pau" : "Euge") + " (certificado). Mientras, quedó guardada para facturar."); f.total = totalDe(f); f.estado = "lista"; guardarF(f).then(pintar); return; }
         f.total = totalDe(f);
-        confirmarEmision(f, cerrar);
+        if (!(f.total > 0)){ toast("El total tiene que ser mayor a 0. Revisá los precios."); return; }
+        be.disabled = true;
+        guardarF(f).then(function(r){ be.disabled = false; if (r.ya) return cerrar(); if (r.error) return; limpio = foto(); confirmarEmision(f, cerrar); });
       });
     }
     boton("Enviar remito", "sec", function(){
+      if (!/@/.test(d.cliente.email || "")){ toast("Falta el mail del cliente"); return; }
       if (!f.remito_nro) f.remito_nro = siguienteRemito();
       f.total = totalDe(f);
-      guardarF(f).then(function(){ return mandar(f, "remito"); }).then(function(){ f.remito_at = new Date().toISOString(); return guardarF(f); }).then(function(){ toast("Remito enviado a " + d.cliente.email + " ✓"); pintar(); }, function(e){ if (e) toast("No se pudo mandar el mail"); });
+      guardarF(f).then(function(r){ if (r.ya) cerrar(); if (r.error) return Promise.reject(); limpio = foto(); return mandar(f, "remito"); }).then(function(){ f.remito_at = new Date().toISOString(); return guardarF(f); }).then(function(){ toast("Remito enviado a " + d.cliente.email + " ✓"); pintar(); }, function(e){ if (e) toast("No se pudo mandar el mail"); });
     });
     if (emitida) boton("Enviar factura", "pri", function(){ mandar(f, "factura").then(function(){ f.factura_mail_at = new Date().toISOString(); return guardarF(f); }).then(function(){ toast("Factura enviada ✓"); pintar(); }, function(e){ if (e) toast("No se pudo mandar el mail"); }); });
     if (emitida && !f.nc && f.cae && ARCA_LISTO[f.cuenta]) boton("Anular con nota de crédito", "sec", function(){ confirmarEmision(f, cerrar, "nc"); });
@@ -413,7 +461,7 @@
     der.append(tg, prev);
     p.append(cab); var cuerpo = h("div", "nvf-edb"); cuerpo.append(izq, der); p.append(cuerpo, acc);
     document.body.append(cap); requestAnimationFrame(function(){ cap.classList.add("on"); });
-    pintarPrev();
+    pintarPrev(); limpio = foto();
   }
 
   /* ---------- configuración de cada cuenta ---------- */
@@ -426,8 +474,8 @@
     CUENTAS.forEach(function(o){
       var d = Object.assign({}, CFG[o[0]] || {}), box = h("section", "nvf-cfgb");
       box.append(h("h3", null, o[1]));
-      function c(lab, k, ph, tipo){ var w = h("label", "nvf-fl"); w.append(h("span", null, lab)); var i = h("input", "nvf-in"); i.type = tipo || "text"; i.placeholder = ph || ""; i.value = d[k] == null ? "" : d[k]; i.onchange = function(){ d[k] = tipo === "money" ? num(i.value) : i.value.trim(); if (tipo === "money") i.value = d[k] ? plata(d[k]) : ""; guardarCfg(o[0], d).then(function(){ toast("Guardado ✓"); }); }; if (tipo === "money"){ i.type = "text"; i.inputMode = "decimal"; i.value = d[k] ? plata(d[k]) : ""; } w.append(i); box.append(w); }
-      var wt = h("label", "nvf-fl"); wt.append(h("span", null, "El tope es…")); var st = h("select", "nvf-in"); [["anio", "Anual (todo el año)"], ["mes", "Mensual (vuelve a empezar cada mes)"]].forEach(function(x){ var op = h("option", null, x[1]); op.value = x[0]; st.append(op); }); st.value = d.topeTipo === "mes" ? "mes" : "anio"; st.onchange = function(){ d.topeTipo = st.value; gm.style.display = st.value === "mes" ? "" : "none"; guardarCfg(o[0], d).then(function(){ toast("Guardado"); }); }; wt.append(st); box.append(wt);
+      function c(lab, k, ph, tipo){ var w = h("label", "nvf-fl"); w.append(h("span", null, lab)); var i = h("input", "nvf-in"); i.type = tipo || "text"; i.placeholder = ph || ""; i.value = d[k] == null ? "" : d[k]; i.onchange = function(){ d[k] = tipo === "money" ? num(i.value) : i.value.trim(); if (tipo === "money") i.value = d[k] ? plata(d[k]) : ""; cambiarCfg(o[0], function(z){ z[k] = d[k]; if (k === "previo") z.previoAnio = new Date().getFullYear(); }).then(function(r){ if (!r.error) toast("Guardado ✓"); }); }; if (tipo === "money"){ i.type = "text"; i.inputMode = "decimal"; i.value = d[k] ? plata(d[k]) : ""; } w.append(i); box.append(w); }
+      var wt = h("label", "nvf-fl"); wt.append(h("span", null, "El tope es…")); var st = h("select", "nvf-in"); [["anio", "Anual (todo el año)"], ["mes", "Mensual (vuelve a empezar cada mes)"]].forEach(function(x){ var op = h("option", null, x[1]); op.value = x[0]; st.append(op); }); st.value = d.topeTipo === "mes" ? "mes" : "anio"; st.onchange = function(){ d.topeTipo = st.value; gm.style.display = st.value === "mes" ? "grid" : "none"; cambiarCfg(o[0], function(z){ z.topeTipo = st.value; }).then(function(r){ if (!r.error) toast("Guardado ✓"); }); }; wt.append(st); box.append(wt);
       var gm = h("div", "nvf-topm"); gm.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:4px 0 10px"; gm.style.display = st.value === "mes" ? "grid" : "none";
       var yHoy = new Date().getFullYear(), yT = new Date().getMonth() === 11 ? yHoy + 1 : yHoy; d.topes = d.topes || {};
       function grilla(){
@@ -435,7 +483,7 @@
         var hd2 = h("div"); hd2.style.cssText = "grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:#8E877E";
         hd2.append(h("span", null, "Tope de cada mes (lo que diga el contador)"));
         var sy = h("select", "nvf-in"); sy.style.cssText = "width:auto;padding:4px 8px"; [yHoy, yHoy + 1].forEach(function(y){ var op = h("option", null, String(y)); op.value = String(y); sy.append(op); }); sy.value = String(yT); sy.onchange = function(){ yT = Number(sy.value); grilla(); }; hd2.append(sy); gm.append(hd2);
-        MESES.forEach(function(nm, i){ var key = yT + "-" + String(i + 1).padStart(2, "0"), w2 = h("label", "nvf-fl"); w2.append(h("span", null, nm + " " + yT)); var i2 = h("input", "nvf-in"); i2.placeholder = "$"; i2.value = d.topes[key] ? plata(d.topes[key]) : ""; i2.onchange = function(){ var n = num(i2.value); if (n) d.topes[key] = n; else delete d.topes[key]; i2.value = n ? plata(n) : ""; guardarCfg(o[0], d).then(function(){ toast("Guardado"); }); }; w2.append(i2); gm.append(w2); });
+        MESES.forEach(function(nm, i){ var key = yT + "-" + String(i + 1).padStart(2, "0"), w2 = h("label", "nvf-fl"); w2.append(h("span", null, nm + " " + yT)); var i2 = h("input", "nvf-in"); i2.placeholder = "$"; i2.value = d.topes[key] ? plata(d.topes[key]) : ""; i2.onchange = function(){ var n = num(i2.value); if (n) d.topes[key] = n; else delete d.topes[key]; i2.value = n ? plata(n) : ""; cambiarCfg(o[0], function(z){ z.topes = Object.assign({}, z.topes || {}); if (n) z.topes[key] = n; else delete z.topes[key]; }).then(function(r){ if (!r.error) toast("Guardado ✓"); }); }; w2.append(i2); gm.append(w2); });
       }
       grilla();
       box.append(gm);
@@ -468,8 +516,8 @@
     cab.append(tt, nav, cf); p.append(cab);
     var V = ventas();
     if (!CARG || !V){
-      p.append(h("div", "nvf-vacio", "Cargando ventas…"));
-      if (!CARG) cargar().then(pintar);
+      p.append(h("div", "nvf-vacio", FALLO ? "No se pudieron leer las facturas. Probando de nuevo…" : "Cargando ventas…"));
+      if (!CARG) setTimeout(function(){ cargar().then(pintar); }, FALLO ? 4000 : 0);
       else if (!V){
         ESPERA++;
         if (ESPERA === 3){ /* las ventas se leen al abrir Nervo 2026: lo abrimos un instante y volvemos */
@@ -483,7 +531,7 @@
     /* topes por cuenta */
     var tps = h("div", "nvf-topes");
     CUENTAS.forEach(function(o){
-      var cu = o[0], cfg = CFG[cu] || {}, tope = Number(cfg.tope) || 0, anio = emitidasAnio(cu) + (Number(cfg.previo) || 0), mes = emitidasMes(cu);
+      var cu = o[0], cfg = CFG[cu] || {}, tope = Number(cfg.tope) || 0, anio = emitidasAnio(cu) + previoDe(cu), mes = emitidasMes(cu);
       var pend = V.filter(function(x){ var f = F[x.id]; var c = (f && f.cuenta) || x.cuenta; return c === cu && !(f && f.estado === "emitida"); }).reduce(function(s, x){ var f = F[x.id]; return s + (f ? totalDe(f) : x.monto); }, 0);
       var c = h("div", "nvf-tope " + cu);
       var hd = h("div", "nvf-toph"); hd.append(h("b", null, o[1]), h("span", null, (cfg.conectado || ARCA_LISTO[cu]) ? "ARCA conectado ✓" : "ARCA sin conectar"));
