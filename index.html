@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797900321930"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797901599024"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -8309,8 +8309,8 @@ const BZHOY=()=>String(new Date().getFullYear());
     return Object.values(C).map(c=>{ c.compras.sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||"")); c.n=c.compras.length; c.dias=cliDias(c.ult); return c; }); }
   function renderCli(list){
     if(!S.bzData){ list.append(el("p","note","Abriendo la Base…")); return; }
-    const cfg=cliCfg(); const v=S.cliV||"res"; const top=el("div","seg cli-sw");
-    const nAv=avPend().length; [["res","Pedir reseñas"],["cli","Clientes"],["ben","Cupones"]].forEach(([k,l])=>{ const b=el("button",null,l); b.type="button"; b.setAttribute("aria-pressed",v===k); b.onclick=()=>{ S.cliV=k; render(); }; top.append(b); });
+    const cfg=cliCfg(); const v=S.cliV||"cli"; const top=el("div","seg cli-sw");
+    const nAv=avPend().length; [["cli","Clientes"],["res","Pedir reseñas"],["ben","Cupones"]].forEach(([k,l])=>{ const b=el("button",null,l); b.type="button"; b.setAttribute("aria-pressed",v===k); b.onclick=()=>{ S.cliV=k; render(); }; top.append(b); });
     list.append(top); const D=cliDatos();
     if(v==="cli") return cliLista(list,D,cfg); if(v==="ben") return cliBen(list,D,cfg); cliRes(list,D,cfg); }
   function cliEstado(cfg,key,c){ const C=cfg.c||{}; const st=Object.assign({},C[key]||(c&&c.ckey&&C[c.ckey])||{}); if(c&&c.recl&&st.x==null) st.x="auto"; return st; }
@@ -8369,6 +8369,7 @@ const BZHOY=()=>String(new Date().getFullYear());
     if(R.length>150) card.append(el("p","note","Mostrando 150 de "+R.length+". Buscá para achicar."));
     list.append(card); }
   function cliLista(list,D,cfg){
+    if(window.__nvCliFicha) return window.__nvCliFicha.pintar(list,{S,D,cfg,cliEstado,cliChip,cliExtra,cliAcc,ensureMe,evCopy,toast,write,sheetShell,fld,inp});
     const seg=S.cliS||"todos"; const q=inp("cli-q","search",S.cliQ||"","Buscar cliente o producto…"); q.className="cli-q"; q.oninput=()=>{ S.cliQ=q.value; drawL(); };
     const ch=el("div","cli-chips"); [["todos","Todos"],["vuelven","Volvieron a comprar"],["dormidos","Hace +3 meses que no compran"],["beneficio","Con cupón para usar"],["recl","Reclamaron"]].forEach(([k,l])=>{ const b=el("button","chipbtn",l); b.type="button"; b.setAttribute("aria-pressed",seg===k); b.onclick=()=>{ S.cliS=k; render(); }; ch.append(b); });
     const kp=el("div","cli-kpis"); const rep=D.filter(c=>c.n>1).length; [[D.length,"clientes"],[rep,"volvieron a comprar"],[D.length?Math.round(rep/D.length*100)+"%":"0%","vuelven"],[cliM(D.length?D.reduce((a,c)=>a+c.total,0)/D.length:0),"gasto promedio"]].forEach(([n,l])=>{ const k=el("div","cli-k"); k.append(el("b",null,String(n)), el("span",null,l)); kp.append(k); });

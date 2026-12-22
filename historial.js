@@ -463,5 +463,5 @@
   setInterval(menu, 1500); menu();
   window.addEventListener("resize", function(){ if (document.body.classList.contains("nh-on")) lado(); });
   try { new ResizeObserver(function(){ if (document.body.classList.contains("nh-on")) lado(); }).observe(document.querySelector("nav.tabs")); } catch(e){}
-  window.__nvHist = { abrir: abrir, cerrar: cerrar, recargar: function(){ D = null; cargar(); }, _datos: function(){ return D; }, _resumen: function(y, m){ return D ? resumen(y, m) : null; } };
+  window.__nvHist = { archivo: function(){ return traerTodo().then(function(b){ var o = { min: [], may: [] }; (b.h_pack || []).forEach(function(p){ if (o[p.tipo]) o[p.tipo] = o[p.tipo].concat(p.rows || []); }); return o; }); }, abrir: abrir, cerrar: cerrar, recargar: function(){ D = null; cargar(); }, _datos: function(){ return D; }, _resumen: function(y, m){ return D ? resumen(y, m) : null; } };
 })();
