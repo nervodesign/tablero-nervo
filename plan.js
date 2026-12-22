@@ -406,7 +406,7 @@
   }
 
   /* ---------- montaje ---------- */
-  var ROOT = null, SEG = null;
+  var ROOT = null, SEG = null; (window.__nvDeco = window.__nvDeco || []).push(function(){ montar(); });
   function montar(){
     var nv = N(), s = ST(), list0 = document.getElementById("list"), filt = document.getElementById("filters");
     var enTareas = s.tab === "tareas" && list0 && filt;
@@ -2136,7 +2136,7 @@
   }
   function lcPos(){
     var P = LC.pane; if (!P) return;
-    var mn = document.querySelector(".chw .chmain"), movil = window.innerWidth < 760;
+    var mn = document.querySelector(".chw .chmain, .cn-app .cn-main"), movil = window.innerWidth <= 900;
     if (!mn || movil){ P.style.left = "0"; P.style.top = "0"; P.style.width = "100%"; P.style.height = "100%"; P.style.zIndex = "9500"; return; }
     var r = mn.getBoundingClientRect(); P.style.left = r.left + "px"; P.style.top = r.top + "px"; P.style.width = r.width + "px"; P.style.height = r.height + "px"; P.style.zIndex = "60";
   }
@@ -2164,8 +2164,11 @@
     var w = document.querySelector(".chw"); if (w) w.classList.add("nlu-chon");
     var cb = document.getElementById("nluChb"); if (cb) cb.classList.add("on");
   }
-  function lcCerrar(){ LC.open = false; if (LC.pane) LC.pane.style.display = "none"; var w = document.querySelector(".chw"); if (w) w.classList.remove("nlu-chon"); var cb = document.getElementById("nluChb"); if (cb) cb.classList.remove("on"); }
+  function lcCerrar(){ if (LC.open && window.__nvCN) setTimeout(window.__nvCN.luciCerro, 0); LC.open = false; if (LC.pane) LC.pane.style.display = "none"; var w = document.querySelector(".chw"); if (w) w.classList.remove("nlu-chon"); var cb = document.getElementById("nluChb"); if (cb) cb.classList.remove("on"); }
+  window.__nvLuciImg = LUCI_IMG; window.__nvLuciCerrar = function(){ lcCerrar(); };
+  window.__nvLuciInfo = function(){ var u = LC.msgs[LC.msgs.length - 1]; return { t: u ? +u.creado || 0 : 0, tx: u ? (u.por === "luci" ? "" : "Vos: ") + String(u.texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n")[0] : "", n: LC.open ? 0 : LC.msgs.filter(function(m){ return m.por === "luci" && (m.creado || 0) > LC.visto; }).length }; };
   function lcMontar(){
+    if (window.__nvCN && document.querySelector(".cn-app")){ var li = window.__nvLuciInfo(), lh = li.t + "|" + li.n; if (lh !== lcMontar.h){ lcMontar.h = lh; window.__nvCN.pronto(); } if (LC.open) lcPos(); return; }
     var mov = document.querySelector(".chw .chb.nvmovtop"), w = document.querySelector(".chw");
     if (!mov || !w){ if (LC.open) lcCerrar(); return; }
     if (!document.getElementById("nluChb")){
@@ -3404,7 +3407,8 @@
       if (modo === "prod" && list) gProd(list); else G.pp = "";
     } catch(e){}
   }
-  setInterval(gestion, 350);
+  (window.__nvDeco = window.__nvDeco || []).push(gestion);
+  setInterval(gestion, 350); /* titileo */
   var gTcD = setInterval(function(){ if ((ST().tejedoras || []).length){ clearInterval(gTcD); gTcDefaults(); } }, 2000);
   (function(){ var s = document.createElement("style"); s.textContent = [
     "body.nvg-on .pc-tabs3,body.nvg-on #nfiSeg,body.nvg-luci #nfiSeg{display:none!important}",
@@ -3910,6 +3914,7 @@
   function onInput(e){ if (e.target.id === "nfiQ"){ V.q = e.target.value; var pos = e.target.selectionStart; pintar(); var q = document.getElementById("nfiQ"); if (q){ q.focus(); try { q.setSelectionRange(pos, pos); } catch(x){} } } }
   function onBlur(e){ if (e.target.id === "nfiNotas" && V.id){ var f = DB[V.id]; if (f && (f.notas || "") !== e.target.value){ f.notas = e.target.value; guardar(f); } } }
 
+  (window.__nvDeco = window.__nvDeco || []).push(function(){ montar(); });
   function montar(){
     var s = ST(), list0 = document.getElementById("list");
     if (s.tab !== "provcat" || !list0){
@@ -4759,9 +4764,9 @@
   if (!poner()){ var t = setInterval(function(){ if (poner()) clearInterval(t); }, 300); }
   /* tarjeta "Unidades": cuánto fue minorista y cuánto mayorista */
   var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
-  setInterval(function(){
+  function unidades(){
     try {
-      var S = window.__nv && window.__nv.S; if (!S || !S.ven || !Array.isArray(S.ven.items)) return;
+      var S = window.__nv && window.__nv.S; if (!S || S.tab !== "ventas" || !S.ven || !Array.isArray(S.ven.items)) return;
       if (!S.ven.__nvN){ if (!S.__nvNB){ S.__nvNB = 1; conBase(S.ven).then(function(r){ S.__nvNB = 0; if (S.ven && !S.ven.__nvN){ S.ven = r; try { window.__nv.render(); } catch(e){} } }, function(){ S.__nvNB = 0; }); } return; }
       var lab = [].find.call(document.querySelectorAll("main *"), function(e){ return e.childElementCount === 0 && e.textContent.trim() === "Unidades"; }); if (!lab) return;
       var card = lab.parentElement; if (!card) return;
@@ -4774,7 +4779,8 @@
       if (!el){ el = document.createElement("div"); el.className = "nv-umm"; el.style.cssText = "font-size:11.5px;opacity:.8;margin-top:4px"; card.appendChild(el); }
       if (el.textContent !== tx) el.textContent = tx;
     } catch(e){}
-  }, 1500);
+  }
+  setInterval(unidades, 1500); (window.__nvDeco = window.__nvDeco || []).push(unidades);
 })();
 
 // ===== Catálogo web: secciones de la portada (las arma Nervo: título, descripción, grilla o carrusel) =====
@@ -5623,10 +5629,9 @@
     const num=p.num?String(p.num):"(borrador)", fecha=(p.fecha||todayStr()).split("-").reverse().join("/");
     
     fc(SIDE); doc.rect(0,0,W,44,"F");
-    try{ doc.addImage(pzLogoPNG(),"JPEG",M,11,20.6,17.5); }catch(e){}
-    f(15,"l"); tc(LOGO); doc.text(String(E.nombre||"Nervo Design").toUpperCase(),M+27,19,{charSpace:1.6});
-    f(6.8); tc(MUT); doc.text("ILUMINACIÓN & DECO",M+27,24,{charSpace:1.4});
-    f(7.8); tc(MUT); let hy=31; [[E.tel,E.email].filter(Boolean).join("   ·   "), [E.web,E.dir,E.cuit?"CUIT "+E.cuit:""].filter(Boolean).join("   ·   ")].filter(Boolean).forEach(l=>{ doc.text(l,M+27,hy); hy+=4.2; });
+    try{ doc.addImage(window.__nvPzNervoPNG(),"JPEG",M,10.5,44,9.84); }catch(e){}
+    f(6.8); tc(MUT); doc.text(String(E.nombre||"Nervo Design").toUpperCase()+"  ·  ILUMINACIÓN & DECO",M,26.5,{charSpace:1.1});
+    f(7.8); tc(MUT); let hy=32.5; [[E.tel,E.email].filter(Boolean).join("   ·   "), [E.web,E.dir,E.cuit?"CUIT "+E.cuit:""].filter(Boolean).join("   ·   ")].filter(Boolean).forEach(l=>{ doc.text(l,M,hy); hy+=4.2; });
     f(7.5,"b"); tc(BTN); tr(p.titulo||"PRESUPUESTO",RX,16,1.2);
     f(21,"b"); tc(INK); tr("N° "+num,RX,25.5);
     f(8); tc(MUT); tr("Fecha "+fecha,RX,31.5); if(p.conds.validez) tr("Válido por "+p.conds.validez,RX,35.7);

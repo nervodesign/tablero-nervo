@@ -36,7 +36,8 @@
       ch.classList.add("nvrep-ch"); ch.appendChild(b);
     });
   }
-  setInterval(function(){ try { botones(); } catch(e){} }, 700);
+  (window.__nvDeco = window.__nvDeco || []).push(botones);
+  setInterval(function(){ try { botones(); } catch(e){} }, 700); /* titileo */
 
   var POP = null;
   function cerrar(){ if (POP){ POP.remove(); POP = null; } }

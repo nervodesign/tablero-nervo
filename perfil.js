@@ -50,12 +50,14 @@
   function avisarCambio(){ try { canalRT && canalRT.send({ type: "broadcast", event: "perfil", payload: {} }); } catch(e){} }
   var ultimoEnvio = 0;
   document.addEventListener("input", function(e){
-    if (!YO || !canalRT || !e.target.matches(".chw form.chf textarea")) return;
+    if (!YO || !canalRT || !e.target.matches(".chw form.chf textarea,.cn-ta")) return;
     var now = Date.now(); if (now - ultimoEnvio < 2000) return; ultimoEnvio = now;
     var S = window.__nv && window.__nv.S, c = S && S.chat && S.chat.canal;
     try { canalRT.send({ type: "broadcast", event: "escribe", payload: { n: YO.nombre, c: c } }); } catch(err){}
   });
+  window.__nvGente = function(n){ var m = porNombre(n); return m ? { foto: m.foto || "", color: m.color || "", linea: !!ONLINE[m.email], estado: lineaEstado(m) } : null; };
   function pintarEscribe(){
+    if (window.__nvCN){ var t0 = Date.now(), E = {}; Object.keys(ESCRIBE).forEach(function(n){ if (t0 - ESCRIBE[n].t < 4000) E[ESCRIBE[n].c] = n; }); window.__nvCN.escribe(E); }
     var form = document.querySelector(".chw form.chf"); if (!form) return;
     var S = window.__nv && window.__nv.S, c = S && S.chat && S.chat.canal, now = Date.now();
     var quien = Object.keys(ESCRIBE).filter(function(n){ var x = ESCRIBE[n]; return x.c === c && now - x.t < 4000; });
@@ -185,6 +187,7 @@
   /* ---------- fotos, en línea y estado dentro del chat ---------- */
   function decorarChat(){
     if (!MIEMBROS.length) return;
+    var hu = MIEMBROS.map(function(m){ return m.nombre + !!ONLINE[m.email] + (m.foto || "").length + lineaEstado(m) + m.color; }).join("|"); if (window.__nvCN && hu !== decorarChat.h){ decorarChat.h = hu; window.__nvCN.pronto(); }
     document.querySelectorAll(".chw .chmsg .chav").forEach(function(a){
       var m = porNombre((a.closest(".chmsg").querySelector(".chh b") || {}).textContent);
       if (!m) return;

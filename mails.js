@@ -1442,5 +1442,6 @@
   function quienSoy(){ try { SB().auth.getUser().then(function(r){ SOY = (r && r.data && r.data.user && r.data.user.email) || ""; }); } catch(e){} }
   quienSoy();
   setInterval(function(){ try { if (!SOY && SB()) quienSoy(); montar(); } catch(e){} }, 600);
+  (window.__nvDeco = window.__nvDeco || []).push(montar);
   window.__nvMailHTML = mailHTML;
 })();

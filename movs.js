@@ -199,7 +199,17 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     var t = tipoDe(r.tipo)[1] + (r.monto ? " · " + plata(r.monto) : "") + " · " + (NOM[r.por] || "❓");
     return r.estado === "aprobado" ? ["✓ Aprobado · " + t, "ok"] : ["● Pendiente · " + t, "pen"];
   }
+  window.__nvMovChip = function(id){ var r = ROWS.find(function(x){ return x.msg_id === id; }); return r ? etiqueta(r) : null; };
+  window.__nvMovBorrarMsg = function(id){
+    var r = ROWS.find(function(x){ return x.msg_id === id; }); if (!r) return;
+    if (r.estado === "aprobado"){ toast("Lo borraste del chat. En Movimientos queda porque ya está cargado en Finanzas."); return; }
+    SB.from("movimientos").delete().eq("id", r.id).then(function(res){
+      if (res.error){ guardar(r, { estado: "descartado" }); return; }
+      var i = ROWS.indexOf(r); if (i >= 0) ROWS.splice(i, 1); pintarSuave();
+    });
+  };
   function decorarChat(){
+    if (window.__nvCN && document.querySelector(".cn-app")){ var hu = ROWS.length + "|" + ROWS.map(function(r){ return r.estado + (r.cambiado || "") + (r.monto || "") + (r.falta || []).length; }).join(""); if (hu !== decorarChat.h){ decorarChat.h = hu; window.__nvCN.pronto(); } return; }
     var S = window.__nv && window.__nv.S, ay = document.querySelector(".chw .nvmov-ayuda");
     if (!S || !S.chat || S.chat.canal !== CANAL){ if (ay) ay.remove(); return; }
     if (!ay){ var fo = document.querySelector(".chw form.chf"); if (fo){ ay = h("div", "nvmov-ayuda"); ay.innerHTML = '<b>Cómo cargar</b><span>“Pagué 200000 a Licari por lámparas, transferencia”</span><span>“Venta Juana Pérez 85000 transferencia, cobró Pau”</span><span>“Me pagó Pintegral 50000 en efectivo”</span>'; fo.before(ay); } }
@@ -289,6 +299,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     }
     try { aplicarAprendido(); } catch(e){}
     _pintarBase.apply(this, arguments);
+    if (window.__nvMovMontar) try { window.__nvMovMontar(); window.__nvMovMarcar(); } catch(e){}
     p = document.querySelector(".nvmovp"); if (!p) return;
     Array.prototype.forEach.call(p.querySelectorAll(".nvmov-tb"), function(e, i){ if (sl[i]) e.scrollLeft = sl[i]; });
     Array.prototype.forEach.call(p.querySelectorAll(".nvpc .nvmov-det"), function(d){ var it = d.closest(".nvpc"); if (it && it.dataset.msg && abK[it.dataset.msg]){ d.hidden = false; var b = it.querySelector(".nvmov-mas"); if (b){ b.classList.add("on"); b.textContent = "Cerrar"; } } });
@@ -1675,6 +1686,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   function cerrarPop(){ if (POP){ POP.remove(); POP = null; POPT = null; } }
   function enMov(ta){
     if (ta.closest("#nvmc")) return true;
+    if (ta.classList.contains("cn-ta")) return !!(window.__nv && window.__nv.S.chat && window.__nv.S.chat.canal === "mov");
     var chw = ta.closest(".chw"); if (!chw) return false;
     var t = chw.querySelector(".chtt b"); return !!t && /movimientos/i.test(t.textContent);
   }
@@ -1998,7 +2010,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     if (innerWidth > 900 && MODO === "chat") MODO = "dos";
     acomodar(); cargarRows(); pintar();
   }
-  setInterval(montar, 700);
+  setInterval(montar, 700); window.__nvMovMontar = montar;
   window.addEventListener("resize", function(){ if (SW){ SW.remove(); SW = null; } montar(); });
 })();
 
@@ -2080,7 +2092,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
 /* ---------- Movimientos: cada lista se desliza sola, sin "Nueva tarea", logo Tienda Nube en el chat de al lado y botón "Todo actualizado" ---------- */
 (function(){
   if (window.__nvMovUx3) return; window.__nvMovUx3 = 1;
-  var TN = "https://www.google.com/s2/favicons?domain=tiendanube.com&sz=128";
+  var TN = "img/tiendanube.svg";
   var FIN = /^\s*✅\s*TODO ACTUALIZADO/i;
   var st = document.createElement("style");
   st.textContent = [
@@ -2160,7 +2172,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   }
   var t = 0;
   new MutationObserver(function(){ clearTimeout(t); t = setTimeout(marcar, 40); }).observe(document.body, { childList: true, subtree: true });
-  setTimeout(marcar, 600);
+  setTimeout(marcar, 600); window.__nvMovMarcar = marcar;
 })();
 
 /* ---------- Chat de movimientos: tilde grande cuando el movimiento o la venta ya está aprobado ---------- */

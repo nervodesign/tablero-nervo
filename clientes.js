@@ -287,5 +287,6 @@
     else MODO = false;
     setTimeout(montar, 30);
   }, true);
-  setInterval(function(){ try { montar(); } catch(e){} }, 700);
+  (window.__nvDeco = window.__nvDeco || []).push(montar);
+  setInterval(function(){ try { montar(); } catch(e){} }, 700); /* titileo */
 })();

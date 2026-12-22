@@ -173,7 +173,7 @@
     try { arreglos(); hoja(document, CSS + HCSS); titulo(); saludo(); hoyPipe(); ventas(); if (window.__nvEstiloExtra) window.__nvEstiloExtra(); } catch(e){ window.__nvEstiloErr = e && e.message; }
   }
   var t = 0; new MutationObserver(function(){ clearTimeout(t); t = setTimeout(todo, 60); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-  window.__nvEstiloRun = todo;
+  window.__nvEstiloRun = todo; window.__nvTitulo = titulo;
   todo(); setInterval(todo, 1500);
 })();
 /* Hoy como el mockup: se arma una pantalla nueva y adentro se usan las mismas tarjetas de siempre (tareas, calendario, pedidos, recordatorios) */
@@ -187,7 +187,7 @@
     var c = box.querySelector("." + cls);
     if (!c){ c = el("button", "nvk " + cls); c.type = "button"; c.appendChild(el("small")); c.appendChild(el("b")); c.appendChild(el("span")); c.addEventListener("click", function(){ var s = c.__src; if (s) s.click(); }); box.appendChild(c); }
     c.__src = src;
-    var l = label, n = src ? (typeof numSel === "function" ? numSel(src) : txt(src.querySelector(numSel))) : "", s = src ? subFn(src) : "";
+    var l = label, n = src ? (typeof numSel === "function" ? numSel(src) : txt(src.querySelector(numSel))) : "", s = src ? subFn(src).replace(/\$ /g, "$\u00a0") : "";
     if (c.children[0].textContent !== l) c.children[0].textContent = l;
     if (c.children[1].textContent !== n) c.children[1].textContent = n;
     var sp = c.querySelector("span"); if (sp.textContent !== s) sp.textContent = s;
@@ -309,6 +309,7 @@
     pagos(R, list);
     var F = H.querySelector(".nvh3-full"); if (!F){ F = el("div", "nvh3-full"); H.appendChild(F); }
     poner(F, list.querySelector(".nvpk"));
+    if (window.__nvHoyMas) window.__nvHoyMas(H, list);
   }
   window.__nvHoy3Run = armar;
   var t = 0; new MutationObserver(function(){ clearTimeout(t); t = setTimeout(function(){ try { armar(); } catch(e){ window.__nvHoy3Err = e.message; } }, 50); }).observe(document.documentElement, { childList: true, subtree: true });
@@ -574,7 +575,12 @@
   (window.__nvBaseP = window.__nvBaseP || []).push([21, hoja27]);
   (window.__nvBaseP = window.__nvBaseP || []).push([90, function(sr){ limpiar(sr); marcar(sr); }]);
   function pedir(){ if (pend) return; pend = true; var w = Math.max(0, 400 - (Date.now() - ultimo)); setTimeout(function(){ (window.requestIdleCallback || setTimeout)(pasar, { timeout: 600 }); }, w); }
-  new MutationObserver(function(ms){ for (var i = 0; i < ms.length; i++){ if (ms[i].type === "childList" && ms[i].addedNodes.length){ pedir(); return; } } }).observe(document.body, { childList: true, subtree: true });
+  function yaMoca(ms){
+    var V = [], i, j, n; for (i = 0; i < ms.length; i++) for (j = 0; j < ms[i].addedNodes.length; j++){ n = ms[i].addedNodes[j]; if (n.nodeType !== 1 || !n.isConnected || n.closest("[data-nvtelon],.cn")) continue; if (n.matches("button, a.btn, a[class*=btn], .fab")) V.push(n); if (n.firstElementChild) V.push.apply(V, n.querySelectorAll("button, a.btn, a[class*=btn], .fab")); }
+    V = V.filter(function(e){ return !e.classList.contains("nv27-dk"); }); if (!V.length || V.length > 1500) return;
+    quieto(V, function(){ V.filter(negro).forEach(function(e){ e.classList.add("nv27-dk"); }); });
+  }
+  new MutationObserver(function(ms){ for (var i = 0; i < ms.length; i++){ if (ms[i].type === "childList" && ms[i].addedNodes.length){ try { yaMoca(ms); } catch(e){} pedir(); return; } } }).observe(document.body, { childList: true, subtree: true });
   /* un botón elegido que deja de estarlo (por ej. pestañas) vuelve a su color */
   document.addEventListener("click", function(){ [80, 450, 1200].forEach(function(ms){ setTimeout(function(){ try { limpiar(document); var h = document.querySelectorAll(".bz-host"); for (var i = 0; i < h.length; i++) if (h[i].shadowRoot) limpiar(h[i].shadowRoot); } catch(e){} pedir(); }, ms); }); }, true);
   pedir();
@@ -599,12 +605,12 @@
     b.innerHTML = '<span class="ic" aria-hidden="true">' + SVG + '</span><span class="lb">Mails</span>';
     /* abre los mails (hoy viven dentro de Mayoristas) */
     b.onclick = function(){
-      var t = document.getElementById("tab-may"); if (t) t.click();
+      var t = document.getElementById("tab-may"); if (window.__nvAbrir) window.__nvAbrir(function(){ return !!document.querySelector("main#list.nvml-on #nvml"); }); if (t) t.click();
       var n = 0, cli = false, iv = setInterval(function(){ n++;
-        if (!cli){ var c = [].find.call(document.querySelectorAll("button"), function(x){ return x.offsetParent && !x.closest("nav.tabs") && /^Clientes y mails$/.test((x.textContent || "").trim()); }); if (c){ cli = true; c.click(); return; } if (n < 8) return; cli = true; }
+        if (!cli){ var c = [].find.call(document.querySelectorAll("button"), function(x){ return x.offsetParent && !x.closest("nav.tabs") && /^Clientes y mails$/.test((x.textContent || "").trim()); }); if (c){ cli = true; c.click(); return; } if (n < 8 && !document.querySelector("main#list .my-top .pz-sw .nvml-tab")) return; cli = true; }
         var m = document.querySelector("main#list .my-top .pz-sw .nvml-tab");
         if (m && m.offsetParent){ clearInterval(iv); if (!m.classList.contains("on")) m.click(); return; }
-        if (n > 40) clearInterval(iv); }, 120);
+        if (n > 100) clearInterval(iv); }, 50);
     };
     nav.appendChild(b); return b;
   }

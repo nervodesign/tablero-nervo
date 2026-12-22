@@ -214,7 +214,7 @@
   function css(id, href){ var l = document.createElement("link"); l.id = id; l.rel = "stylesheet"; l.href = href + "?v=" + V; pend++;
     l.onload = l.onerror = function(){ pend--; }; document.head.appendChild(l); }
   css("nv-tema-l", "tema.css"); css("nv-chat-l", "chat.css"); css("nv-hoy-l", "hoy.css"); css("nv-perfil-l", "perfil.css"); css("nv-mov-l", "movs.css");
-  function js(){ ["estilo.js","chat-plus.js","hoy-plus.js","perfil.js","movs.js","mayflow.js","historial.js","fichas.js"].forEach(function(f){ var s = document.createElement("script"); s.src = f + "?v=" + V; document.body.appendChild(s); });
+  function js(){ ["sin-titileo.js","hoy-mas.js","estilo.js","chat-plus.js","hoy-plus.js","perfil.js","movs.js","mayflow.js","historial.js","fichas.js","chat-nuevo-estilo.js","chat-nuevo.js","tamano.js"].forEach(function(f){ var s = document.createElement("script"); s.src = f + "?v=" + V; document.body.appendChild(s); });
     var b = document.getElementById("themeBtn"); if (b) b.style.display = "none"; }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", js); else js();
 })();
@@ -1072,7 +1072,7 @@ window.__nvCambios = async function(tablas, hasta){
 (function(){
   if (window.__nvTnWeb) return; window.__nvTnWeb = 1;
   var Q = "html.nv-chat:not(#nv1):not(#nv2) .chw.vc";
-  var LOGO = "https://www.google.com/s2/favicons?domain=tiendanube.com&sz=128";
+  var LOGO = "img/tiendanube.svg";
   var st = document.createElement("style");
   st.textContent = "@media (max-width:760px){" +
     Q + " .chtt{min-height:54px!important;padding-top:calc(env(safe-area-inset-top,0px) + 8px)!important;padding-bottom:8px!important}" +
@@ -1085,7 +1085,7 @@ window.__nvCambios = async function(tablas, hasta){
     Q + " .chmsg .chx{font-size:15px!important;line-height:1.4!important}" +
     Q + " .nvmovchip{font-size:11.5px!important}" +
     "}" +
-    ".chmsg .chh .chav.nvtn,#nvmc .nvtn-av{background:#fff url(" + LOGO + ") center/78% no-repeat!important;color:transparent!important;box-shadow:0 0 0 1px #E3ECF7}" +
+    ".chmsg .chh .chav.nvtn,#nvmc .nvtn-av{background:#fff url(" + LOGO + ") center/100% no-repeat!important;color:transparent!important;border-radius:50%!important}" +
     ".chmsg .chh b.nvtn{color:#2E5C9E!important}";
   document.head.appendChild(st);
   function marcar(){
@@ -1392,7 +1392,7 @@ function walk(rs){for(var i=0;i<rs.length;i++){var r=rs[i];try{if(r.cssRules&&r.
 function sheets(root){var o=[].slice.call(root.styleSheets||[]).filter(function(s){return !(s.ownerNode&&s.ownerNode.id==='nvtema-keep')});if(root.adoptedStyleSheets)o=o.concat([].slice.call(root.adoptedStyleSheets));return o}
 function roots(){var rs=[document];document.querySelectorAll('*').forEach(function(e){if(e.shadowRoot)rs.push(e.shadowRoot)});return rs}
 var seen=new WeakMap();
-function inlDe(els){els.forEach(function(e){if(e.closest('.hp-sage,.nvh-hero,.p3-doc'))return;var s=e.getAttribute('style');if(e.__nvT===s)return;var ns=s.replace(RX,map);if(ns!==s)e.setAttribute('style',ns);e.__nvT=ns;});}
+(window.__nvDeco=window.__nvDeco||[]).push(function(){inlDe([].slice.call(document.querySelectorAll("main#list [style]")));});function inlDe(els){els.forEach(function(e){if(e.closest('.hp-sage,.nvh-hero,.p3-doc'))return;var s=e.getAttribute('style');if(e.__nvT===s)return;var ns=s.replace(RX,map);if(ns!==s)e.setAttribute('style',ns);e.__nvT=ns;});}
 function inl(){var q='[style*="rgb"],[style*="#"]';var els=[].slice.call(document.querySelectorAll('main '+q.split(',').join(',main ')+',nav.tabs '+q.split(',').join(',nav.tabs ')));roots().slice(1).forEach(function(r){els=els.concat([].slice.call(r.querySelectorAll(q)))});inlDe(els);}
 function hojas(r){sheets(r).forEach(function(s){try{var n=s.cssRules.length;if(seen.get(s)===n)return;seen.set(s,n);walk(s.cssRules)}catch(e){}})}
 function run(){roots().forEach(hojas);inl();}
@@ -1707,7 +1707,7 @@ setInterval(chips,800);(window.__nvBaseP = window.__nvBaseP || []).push([22,chip
 
 ;(function(){if(window.__nvPlataLibre)return;window.__nvPlataLibre=1;var st=document.createElement("style");st.id="nvtema-keep";st.textContent="html:not(#a):not(#b):not(#c):not(#d) body section.nvmovp .nvmov-blq:not(:first-of-type) .nvmov-blqb{max-height:none !important;overflow-y:visible !important}";document.head.appendChild(st);})();
 
-;(function(){if(window.__nvKpFila)return;window.__nvKpFila=1;var st=document.createElement("style");st.id="nvtema-keep";var P="html:not(#a):not(#b):not(#c):not(#d):not(#e) body section.nvmovp ";st.textContent=P+".nvmov-st{display:inline-flex !important;gap:8px !important;width:auto !important;margin:0 12px 10px 0 !important;vertical-align:middle !important;grid-template-columns:none !important}"+P+".nvmov-st .nvmov-k{display:flex !important;align-items:baseline !important;gap:6px !important;width:auto !important;min-width:0 !important;min-height:0 !important;padding:8px 12px !important;border-radius:6px !important;flex:0 0 auto !important}"+P+".nvmov-st .nvmov-k b{font-size:16px !important;line-height:1 !important;margin:0 !important}"+P+".nvmov-st .nvmov-k small{font-size:12px !important;margin:0 !important;white-space:nowrap !important}"+P+".nvmov-seg{display:inline-flex !important;width:auto !important;vertical-align:middle !important;margin:0 0 10px !important}";document.head.appendChild(st);})();
+;(function(){if(window.__nvKpFila)return;window.__nvKpFila=1;var st=document.createElement("style");st.id="nvtema-keep";var P="html:not(#a):not(#b):not(#c):not(#d):not(#e) body section.nvmovp ";st.textContent=P+".nvmov-st{display:inline-flex !important;gap:8px !important;width:auto !important;margin:0 12px 10px 0 !important;vertical-align:middle !important;grid-template-columns:none !important}"+P+".nvmov-st .nvmov-k{display:flex !important;align-items:baseline !important;gap:6px !important;width:auto !important;min-width:0 !important;min-height:0 !important;padding:8px 12px !important;border-radius:6px !important;flex:0 0 auto !important}"+P+".nvmov-st .nvmov-k{background:#F6EDE5 !important;border:1px solid #E6D6C8 !important;color:#4A352A !important}"+P+".nvmov-st .nvmov-k b,"+P+".nvmov-st .nvmov-k small{color:inherit !important}"+P+".nvmov-st .nvmov-k.pen{background:#FCE7EC !important;border-color:#F1C6D1 !important;color:#9A3B56 !important}"+P+".nvmov-st .nvmov-k.ok{background:#E8F1E8 !important;border-color:#CADFCB !important;color:#3F6145 !important}"+P+".nvmov-st .nvmov-k b{font-size:16px !important;line-height:1 !important;margin:0 !important}"+P+".nvmov-st .nvmov-k small{font-size:12px !important;margin:0 !important;white-space:nowrap !important}"+P+".nvmov-seg{display:inline-flex !important;width:auto !important;vertical-align:middle !important;margin:0 0 10px !important}";document.head.appendChild(st);})();
 
 /* ---------- Comprobantes por mail (nervodesigncordoba+mov@gmail.com) → chat #movimientos ---------- */
 ;(function(){

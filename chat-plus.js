@@ -46,6 +46,7 @@
       n.replaceWith(sp);
     });
   }
+  window.__nvFormato = formatear;
   function limpiarPrevia(el){
     var t = el.textContent;
     var nt = t.replace(/\*\*|__|~~|`/g, "").replace(/(^|\s)[*_~]([^*_~\s][^*_~]*)[*_~]/g, "$1$2").replace(/(^|:\s*)(#{1,3}|>)\s+/, "$1");
