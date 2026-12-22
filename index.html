@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797901951266"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797902868408"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -8180,7 +8180,7 @@ const BZHOY=()=>String(new Date().getFullYear());
     const top=el("div","hs-top"); const ys=el("div","seg hs-ys"); Y.forEach(k=>{ const b=el("button",null,k); b.type="button"; b.setAttribute("aria-pressed",k===y); b.onclick=()=>{ S.hsY=k; S.hsQ=""; render(); }; ys.append(b); });
     const vs=el("div","seg hs-vs"); [["res","Resumen"],["min","Minoristas"],["may","Mayoristas"],["fin","Finanzas"]].forEach(([k,l])=>{ const b=el("button",null,l); b.type="button"; b.setAttribute("aria-pressed",k===S.hsV); b.onclick=()=>{ S.hsV=k; S.hsQ=""; S.hsN=150; render(); }; vs.append(b); });
     top.append(ys,vs); list.append(top);
-    list.append(el("p","hs-note","Archivo de lo que estaba en Airtable (backup del 23/10/2026). Es solo para consultar: no se edita."));
+    list.append(el("p","hs-note","Archivo de años anteriores. Es solo para consultar: no se edita."));
     const D=S.hist&&S.hist[y]; if(!D){ hsLoad(y); list.append(el("div","calm","Abriendo el historial de "+y+"…")); for(let i=0;i<3;i++) list.append(el("div","skel")); return; }
     if(D.err||D.vacio){ list.append(el("div","calm",D.err?"No pude abrir el historial. Probá de nuevo.":"No hay historial guardado para "+y+".")); return; }
     if(S.hsV==="res") hsResumen(list,D,y); else if(S.hsV==="fin") hsFin(list,D); else hsLista(list,D,S.hsV);
