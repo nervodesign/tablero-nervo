@@ -242,7 +242,7 @@
     ".mf-d{background:#fff;border:1px solid #EDE4DC;border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:14px;position:sticky;top:12px}",
     ".mf-d h3{margin:0;font-size:20px;font-weight:600}.mf-d .sub{font-size:12.5px;color:#8A7A70}",
     ".mf-d .pr{background:#FBF8F4;border-radius:14px;padding:10px 12px;font-size:13.5px;line-height:1.55;color:#4A3D35;white-space:pre-line}",
-    ".mf-pl{border:1px solid #EFE7DF;border-radius:14px;overflow:hidden}.mf-pl div{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;font-size:13.5px;border-top:1px solid #EFE7DF}.mf-pl div:first-child{border-top:0}.mf-pl .ok{color:#33512D}.mf-pl .big{background:#FBF8F4;font-weight:600}",
+    ".mf-d>*{flex-shrink:0}.mf-pl{border:1px solid #EFE7DF;border-radius:14px;overflow:hidden}.mf-pl div{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;font-size:13.5px;border-top:1px solid #EFE7DF}.mf-pl div:first-child{border-top:0}.mf-pl .ok{color:#33512D}.mf-pl .big{background:#FBF8F4;font-weight:600}",
     ".mf-f{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mf-f label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6B5C53}.mf-f label.w{grid-column:1/-1}",
     ".mf-f select,.mf-f input{border:1px solid #E2D7CD;border-radius:10px;padding:8px 10px;font-size:16px;background:#fff;color:#2B211C;min-height:40px;width:100%}",
     ".mf-seg{display:flex;gap:6px}.mf-seg button{flex:1;border:1px solid #E2D7CD;background:#fff;border-radius:10px;min-height:40px;font-size:13.5px;cursor:pointer;color:#2B211C}.mf-seg button.on{background:#2B211C;color:#FBF8F4;border-color:#2B211C}",
@@ -340,6 +340,7 @@
   }
 
   function detalle(r){
+    setTimeout(function(){ if (window.__nvMiraForm) window.__nvMiraForm(); }, 0);
     var d = h("aside", "mf-d" + (UI.sheet ? " sh" : ""));
     if (!r){ d.append(h("div", "sub", "Todavía no hay pedidos mayoristas en este año.")); return d; }
     var x = h("button", "mf-x", "✕"); x.type = "button"; x.setAttribute("aria-label", "Cerrar"); x.onclick = function(){ UI.sheet = false; repintar(); }; d.append(x);
@@ -376,7 +377,7 @@
     /* recorrido */
     var idx = ORD.findIndex(function(o){ return o[0] === grupo(r); }), ln = h("div", "mf-ln");
     [["Entró el pedido", fCorta(r.fecha) + (r.canal === "WEB" ? " · desde la web" : ""), 0, true],
-     ["Envío definido y pedido mandado", r.envTipo ? envTxt(r) : "", 1, idx >= 1 && idx < 7],
+     [r.envTipo || idx >= 5 || idx < 1 ? "Envío definido y pedido mandado" : "Falta definir el envío", r.envTipo ? envTxt(r) : "", 1, idx >= 1 && idx < 7 && (!!r.envTipo || idx >= 5)],
      ["Seña aprobada por Pau", num(r.sena) > 0 ? plata(r.sena) + " · en Finanzas" : "", 2, num(r.sena) > 0],
      ["En producción", "Luci revisa stock y crea las tareas", 3, idx >= 3 && idx < 7],
      ["Saldo cobrado", /COMPLETO/.test(P) ? "en Finanzas" : "", 5, /COMPLETO/.test(P)],
