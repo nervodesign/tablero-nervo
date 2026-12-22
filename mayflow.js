@@ -155,8 +155,11 @@
     var c0 = Object.assign({}, m.cliente, { mayRef: Object.assign({}, ref, { hecho: true, por: soy(), at: Date.now() }) });
     return sb().from("movimientos").update({ cliente: c0 }).eq("id", m.id).is("cliente->mayRef->hecho", null).select("id").then(function(u){
       if (!u || u.error || !(u.data || []).length) return;
+      /* si algo falla (por ej. se corta internet), se suelta la reserva para que el pago se vuelva a intentar */
+      function soltar(e, n){ return sb().from("movimientos").update({ cliente: m.cliente }).eq("id", m.id).then(function(z){ if (z && z.error) throw z.error; }).catch(function(){ if ((n || 0) < 20) setTimeout(function(){ soltar(null, (n || 0) + 1); }, 15000); }).then(function(){ if (e) throw e; }); }
       /* 2) leo el pedido fresco del servidor y aplico el pago */
       return sb().from("registros").select("data").eq("tabla", "base_may").eq("id", ref.id).then(function(x){
+        if (x && x.error) throw x.error;
         var r = x && x.data && x.data[0] && x.data[0].data; if (!r) return;
         var ya = pagosDe(r);
         var c = {};
@@ -188,7 +191,7 @@
           if (m.estado === "aprobado") toast("✓ " + (ref.t === "sena" ? "Seña" : "Saldo") + " aprobada · " + limpio(r.cliente) + (ref.t === "sena" ? " pasó a Para hacer" : " · pago completo"));
           setTimeout(repintar, 300);
         });
-      });
+      }).then(null, soltar);
     });
   }
   function revisarAprobados(){

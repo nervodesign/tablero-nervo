@@ -525,6 +525,7 @@
     /* Hoy: tarjetas de números blancas con un punto de color */
     X + ".nvh3-kpis .nvk{background:#fff!important;border:1px solid #EEE8E1!important;box-shadow:none!important}",
     X + ".nvh3-kpis .nvk small::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#CC8799}",
+    "@media (max-width:430px){html:not(#b1):not(#b2):not(#b3):not(#b4) body #nvHoy .nvh3-kpis .nvk b{font-size:min(26px,5.5vw);line-height:1.4}}",
     X + ".nvh3-kpis .nvk.k2 small::before{background:#C9A97E}",
     X + ".nvh3-kpis .nvk.k3 small::before{background:" + M + "}",
     X + ".nvh3-kpis .nvk.k4 small::before{background:#77957B}",

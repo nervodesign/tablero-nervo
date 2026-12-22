@@ -79,7 +79,7 @@ html:not(#nv) header.top{position:relative!important}
 }
 /* Hoy: solo lo importante (ventas, tareas, pedidos, ventas por semana, calendario) */
 html:not(#nv) main#list .pz-left > .pz-res,html:not(#nv) main#list .pz-left > .pz-solo,html:not(#nv) main#list .pz-left > .pz-grid,html:not(#nv) main#list .pz-right > .pz-chat,html:not(#nv) main#list > .wg-link{display:none!important}
-html:not(#nv) main#list .hp-hoy > .item:nth-child(n+7){display:none!important}
+html:not(#nv) main#list .hp-hoy:not(.nvtodas) > .item:nth-child(n+7){display:none!important}
 html:not(#nv) .nvh-hero{padding:16px 18px!important}
 html:not(#nv) .nvh-big{font-size:38px!important;margin-top:4px!important}
 html:not(#nv) .nvh-sp{height:54px!important;margin-top:6px!important}

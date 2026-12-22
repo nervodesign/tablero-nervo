@@ -288,7 +288,9 @@ window.__nvCambios = async function(tablas, hasta){
   function g(name, args){ return window.__nvGRun ? window.__nvGRun(name, args) : Promise.reject(new Error("sin Google")); }
   function s(v){ return v == null ? "" : String(v); }
   function limpio(d){ var o = {}; Object.keys(d || {}).forEach(function(k){ if (k !== "_n") o[k] = s(d[k]); }); return o; }
-  function salida(){ var o = {}; TABLAS.forEach(function(t){ o[t] = ((MEM && MEM[t]) || []).map(limpio); }); return o; }
+  var VISTO = {};
+  function salida(){ var o = {}; TABLAS.forEach(function(t){ var M = (MEM && MEM[t]) || []; VISTO[t] = M.slice(); o[t] = M.map(limpio); }); return o; }
+  function visto(t, id){ return (VISTO[t] || []).find(function(x){ return s(x.id) === s(id); }) || null; }
   function guardarLS(){ try { localStorage.setItem(LS, JSON.stringify({ d: MEM, t: Date.now(), h: HASTA, f: FULL })); } catch(e){} }
   function ordenar(L){ L.sort(function(a, b){ return (Number(a._n) || 0) - (Number(b._n) || 0); }); }
 
@@ -358,29 +360,46 @@ window.__nvCambios = async function(tablas, hasta){
      (así un dispositivo con datos viejos no pisa retiros, pagos o cargos que entraron mientras tanto) */
   function fresco(nombre, ids){
     return SB().from("registros").select("id,data,borrado").eq("tabla", nombre).in("id", ids.map(s))
-      .then(function(r){ var o = {}; (r.data || []).forEach(function(x){ if (!x.borrado && x.data) o[s(x.id)] = x.data; }); return o; }, function(){ return {}; });
+      .then(function(r){ if (r.error) throw new Error("No se pudo guardar: " + r.error.message); var o = {}; (r.data || []).forEach(function(x){ if (!x.borrado && x.data) o[s(x.id)] = x.data; }); return o; });
   }
   function lista(v){ try { var x = JSON.parse(v); return Array.isArray(x) ? x : null; } catch(e){ return null; } }
-  function clave(x){ return x && typeof x === "object" && x.id != null && x.id !== "" ? "id:" + x.id : "j:" + JSON.stringify(x); }
-  function unir3(pv, lv, sv){
+  function clave(x){ return x && typeof x === "object" && x.id != null && x.id !== "" ? "id:" + x.id : "j:" + plano(x); }
+  function plano(x){ return JSON.stringify(x, function(k, v){ return typeof v === "string" && v !== "" && String(+v) === v ? +v : v; }); }
+  function igualV(a, b){ return (a && typeof a === "object") || (b && typeof b === "object") ? plano(a) === plano(b) : s(a) === s(b); }
+  function esObj(v){ return !!v && typeof v === "object" && !Array.isArray(v); }
+  /* une dos cambios sobre lo mismo: p = como estaba al abrir, l = lo mío, v = lo último guardado. exacto = lo que la otra borró queda borrado */
+  function unirV(p, l, v, exacto){
+    if (igualV(v, l)) return l; if (igualV(l, p)) return v; if (igualV(v, p)) return l;
+    if (Array.isArray(l) && Array.isArray(v)) return unirLista(Array.isArray(p) ? p : [], l, v, exacto);
+    if (esObj(l) && esObj(v)){ var o = {}, P = esObj(p) ? p : {}; Object.keys(Object.assign({}, v, l)).forEach(function(k){ var x = unirV(P[k], l[k], v[k], exacto); if (x !== undefined) o[k] = x; }); return o; }
+    return l;
+  }
+  function unirLista(P, Lc, Sv, exacto){
+    var mp = {}, ms = {}, ml = {}, out = [], borro = exacto || Lc.length < P.length;
+    P.forEach(function(x){ mp[clave(x)] = x; }); Sv.forEach(function(x){ ms[clave(x)] = x; }); Lc.forEach(function(x){ ml[clave(x)] = 1; });
+    Lc.forEach(function(x){ var k = clave(x), enP = k in mp, enS = k in ms;
+      if (enP && igualV(mp[k], x)){ if (enS) out.push(ms[k]); else if (!borro) out.push(x); }
+      else out.push(enS ? unirV(mp[k], x, ms[k], exacto) : x); });
+    Sv.forEach(function(x){ var k = clave(x); if (ml[k]) return; if (!(k in mp) || !borro) out.push(x); });
+    return out;
+  }
+  window.__nvUnir = { v: unirV, igual: igualV };
+  function objeto(v){ try { var x = JSON.parse(v); return esObj(x) ? x : null; } catch(e){ return null; } }
+  function unir3(pv, lv, sv, exacto){
     pv = s(pv); lv = s(lv); sv = s(sv);
     if (sv === lv) return lv;
     if (lv === pv) return sv;
+    var Lo = objeto(lv), So = objeto(sv); if (Lo && So) return JSON.stringify(unirV(objeto(pv) || {}, Lo, So, exacto));
     var P = lista(pv), Lc = lista(lv), Sv = lista(sv); if (!P || !Lc || !Sv) return lv;
-    var mp = {}, ms = {}, ml = {}, out = [];
-    P.forEach(function(x){ mp[clave(x)] = JSON.stringify(x); }); Sv.forEach(function(x){ ms[clave(x)] = x; }); Lc.forEach(function(x){ ml[clave(x)] = 1; });
-    Lc.forEach(function(x){ var k = clave(x); if (mp[k] !== undefined && mp[k] === JSON.stringify(x)){ if (ms[k] !== undefined || !(Lc.length < P.length)) out.push(ms[k] !== undefined ? ms[k] : x); } else out.push(x); });
-    var borro = Lc.length < P.length; /* solo se toma como borrado si en este dispositivo la lista quedó más corta */
-    Sv.forEach(function(x){ var k = clave(x); if (ml[k]) return; if (mp[k] === undefined || !borro) out.push(x); });
-    return JSON.stringify(out);
+    return JSON.stringify(unirLista(P, Lc, Sv, exacto));
   }
-  function conServidor(nombre, items){
-    if (nombre === "stock" || !items.length) return Promise.resolve(items);
+  function conServidor(nombre, items, base){
+    if (!items.length) return Promise.resolve(items);
     return fresco(nombre, items.map(function(it){ return it.id; })).then(function(SV){
       return items.map(function(it){
-        var sv = SV[s(it.id)], i = fila(nombre, it.id), pr = i >= 0 ? MEM[nombre][i] : null; if (!sv || !pr) return it;
-        var o = {}; Object.keys(it).forEach(function(k){ o[k] = unir3(pr[k], it[k], sv[k]); });
-        Object.keys(sv).forEach(function(k){ if (!(k in it) && s(sv[k]) !== s(pr[k])) o[k] = sv[k]; });
+        var sv = SV[s(it.id)], i = fila(nombre, it.id), pr = visto(nombre, it.id) || (i >= 0 ? MEM[nombre][i] : null); if (!sv || !pr) return it;
+        var o = {}; Object.keys(it).forEach(function(k){ o[k] = base && k in base ? unir3(base[k], it[k], sv[k], true) : unir3(pr[k], it[k], sv[k]); });
+        var mm = i >= 0 ? MEM[nombre][i] : {}; Object.keys(sv).forEach(function(k){ if (!(k in it) && s(sv[k]) !== s(mm[k])) o[k] = sv[k]; });
         if ("cambiado" in it) o.cambiado = it.cambiado; if ("por" in it) o.por = it.por;
         return o;
       });
@@ -388,10 +407,10 @@ window.__nvCambios = async function(tablas, hasta){
   }
   L.guardar = function(a){
     var nombre = a[0], item = a[1] || {};
-    if (TABLAS.indexOf(nombre) < 0) return g("guardar", a);
-    if (item.id == null || item.id === "") return g("guardar", a);
+    if (TABLAS.indexOf(nombre) < 0) return g("guardar", a.slice(0, 2));
+    if (item.id == null || item.id === "") return g("guardar", a.slice(0, 2));
     var fin = item;
-    return tok().then(asegurar).then(function(){ return conServidor(nombre, [item]); }).then(function(F){ fin = F[0]; var n = mezclar(nombre, fin); return subir(nombre, [n]); })
+    return tok().then(asegurar).then(function(){ return conServidor(nombre, [item], a[2]); }).then(function(F){ fin = F[0]; var n = mezclar(nombre, fin); return subir(nombre, [n]); })
       .then(function(){ guardarLS(); copiaGoogle("guardar", [nombre, fin]); return salida(); });
   };
   L.guardarVarios = function(a){
@@ -409,13 +428,27 @@ window.__nvCambios = async function(tablas, hasta){
         .then(function(r){ if (r.error) throw new Error("No se pudo borrar: " + r.error.message); });
     }).then(function(){ guardarLS(); copiaGoogle("borrar", a); return salida(); });
   };
+  /* stock: suma o resta sobre lo último guardado. Si otro lo cambió en el medio, vuelve a leer y prueba de nuevo */
+  var FILA_ST = {};
   L.ajustarStock = function(a){
-    var id = s(a[0]), delta = Number(a[1]) || 0, por = a[2], cambiado = a[3];
-    return tok().then(asegurar).then(function(){
-      var i = fila("stock", id); if (i < 0) return g("ajustarStock", a);
-      var r = MEM.stock[i], n = mezclar("stock", { id: id, cantidad: String(Math.max(0, (Number(r.cantidad) || 0) + delta)), cambiado: s(cambiado || Date.now()), por: s(por || "") });
-      return subir("stock", [n]).then(function(){ guardarLS(); copiaGoogle("ajustarStock", a); return salida(); });
-    });
+    var id = s(a[0]), delta = Number(a[1]) || 0, por = s(a[2] || ""), cambiado = s(a[3] || Date.now());
+    function intento(n){
+      return SB().from("registros").select("data,actualizado,borrado").eq("tabla", "stock").eq("id", id).maybeSingle().then(function(r){
+        if (r.error) throw new Error("No se pudo guardar: " + r.error.message);
+        if (!r.data || r.data.borrado || !r.data.data) throw new Error("Ese producto ya no está en el stock");
+        var d = Object.assign({}, r.data.data, { cantidad: String(Math.max(0, (Number(r.data.data.cantidad) || 0) + delta)), cambiado: cambiado, por: por });
+        var q = SB().from("registros").update({ data: d, actualizado: new Date().toISOString(), por: por }).eq("tabla", "stock").eq("id", id);
+        q = r.data.actualizado ? q.eq("actualizado", r.data.actualizado) : q.is("actualizado", null);
+        return q.select("id").then(function(z){
+          if (z.error) throw new Error("No se pudo guardar: " + z.error.message);
+          if (!(z.data || []).length){ if (n >= 7) throw new Error("No se pudo guardar, probá de nuevo"); return new Promise(function(ok){ setTimeout(ok, 80 + Math.random() * 160 * (n + 1)); }).then(function(){ return intento(n + 1); }); }
+          var i = fila("stock", id); if (i >= 0) MEM.stock[i] = d; else MEM.stock.push(d);
+          guardarLS(); copiaGoogle("ajustarStock", a); return salida();
+        });
+      });
+    }
+    function ir(){ return tok().then(asegurar).then(function(){ return intento(0); }); }
+    var p = (FILA_ST[id] || Promise.resolve()).then(ir, ir); FILA_ST[id] = p; p.then(null, function(){}); return p;
   };
   window.__nvLocal = L;
 
@@ -1649,7 +1682,7 @@ setInterval(chips,800);(window.__nvBaseP = window.__nvBaseP || []).push([22,chip
   function mejorar(s){
     if (s.dataset.nvrd) return; s.dataset.nvrd = "1";
     var pn = s.closest(".ob2-pn"), ti = pn && pn.querySelector(".ob2-ti"), S = window.__nv && window.__nv.S;
-    var t = ti && S && (S.tareas || []).filter(function(x){ return x.titulo === ti.value; })[0];
+    var t = ti && S && (S.tareas || []).filter(function(x){ return pn.dataset.tid ? String(x.id) === pn.dataset.tid : x.titulo === ti.value; })[0];
     var actual = t && /^dias:/.test(t.rep || "") ? t.rep : "";
     var fila = document.createElement("div"); fila.className = "nvrd";
     var lab = s.closest("label"); (lab || s).insertAdjacentElement("afterend", fila);

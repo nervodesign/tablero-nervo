@@ -47,6 +47,20 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   } };
   document.addEventListener("visibilitychange", function(){ if (document.hidden) OCULTA = Date.now(); else if (OCULTA && Date.now() - OCULTA > 30e3) ULTC = 0; });
   function upsertLocal(row){ var i = ROWS.findIndex(function(x){ return x.id === row.id; }); if (i >= 0) ROWS[i] = Object.assign({}, ROWS[i], row); else ROWS.unshift(row); }
+  /* ¿ya lo aprobó alguien desde otro dispositivo? (se mira en la base antes de cargar plata o ventas) */
+  function yaCargado(row){
+    return SB.from("movimientos").select("estado,cargado,aprobado_por,aprobado_at").eq("id", row.id).then(function(x){
+      if (x.error) throw x.error; var d = x.data && x.data[0]; if (!d) throw new Error("Este movimiento ya no está.");
+      if (d.cargado){ Object.assign(row, d); return d.cargado; }
+      if (d.estado === "descartado" && row.estado !== "descartado"){ Object.assign(row, d); pintar(); throw new Error("Lo descartaron desde otro dispositivo."); }
+      return null;
+    });
+  }
+  /* igual que guardar, pero si falla vuelve atrás y avisa a quien lo llamó */
+  function guardarFirme(row, campos){
+    var c = Object.assign({}, campos, { cambiado: new Date().toISOString(), cambiado_por: SOY });
+    return SB.from("movimientos").update(c).eq("id", row.id).then(function(r){ if (r.error) throw r.error; Object.assign(row, c); pintar(); });
+  }
   function guardar(row, campos){
     Object.assign(row, campos, { cambiado: new Date().toISOString(), cambiado_por: SOY });
     pintar();
@@ -358,7 +372,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   }
   function cargarFinanzas(r){
     var hoja = r.por === "pau" ? "fin_pau" : "fin_euge";
-    var id = "mov" + r.id + "x" + Date.now().toString(36);
+    var id = "mov" + r.id; /* siempre el mismo: si se aprueba dos veces, es la misma fila */
     var fecha = r.fecha || diaDe(r.msg_at || r.creado);
     var monto = Math.abs(Number(r.monto) || 0), total = signoDe(r) === "-" ? -monto : monto;
     var esV = /^venta:/.test(r.msg_id || "");
@@ -509,9 +523,10 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
       ok.onclick = function(){
         if (faltan().length) return;
         RECIEN[r.id] = 1; ok.disabled = true; des.disabled = true; ok.textContent = "Cargando…";
-        cargarFinanzas(r).then(function(idFin){
-          return guardar(r, { estado: "aprobado", aprobado_por: SOY, aprobado_at: new Date().toISOString(), cargado: "fin_" + r.por + ":" + idFin });
+        yaCargado(r).then(function(ya){ if (ya){ pintar(); throw { ya: 1 }; } return cargarFinanzas(r); }).then(function(idFin){
+          return guardarFirme(r, { estado: "aprobado", aprobado_por: SOY, aprobado_at: new Date().toISOString(), cargado: "fin_" + r.por + ":" + idFin });
         }).then(function(){ toast("Cargado en Finanzas " + NOM[r.por] + "."); }, function(e){
+          if (e && e.ya){ toast("Ya estaba aprobado: no se cargó de nuevo."); return; }
           ok.disabled = false; des.disabled = false; ok.textContent = "✓ Aprobar"; toast("No se pudo cargar en Finanzas: " + String(e && e.message || e));
         });
       };
@@ -627,11 +642,12 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     return SB.from("movimientos").insert({ msg_id: "venta:" + v.id, msg_at: new Date().toISOString(), autor: SOY, texto: "Venta " + (v.num || "") + " · " + (v.cliente || ""), adj: [],
       tipo: "venta", signo: "ingreso", monto: f.total || monto, fecha: f.fecha || v.fecha || null, por: q, cuenta: q, contraparte: f.concepto || ("Venta #" + (v.num || "") + " · " + (v.cliente || "")),
       concepto: f.notas || null, cat: f.cat || catVenta(v.metodo, v.fact), falta: [], estado: "pendiente" }).select().then(function(r){
-      if (r.error && !/duplicate|23505/i.test(r.error.message + r.error.code)) throw r.error; if (r.data && r.data[0]){ upsertLocal(r.data[0]); return r.data[0]; } return null;
+      if (r.error && !/duplicate|23505/i.test(r.error.message + r.error.code)) throw r.error; if (r.data && r.data[0]){ upsertLocal(r.data[0]); return r.data[0]; }
+      return SB.from("movimientos").select("*").eq("msg_id", "venta:" + v.id).then(function(z){ var y = z.data && z.data[0]; if (!y || y.estado === "descartado") return null; upsertLocal(y); return y; });
     }).then(function(row){
       /* al aprobar la venta, el cobro entra directo en Finanzas (un solo paso) */
       if (!row || !row.por || !Number(row.monto) || row.cargado) return row;
-      return cargarFinanzas(row).then(function(idFin){ return guardar(row, { estado: "aprobado", aprobado_por: SOY, aprobado_at: new Date().toISOString(), cargado: "fin_" + row.por + ":" + idFin }); }).then(function(){ return row; });
+      return cargarFinanzas(row).then(function(idFin){ return guardarFirme(row, { estado: "aprobado", aprobado_por: SOY, aprobado_at: new Date().toISOString(), cargado: "fin_" + row.por + ":" + idFin }); }).then(function(){ return row; });
     });
   }
   function aprobarVenta(it){
@@ -642,16 +658,18 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     var dest = DEST[it.id] || "PARA HACER";
     var paso, conFin = FIN[it.id] !== false;
     if (it.src === "web"){
-      paso = new Promise(function(ok, mal){ google.script.run.withSuccessHandler(ok).withFailureHandler(mal).baseGuardarVarios("base_min", [{ id: v.id, env: dest, cobrado: v.cobrado || "", cambiado: Date.now(), por: SOY }]); })
-        .then(function(){ v.env = dest; return conFin ? crearPlata(v, finFinal(it)) : null; });
+      paso = Promise.resolve(conFin ? crearPlata(v, finFinal(it)) : null)
+        .then(function(){ return new Promise(function(ok, mal){ google.script.run.withSuccessHandler(ok).withFailureHandler(mal).baseGuardarVarios("base_min", [{ id: v.id, env: dest, cobrado: v.cobrado || "", cambiado: Date.now(), por: SOY }]); }); })
+        .then(function(){ v.env = dest; });
     } else {
-      var id = "min" + Date.now(), num = v.num || proxNumWhats();
+      var id = "minmov" + it.mov.id, pre = baseMin().find(function(z){ return z.id === id; }), num = v.num || (pre && pre.num) || proxNumWhats();
       var fila = { id: id, num: num, venta: num, env: dest, prods: v.prods || "[]", cant: v.cant || "", obs: v.obs || "", fecha: v.fecha || diaDe(Date.now()), cliente: v.cliente, datos: v.datos || "",
         etq: "[]", suc: v.suc || "", cobrado: v.cobrado || "", facturar: v.facturar || v.cobrado || "", costoEnv: "0", pago: "Finalizado", metodo: v.metodo || "[]", menv: v.menv || "", tipo: v.tipo || "",
         cobro: v.cobro || "[]", fact: v.fact || "", web: "", creado: Date.now(), cambiado: Date.now(), por: SOY };
-      paso = new Promise(function(ok, mal){ google.script.run.withSuccessHandler(ok).withFailureHandler(mal).baseGuardarVarios("base_min", [fila]); })
-        .then(function(){ baseMin().push(fila); return guardar(it.mov, { estado: "aprobado", aprobado_por: SOY, aprobado_at: new Date().toISOString(), cargado: "base_min:" + id }); })
-        .then(function(){ return conFin ? crearPlata(Object.assign({}, fila), finFinal(it)) : null; });
+      paso = yaCargado(it.mov).then(function(ya){ if (ya){ pintar(); throw new Error("ya estaba aprobada desde otro dispositivo"); }
+        return new Promise(function(ok, mal){ google.script.run.withSuccessHandler(ok).withFailureHandler(mal).baseGuardarVarios("base_min", [fila]); }); })
+        .then(function(){ if (!baseMin().some(function(z){ return z.id === id; })) baseMin().push(fila); return conFin ? crearPlata(Object.assign({}, fila), finFinal(it)) : null; })
+        .then(function(){ return guardarFirme(it.mov, { estado: "aprobado", aprobado_por: SOY, aprobado_at: new Date().toISOString(), cargado: "base_min:" + id }); });
     }
     return paso.then(function(){ toast(conFin ? "Venta aprobada: pasó a Ventas minoristas · " + dest + " y se cargó en Finanzas " + (NOM[quienDeCobro(v.cobro)] || "") + "." : "Venta aprobada: pasó a Ventas minoristas · " + dest + " (sin Finanzas)."); pintar(); });
   }
@@ -939,7 +957,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
       var f = faltan(), conSena = Number(m.sena) > 0;
       ok.disabled = !!f.length;
       msg.classList.toggle("mal", !!f.length);
-      msg.textContent = f.length ? "Falta " + f.join(" y ") : (conSena ? "Al aprobar pasa a Mayoristas, y la seña queda abajo para aprobar en Finanzas " + (m.cobra === "pau" ? "Pau" : "Euge") + "." : "Al aprobar pasa a Mayoristas (sin seña).");
+      msg.textContent = f.length ? "Falta " + f.join(" y ") : (conSena ? "Al aprobar pasa a Mayoristas, y la seña entra en Finanzas " + (m.cobra === "pau" ? "Pau" : "Euge") + "." : "Al aprobar pasa a Mayoristas (sin seña).");
       cl.classList.toggle("falta", !m.cliente);
       qu.disabled = !conSena; qu.classList.toggle("falta", conSena && !m.cobra);
       lqu.style.opacity = conSena ? "" : ".55";
@@ -948,16 +966,17 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     revisar();
     ok.onclick = function(e){
       if (faltan().length) return; ok.disabled = true; des.disabled = true; ok.textContent = "Guardando…";
-      var total = Number(m.total) || 0, sena = Math.min(Number(m.sena) || 0, total), now = Date.now(), id = "may" + now;
+      var total = Number(m.total) || 0, sena = Math.min(Number(m.sena) || 0, total), now = Date.now(), id = "maymov" + it.mov.id;
       var fila = { id: id, fecha: m.fecha, cliente: m.cliente, pedido: m.pedido, sena: sena ? String(sena) : "", saldo: String(total - sena), limite: m.limite,
         estado: JSON.stringify(["PARA HACER"]), pago: JSON.stringify(sena >= total ? ["COMPLETO"] : sena > 0 ? ["SÓLO SEÑA"] : ["NO ABONADO"]),
         cobrado: JSON.stringify(sena > 0 ? [m.cobra === "pau" ? "PAU" : "EUGE"] : []), canal: m.canal || "", facturas: m.facturas, obs: "", orden: "", at: "", creado: String(now), cambiado: String(now), por: SOY };
-      new Promise(function(res, mal){ google.script.run.withSuccessHandler(res).withFailureHandler(mal).baseGuardarVarios("base_may", [fila]); })
-        .then(function(){ return guardar(it.mov, { estado: "aprobado", aprobado_por: SOY, aprobado_at: new Date().toISOString(), cargado: "base_may:" + id }); })
+      yaCargado(it.mov).then(function(ya){ if (ya){ pintar(); throw new Error("ya estaba aprobada desde otro dispositivo"); }
+        return new Promise(function(res, mal){ google.script.run.withSuccessHandler(res).withFailureHandler(mal).baseGuardarVarios("base_may", [fila]); }); })
         .then(function(){ if (!(sena > 0)) return null;
           return crearPlata({ id: id, num: "MAY", cliente: m.cliente, cobro: JSON.stringify([m.cobra === "pau" ? "PAU" : "EUGE"]), cobrado: String(sena), fecha: m.fecha },
             { cat: m.facturas === "si" ? "1.7 VENTA MAY. FACTURADA" : "1.6 VENTA MAY. NO FACTURADA", total: sena, fecha: m.fecha, concepto: (sena >= total ? "Venta mayorista · " : "Seña mayorista · ") + m.cliente }); })
-        .then(function(){ toast("Listo: pasó a Mayoristas" + (sena > 0 ? ". La seña quedó abajo para aprobar en Finanzas." : ".")); pintar(); },
+        .then(function(){ return guardarFirme(it.mov, { estado: "aprobado", aprobado_por: SOY, aprobado_at: new Date().toISOString(), cargado: "base_may:" + id }); })
+        .then(function(){ toast("Listo: pasó a Mayoristas" + (sena > 0 ? " y la seña se cargó en Finanzas." : ".")); pintar(); },
               function(er){ ok.disabled = false; des.disabled = false; ok.textContent = "✓ Aprobar como mayorista"; toast("No se pudo aprobar: " + (er && er.message || er)); });
     };
     return w;
@@ -986,7 +1005,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   function filaVenta0(it){
     var v = it.row, w = h("div", "nvmov-it"), f = h("div", "nvmov-tr nvmov-vr");
     var ck = h("input"); ck.type = "checkbox"; ck.className = "nvmov-ck"; ck.title = "Aprobar venta";
-    ck.onchange = function(){ if (!ck.checked) return; ck.disabled = true; aprobarVenta(it).catch(function(e){ ck.checked = false; ck.disabled = false; if (e) toast("No se pudo aprobar: " + (e.message || e)); }); };
+    ck.onchange = function(){ if (!ck.checked) return; ck.disabled = true; aprobarVenta(it).catch(function(e){ ck.checked = false; ck.disabled = false; if (ck.__bv){ ck.__bv.disabled = false; ck.__bv.textContent = "✓ Aprobar"; } if (e) toast("No se pudo aprobar: " + (e.message || e)); }); };
     var ckw = h("label", "nvmov-ckw"); ckw.append(ck, h("i"));
     var refrescar = function(){};
     var nu = h("div", "nvmov-num"); var nui = inp(v.num, it.src === "web" ? "" : "WHATS / INSTA", "up", function(x){ guardarVenta(it, { num: x, venta: x }); refrescar(); });
@@ -1038,7 +1057,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
       [[lfCon, "concepto"], [lfFe, "fecha"], [lfCat, "cat"], [lfTot, "total"], [lfNot, "notas"]].forEach(function(z){ z[0].classList.toggle("ed", o[z[1]] != null); });
       lfVol.hidden = !Object.keys(o).length;
     }
-    var bv = h("button", "nvmov-ok", "✓ Aprobar"); bv.type = "button"; bv.onclick = function(){ ck.checked = true; ck.dispatchEvent(new Event("change")); };
+    var bv = h("button", "nvmov-ok", "✓ Aprobar"); bv.type = "button"; bv.onclick = function(){ if (ck.disabled) return; ck.checked = true; ck.__bv = bv; bv.disabled = true; bv.textContent = "Aprobando…"; ck.dispatchEvent(new Event("change")); };
     sub.append(fa, fw, lf);
     /* el mensaje original ya se ve en el chat de al lado: no se repite acá */
     if (v.cobrado && v.facturar && Number(v.cobrado) && Math.abs(Number(v.cobrado) - Number(v.facturar)) > 1) sub.append(h("span", "nvmov-al", "Cobrado distinto de lo a facturar"));

@@ -115,7 +115,7 @@
     if (sh.__tp) return; sh.__tp = 1;
     var h = sh.querySelector("h2"), editing = h && /Editar/.test(h.textContent);
     var tit = sh.querySelector("#f-titulo"), it = null;
-    if (editing && tit) it = (S().tareas || []).find(function(t){ return t.titulo === tit.value; }) || null;
+    if (editing && tit) it = (S().tareas || []).find(function(t){ return sh.dataset.tid ? String(t.id) === sh.dataset.tid : t.titulo === tit.value; }) || null;
     var val = { obj: (it && it.obj) || "", prio: (it && it.prio) || "media" };
     var sel = el("select"); sel.style.cssText = "border:1px solid #E6DCD2;border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;background:#fff;color:#3B2418";
     var o0 = el("option", null, "Sin objetivo"); o0.value = ""; sel.append(o0);
@@ -135,7 +135,7 @@
         if (!t){ if (++intentos < 20) setTimeout(buscar, 400); return; }
         if ((t.obj || "") === val.obj && (t.prio || "media") === val.prio) return;
         t.obj = val.obj; t.prio = val.prio;
-        if (window.__nvLocal && window.__nvLocal.guardar) window.__nvLocal.guardar(["tareas", Object.assign({}, t, { obj: val.obj, prio: val.prio, cambiado: Date.now() })]).catch(function(){});
+        if (window.__nvLocal && window.__nvLocal.guardar) window.__nvLocal.guardar(["tareas", { id: t.id, obj: val.obj, prio: val.prio, cambiado: Date.now(), por: S().soy || "" }]).catch(function(){});
       })();
     }, true);
   }

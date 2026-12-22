@@ -96,7 +96,7 @@
   function txt(v){ if (v == null) return ""; if (Array.isArray(v)) return v.map(txt).filter(Boolean).join(", "); if (typeof v === "object") return txt(v.nombre || v.n || v.prod || v.producto || ""); return String(v); }
   function kanban(g){
     var S = window.__nv && window.__nv.S, B = S && S.bzData && S.bzData.min; if (!B) return;
-    var mes = new Date().toISOString().slice(0, 7), R = B.filter(function(r){ return !/ARCHIVADO/i.test(r.env || ""); });
+    var _h = new Date(), mes = _h.getFullYear() + "-" + String(_h.getMonth() + 1).padStart(2, "0"), R = B.filter(function(r){ return !/ARCHIVADO/i.test(r.env || ""); });
     var cols = KB.map(function(k){ return R.filter(function(r){ return k[1].test(r.env || ""); }); });
     try { var CHV = (window.__nvVentasChat && window.__nvVentasChat()) || []; if (CHV.length) cols[0] = cols[0].concat(CHV); } catch(e){}
     var env = R.filter(function(r){ return /ENVIADO|RETIRADO/i.test(r.env || "") && String(r.fecha || "").slice(0, 7) === mes; }).length;

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797912529043"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797945357659"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -2855,7 +2855,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
     });
   }
   function parseArr(v){ if(Array.isArray(v)) return v; try{ const a=JSON.parse(v||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
-  function normPed(x){ return {id:x.id||newId(), orden:x.orden||"", total:Number(x.total)||0, vence:x.vence||"", nota:x.nota||"", pagos:parseArr(x.pagos).map(y=>Object.assign({},y,{monto:Number(y.monto)||0})), estado:x.estado||"", detalle:x.detalle||"", fecha:x.fecha||"", retiro:x.retiro||"", retiroOk:!!x.retiroOk}; }
+  function normPed(x){ return Object.assign({},x,{id:x.id||newId(), orden:x.orden||"", total:Number(x.total)||0, vence:x.vence||"", nota:x.nota||"", pagos:parseArr(x.pagos).map(y=>Object.assign({},y,{monto:Number(y.monto)||0})), estado:x.estado||"", detalle:x.detalle||"", fecha:x.fecha||"", retiro:x.retiro||"", retiroOk:!!x.retiroOk}); }
   function norm(d){
     d.tareas = (d.tareas||[]).map(t=>Object.assign({}, t, {creado:+t.creado||0, cambiado:+t.cambiado||0}));
     d.objOk = Array.isArray(d.objetivos);
@@ -2885,7 +2885,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
   }
   function normTej(t){
     const enc=parseArr(t.encargos).map(e=>{ const o=Object.assign({que:"",estado:"llevar",fecha:"",nota:"",cambiado:0,retiros:[]},e,{id:e.id||newId(),cant:Number(e.cant)||0});
-      o.retiros=parseArr(o.retiros).map(r=>({cant:Number(r.cant)||0,fecha:r.fecha||""}));
+      o.retiros=parseArr(o.retiros).map(r=>Object.assign({},r,{cant:Number(r.cant)||0,fecha:r.fecha||""}));
       if(o.estado==="retirado"){ if(!o.retiros.length) o.retiros=[{cant:o.cant,fecha:o.retirado||""}]; o.estado="curso"; }
       return o; });
     return {id:t.id, nombre:t.nombre||"", alias:t.alias||"", nota:t.nota||"", encargos:enc, tipo:t.tipo||"tejedora",
@@ -3123,7 +3123,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
     let t=it.fecha?(d===0?"Hoy":d===1?"Mañana":d===-1?"Ayer":fmtShort(it.fecha).slice(0,5)):""; if(m.h) t=(t?t+" ":"")+m.h;
     return el("span","tt-when"+(!done&&d!==null&&d<0?" late":!done&&d===0?" today":""), t); }
   function taskCard(it){
-    const done = it.estado==="hecha"; const m=tmDe(it.id);
+    const done = tarLista(it); const m=tmDe(it.id);
     const c=el("div","item tt"+(done?" done":"")+(m.imp&&!done?" tt-imp":"")+(isNew(it)?" is-new":""));
     const chk=el("button","check"); chk.type="button";
     chk.setAttribute("aria-label", done ? "Marcar como pendiente" : "Marcar como hecha");
@@ -3135,6 +3135,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
     const meta=el("div","tt-m");
     if(m.imp&&!done) meta.append(el("span","tt-chip tt-c-imp","⚑ Importante"));
     const w=tmWhen(it,done); if(w) meta.append(w);
+    if(window.__nvRR&&__nvRR(it)) meta.append(el("span","tt-chip","↻ "+__nvRTxt(it)));
     if(it.estado==="haciendo") meta.append(el("span","tt-chip tt-c-doing","En curso"));
     (m.etq||[]).forEach(e=>meta.append(el("span","tt-chip",e)));
     if(it.resp&&it.resp!=="ambas") meta.append(el("span","tt-who "+it.resp,(NAMES[it.resp]||it.resp)));
@@ -3203,7 +3204,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
     b.append(acts);
     return b;
   }
-  function saveTej(t, patch){ return write("tejedoras", Object.assign({id:t.id, cambiado:Date.now(), por:S.soy}, patch)); }
+  function saveTej(t, patch){ return write("tejedoras", Object.assign({id:t.id, cambiado:Date.now(), por:S.soy}, patch), t); }
   
   function tcCuenta(t){
     const cargos=t.cargos.map((y,i)=>({y,i,used:false}));
@@ -3777,7 +3778,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
   function openTejSheet(t,tipo){ if(!t && !tipo && S.tejView==="hrs") tipo="empleado"; ensureMe().then(ok=>{ if(ok) tejSheet(t,tipo); }); }
   function tejSheet(t,tipo){
     const editing=!!t; tipo=editing?t.tipo:(tipo||"tejedora"); const qn=tipo==="empleado"?"empleado":"tejedora";
-    const {sh,close}=sheetShell(editing?"Editar "+qn:(qn==="empleado"?"Nuevo empleado":"Nueva tejedora"));
+    const foto=fotoDe(t); const {sh,close}=sheetShell(editing?"Editar "+qn:(qn==="empleado"?"Nuevo empleado":"Nueva tejedora"));
     const main=inp("f-tnom","text",editing?t.nombre:"",qn==="empleado"?"Ej: Damián":"Ej: Laura"); main.required=true; sh.append(fld("Nombre",main));
     sh.append(fld("Alias / CBU para pagarle",inp("f-talias","text",editing?t.alias:"","Ej: laura.tejidos.mp")));
     sh.append(fld("Nota (opcional)",inp("f-tnt","text",editing?t.nota:"","Teléfono, dirección, lo que sirva")));
@@ -3786,7 +3787,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
       ev.preventDefault(); const nombre=$("#f-tnom").value.trim(); if(!nombre) return;
       const now=Date.now(); const data={id:editing?t.id:newId(), nombre, alias:$("#f-talias").value.trim(), nota:$("#f-tnt").value.trim(), cambiado:now, por:S.soy};
       if(!editing){ data.creado=now; data.encargos=[]; data.cargos=[]; data.pagos=[]; data.horas=[]; data.tipo=tipo; }
-      close(); if(await write("tejedoras",data)){ if(!editing){ S.openTej.add(data.id); render(); } toast(editing?"Guardado.":(qn==="empleado"?"Empleado agregado.":"Tejedora agregada.")); }
+      close(); if(await write("tejedoras",data,foto)){ if(!editing){ S.openTej.add(data.id); render(); } toast(editing?"Guardado.":(qn==="empleado"?"Empleado agregado.":"Tejedora agregada.")); }
     });
     setTimeout(()=>main.focus(),50);
   }
@@ -3877,7 +3878,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
     const recs = S.recordatorios.filter(x=>x.estado!=="hecho");
     const recHoy = recs.filter(x=>{ const d=daysUntil(x.fecha); return d===null || d<=0; });
     const recProx = recs.filter(x=>{ const d=daysUntil(x.fecha); return d!==null && d>0 && d<=7; }).sort((a,b)=>a.fecha<b.fecha?-1:1);
-    const tarHoy = S.tareas.filter(t=>t.estado!=="hecha" && t.fecha && daysUntil(t.fecha)<=0).sort(byDue);
+    const tarHoy = S.tareas.filter(t=>window.__nvRR&&__nvRR(t) ? __nvRH(t)&&!tarLista(t) : t.estado!=="hecha" && t.fecha && daysUntil(t.fecha)<=0).sort(byDue);
     const pagos=[]; S.proveedores.forEach(p=>p.pedidos.forEach(x=>{ if(pedDone(x)||!x.vence) return; const d=daysUntil(x.vence); if(d<=7) pagos.push({p,x,d}); }));
     pagos.sort((a,b)=>a.d-b.d);
     const low = S.stock.filter(isLow).sort((a,b)=>(a.producto||"").localeCompare(b.producto||""));
@@ -4095,7 +4096,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
   }catch(e){ console.error(e); } }
   function hpCard(cls,ic,titulo,der){ const c=el("div","hp-card "+(cls||"")); const h=el("div","hp-h"); h.append(hpIc(ic), el("b",null,titulo)); if(der) h.append(el("span",null,der)); c.append(h); return c; }
   function hpPipe(row){ const B=S.bzData&&S.bzData.min; if(!B){ try{ if(typeof bzLoad==="function"&&!S.bzBusy) bzLoad(); }catch(e){} if(!S._hpBzW){ S._hpBzW=setInterval(()=>{ if(S.bzData||S.bzErr){ clearInterval(S._hpBzW); S._hpBzW=null; if(S.bzData&&S.tab==="hoy") render(); } },1500); } return; }
-    const mes=new Date().toISOString().slice(0,7); const R=B.filter(r=>!/ARCHIVADO/i.test(r.env||""));
+    const mes=todayStr().slice(0,7); const R=B.filter(r=>!/ARCHIVADO/i.test(r.env||""));
     const st=[["Por revisar",/REVISAR/i,"#F0D9C6"],["Para hacer",/PARA HACER/i,"#E7C9CF"],["En proceso",/PROCESO/i,"#E2D9EE"],["Para embalar",/EMBALAR/i,"#D3DFEA"],["Listo",/LISTO/i,"#D3E2CB"],["Enviados este mes",/ENVIADO|RETIRADO/i,"#EDE5DB"]];
     const n=st.map(([l,rx])=>R.filter(r=>rx.test(r.env||"")&&(!/ENVIADO|RETIRADO/i.test(l)||String(r.fecha||"").slice(0,7)===mes)).length);
     const act=n.slice(0,5).reduce((a,b)=>a+b,0); if(!act&&!n[5]) return;
@@ -4120,7 +4121,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
     cw.forEach((v,i)=>{ if(i+1>cur) { bx.append(col(0,0,String(MESN[mm]).slice(0,3)+" "+(i+1),"fut",i+4)); return; } bx.append(col(v,cq[i],String(MESN[mm]).slice(0,3)+" "+(i+1),i+1===cur?"now":"cur",i+4)); });
     c.append(bx); row.append(c); }
   function hpHoyCard(list,D,anim){ const pend=D.recHoy.length+D.tarHoy.length; const hoy=todayStr(); const ymd=ms=>{ const d=new Date(Number(ms)); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
-    const done=(S.tareas||[]).filter(t=>t.estado==="hecha"&&t.cambiado&&ymd(t.cambiado)===hoy).length; const tot=pend+done;
+    const done=(S.tareas||[]).filter(t=>window.__nvRR&&__nvRR(t) ? tarLista(t) : t.estado==="hecha"&&t.cambiado&&ymd(t.cambiado)===hoy).length; const tot=pend+done;
     const c=hpCard("hp-hoy","hoy","Tareas de hoy",pend?(pend===1?"te queda 1":"te quedan "+pend):"todo listo");
     const top=el("div","hp-hoytop"); const C=163.4; const off=tot?C*(1-done/tot):C; const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 64 64"); s.setAttribute("class","hp-ring"+(anim?" an":"")); s.style.setProperty("--off",String(off)); s.innerHTML='<circle cx="32" cy="32" r="26" class="bg"/><circle cx="32" cy="32" r="26" class="fg" style="stroke-dashoffset:'+(anim?C:off)+'"/><text x="32" y="37" text-anchor="middle">'+(tot?Math.round(done/tot*100):100)+'%</text>';
     const tx=el("div","hp-hoytx"); tx.append(el("b",null,tot?(done+" de "+tot+" hechas"):"Nada para hoy"), el("small",null,pend?"Son las tareas y recordatorios que vencen hoy o están atrasados. Tocá el círculo de cada una cuando la termines.":"No hay nada vencido ni para hoy.")); top.append(s,tx); const hh=c.querySelector(".hp-h"); const der=hh&&hh.lastElementChild; if(der&&der.tagName==="SPAN"&&!der.classList.contains("hp-ic")) der.remove(); if(hh) hh.append(top); else c.append(top); list.append(c);
@@ -4184,7 +4185,9 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
     if(!D.recHoy.length && !D.tarHoy.length && !D.pagos.length && !D.low.length && !hoyExtraN()){
       list.append(el("div","calm","Todo tranquilo por hoy: no hay nada vencido ni urgente."));
     }
-    { const hc=hpHoyCard(list,D,hpA); D.recHoy.forEach(x=>hc.append(recCard(x))); D.tarHoy.forEach(t=>hc.append(taskCard(t))); }
+    { const hc=hpHoyCard(list,D,hpA); D.recHoy.forEach(x=>hc.append(recCard(x))); D.tarHoy.forEach(t=>hc.append(taskCard(t)));
+      const nh=D.recHoy.length+D.tarHoy.length, faltan=nh-5;
+      if(faltan>0){ const bv=el("button","nvp-ver nv-hoyver"); bv.type="button"; const pinta=()=>{ hc.classList.toggle("nvtodas",!!S.hoyTodas); bv.textContent=S.hoyTodas?"Ver menos":faltan===1?"Ver la que falta":"Ver las "+faltan+" que faltan"; }; bv.onclick=()=>{ S.hoyTodas=!S.hoyTodas; pinta(); }; pinta(); hc.append(bv); } }
     try{ hpBloque(list,hpA); }catch(e){ console.error(e); }
     if(D.pagos.length){
       hoyHead(list,"Pagos de esta semana",D.pagos.length,"Ver A pagar",()=>setTab("proveedores"));
@@ -4247,7 +4250,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
   function recSheet(it){
     const editing=!!it;
     const st=Object.assign({texto:"",fecha:todayStr(),repetir:"no",resp:S.soy||"ambas",nota:""}, it||{});
-    const {sh,close}=sheetShell(editing?"Editar recordatorio":"Nuevo recordatorio");
+    const foto=fotoDe(it); const {sh,close}=sheetShell(editing?"Editar recordatorio":"Nuevo recordatorio");
     const main=inp("f-rtexto","text",st.texto,"Ej: Llamar al vidriero"); main.required=true;
     sh.append(fld("¿Qué hay que recordar?",main));
     sh.append(fld("¿Cuándo?",inp("f-rfecha","date",st.fecha)));
@@ -4273,7 +4276,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
       const data={id:editing?it.id:newId(), texto, fecha, repetir:rep, resp:st.resp, nota:$("#f-rnota").value.trim(), estado:"pendiente", cambiado:now, por:S.soy};
       if(!editing) data.creado=now;
       close();
-      if(!(await write("recordatorios",data))) return;
+      if(!(await write("recordatorios",data,foto))) return;
       if(!editing) toastWA(NAMES[S.soy]+" agregó un recordatorio: "+texto+(data.fecha?" ("+fmtDate(data.fecha)+")":"")+(repLabel(data.repetir)?" · "+repLabel(data.repetir).toLowerCase():""), "Recordatorio agregado");
       else toast("Guardado.");
     });
@@ -4373,7 +4376,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
   function stockSheet(it){
     const editing=!!it;
     const st=Object.assign({producto:"",categoria:"",cantidad:"",minimo:"",nota:"",tipo:S.stockTipo}, it||{});
-    const {sh,close}=sheetShell(editing?"Editar producto":"Nuevo producto");
+    const foto=fotoDe(it); const {sh,close}=sheetShell(editing?"Editar producto":"Nuevo producto");
     const main=inp("f-sprod","text",st.producto,"Ej: Pantalla Pisa grande"); main.required=true;
     sh.append(fld("Producto",main));
     const cs=el("select"); cs.id="f-scat"; const cats=[...new Set(CATS.concat(S.stock.map(x=>x.categoria)))];
@@ -4394,7 +4397,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
       const data={id:editing?it.id:newId(), producto, categoria:$("#f-scat").value, cantidad:cv===""?"":Math.max(0,Math.round(Number(cv)||0)), minimo:mv===""?"":Math.max(0,Math.round(Number(mv)||0)), nota:$("#f-snota").value.trim(), tipo:st.tipo==="armazon"?"armazon":"terminado", cambiado:now, por:S.soy}; S.stockTipo=data.tipo; store.set("nervo-stktipo",data.tipo);
       if(!editing) data.creado=now;
       close();
-      if(await write("stock",data)) toast(editing?"Guardado.":"Producto agregado.");
+      if(await write("stock",data,foto)) toast(editing?"Guardado.":"Producto agregado.");
     });
     setTimeout(()=>main.focus(),50);
   }
@@ -6309,8 +6312,18 @@ const BZHOY=()=>String(new Date().getFullYear());
   const COLN_={min:"base_min",may:"base_may",euge:"fin_euge",pau:"fin_pau",usd:"fin_usd"};
   function SAVE(k,rs){ rs=Array.isArray(rs)?rs:[rs]; if(!rs.length) return; G.ven=null; if(k==="min"||k==="may"){ G.envios=null; G.evF1=true; const fin=rs.filter(r=>BZPAS.has(r.id)&&bzFin(k,r)); if(fin.length){ fin.forEach(r=>BZPAS.delete(r.id)); setTimeout(()=>toast("Listo ✓ "+nm(fin[0].cliente||fin[0].num||"El pedido")+" queda guardado en "+bzYr(fin[0])+"."),2700); } } ensureMe().then(ok=>{ if(!ok) return; const now=Date.now(); const send=rs.map(r=>{ r.cambiado=now; r.por=G.soy||""; return bzCambios(r); });
     call("baseGuardarVarios",COLN_[k],send).catch(()=>{ if(window.__nvCola) window.__nvCola.agregar(COLN_[k],send); else toast("No se pudo guardar. Revisá la conexión y probá de nuevo."); }); }); }
+  /* antes de borrar una venta: ¿se había restado stock? ¿tiene factura? */
+  const vKey=r=>r.venta||r.num||r.cliente||"";
+  async function delInfo(k,r){ const o={stock:[],fac:null}; if(k!=="min"&&k!=="may") return o; const sb=window.__sb; if(!sb) throw new Error("sin conexión"); const v=vKey(r); const aid="asig-"+String(v).replace(/[^\w-]/g,"");
+    const otra=(DB.min||[]).concat(DB.may||[]).some(y=>y.id!==r.id&&vKey(y)===v);
+    const [A,B]=await Promise.all([v&&!otra?sb.from("registros").select("data,borrado").eq("tabla","sk_asig").eq("id",aid).maybeSingle():{data:null}, sb.from("facturas").select("nro,nc,estado").eq("venta_id",String(r.id)).eq("estado","emitida").limit(1)]);
+    if(A.error||B.error) throw (A.error||B.error); const d=A.data&&!A.data.borrado?A.data.data:null;
+    if(d&&d.por){ const nom=id=>{ const z=((window.__nv&&window.__nv.S.stock)||[]).find(q=>String(q.id)===String(id)); return z?z.producto:null; }; Object.keys(d.por).forEach(id=>{ const n=+d.por[id]||0, p=nom(id); if(n>0&&p) o.stock.push({id,n,p}); }); if(o.stock.length) o.aid=aid; }
+    o.fac=(B.data||[])[0]||null; return o; }
+  async function delStock(o){ const q=await window.__sb.from("registros").update({borrado:true,actualizado:new Date().toISOString(),por:G.soy||""}).eq("tabla","sk_asig").eq("id",o.aid).eq("borrado",false).select("id"); if(q.error) throw q.error; if(!(q.data||[]).length) return false;
+    const mal=[]; for(const z of o.stock){ try{ const d=await call("ajustarStock",z.id,z.n,G.soy||"",Date.now()); const n=((d&&d.stock)||[]).find(q=>String(q.id)===String(z.id)), y=((window.__nv&&window.__nv.S.stock)||[]).find(q=>String(q.id)===String(z.id)); if(n&&y) y.cantidad=Number(n.cantidad)||0; }catch(e){ mal.push(z.n+" "+z.p); } } if(mal.length) throw new Error("Sumá a mano: "+mal.join(", ")); return true; }
   function DEL(k,r){ const L=DB[k]; const i=L.findIndex(y=>y.id===r.id); if(i>=0) L.splice(i,1); if(S.nuevos) S.nuevos=S.nuevos.filter(x=>x!==r.id); G.ven=null;
-    ensureMe().then(ok=>{ if(!ok) return; call("baseBorrar",COLN_[k],r.id).catch(()=>{ if(!L.some(y=>y.id===r.id)) L.push(r); render(); toast("No se pudo borrar: sigue en la lista. Probá de nuevo."); }); }); }
+    return ensureMe().then(ok=>{ if(!ok){ if(!L.some(y=>y.id===r.id)) L.push(r); render(); return false; } return call("baseBorrar",COLN_[k],r.id).then(()=>true,()=>{ if(!L.some(y=>y.id===r.id)) L.push(r); render(); toast("No se pudo borrar: sigue en la lista. Probá de nuevo."); return false; }); }); }
   function SAVEOPTS(){ ensureMe().then(ok=>{ if(ok) write("config",{id:"base_opts", datos:{O, CATS}, cambiado:Date.now()}); }); }
   
   const T={
@@ -6704,7 +6717,14 @@ const BZHOY=()=>String(new Date().getFullYear());
   function confirmDel(k,r,luego){ const ov=el("div","ov c"); const p=el("div","modal"); ov.append(p); ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
     const nom=nm(r.num||r.orden||r.concepto||r.cliente||"este registro"); p.append(el("h3",null,"¿Seguro que querés borrar?"), el("p","hint","Vas a borrar “"+nom+"”. Queda una copia de respaldo, pero desaparece del tablero."));
     const ing=ingresosDe(k,r).map(([d,m])=>{ const w=el("label","auto"); const ck=el("input"); ck.type="checkbox"; w.append(ck, el("span",null,"Borrar también su ingreso de "+money(+m.total||0)+" en Finanzas de "+(d==="pau"?"Pau":"Euge")+(m.fecha?" ("+m.fecha.split("-").reverse().join("/")+")":"")+". Si no lo marcás, el ingreso queda.")); p.append(w); return [ck,d,m]; });
-    const ac=el("div","pact"); const no=el("button","btn","Cancelar"); no.onclick=()=>ov.remove(); const si=el("button","btn del arm","Sí, borrar"); si.onclick=()=>{ const fin=ing.filter(z=>z[0].checked); ov.remove(); if(luego) luego(); DEL(k,r); fin.forEach(z=>DEL(z[1],z[2])); render(); toast(fin.length?"Borrado, con su ingreso en Finanzas.":ing.length?"Borrado. El ingreso sigue en Finanzas.":"Borrado."); }; ac.append(no,si); p.append(ac); ROOT.append(ov); setTimeout(()=>no.focus(),0); }
+    const ex=el("div"); p.append(ex); let inf=null, stk=null;
+    const ac=el("div","pact"); const no=el("button","btn","Cancelar"); no.onclick=()=>ov.remove(); const si=el("button","btn del arm","Sí, borrar");
+    if(k==="min"||k==="may"){ si.disabled=true; ex.append(el("p","hint","Revisando stock y factura…")); Promise.race([delInfo(k,r),new Promise((_,m)=>setTimeout(()=>m(new Error("tarda")),8000))]).then(o=>{ inf=o; ex.replaceChildren(); si.disabled=false;
+      if(o.fac){ const w=el("p","hint",o.fac.nc?"Esta venta tiene la factura C "+o.fac.nro+", ya anulada con nota de crédito.":"⚠️ Esta venta tiene la factura C "+o.fac.nro+" emitida. Borrar la venta no anula la factura: eso se hace con una nota de crédito, en Facturación."); if(!o.fac.nc){ w.style.cssText="background:#F7E8EC;color:#9A4D5E;padding:10px 12px;border-radius:8px"; si.textContent="Borrar igual"; } ex.append(w); }
+      if(o.stock.length){ const w=el("label","auto"); stk=el("input"); stk.type="checkbox"; stk.checked=true; w.append(stk, el("span",null,"Devolver al stock: "+o.stock.map(z=>z.n+" "+z.p).join(", ")+". Si lo desmarcás, el stock queda como está.")); ex.append(w); }
+    }).catch(()=>{ ex.replaceChildren(el("p","hint","No pude revisar si tiene factura o stock restado. Probá de nuevo cuando haya internet.")); }); }
+    si.onclick=async()=>{ const fin=ing.filter(z=>z[0].checked), dev=!!(stk&&stk.checked); ov.remove(); if(luego) luego(); const q=DEL(k,r); render(); if(!(await q)) return; fin.forEach(z=>DEL(z[1],z[2])); render(); let t=fin.length?"Borrado, con su ingreso en Finanzas.":ing.length?"Borrado. El ingreso sigue en Finanzas.":"Borrado.";
+      if(dev){ try{ if(await delStock(inf)) t+=" El stock ya volvió."; }catch(e){ t+=" No se pudo devolver el stock. "+(/^Sumá/.test(e.message||"")?e.message:"Revisalo en Stock."); } } toast(t); }; ac.append(no,si); p.append(ac); ROOT.append(ov); setTimeout(()=>no.focus(),0); }
   function prodEd(o){ const PH="Buscar producto o escribir uno nuevo…"; const ch=el("div","pel"); let rep=-1;
     const s=el("input",o.cls||""); s.placeholder=PH; const res=el("div","pres");
     const lines=()=>String(o.getC()||"").replace(/\s+$/,"").split("\n").filter(z=>z.trim()!=="");
@@ -6759,8 +6779,18 @@ const BZHOY=()=>String(new Date().getFullYear());
     draw();
     const add=el("button","btn","+ Agregar opción"); add.onclick=()=>{ L.push(["Nueva opción",COLN[L.length%COLN.length]]); draw(); box.lastChild.querySelector("input").select(); }; p.append(add);
     const ac=el("div","pact"); const cc=el("button","btn","Cancelar"); cc.onclick=()=>ov.remove(); const sv=el("button","btn pri","Guardar");
-    sv.onclick=()=>{ const ren={}; L.forEach(o=>{ if(o[2]&&o[2]!==o[0]) ren[o[2]]=o[0]; o.length=2; }); O[key]=L;
-      if(Object.keys(ren).length) Object.keys(DB).forEach(kk=>{ const ch=[]; DB[kk].forEach(r=>{ let c=false; Object.keys(r).forEach(f=>{ const v=r[f]; if(Array.isArray(v)&&v.some(x=>ren[x])){ r[f]=v.map(x=>ren[x]||x); c=true; } else if(typeof v==="string"&&ren[v]&&f!=="id"){ r[f]=ren[v]; c=true; } }); if(c) ch.push(r); }); SAVE(kk,ch); });
+    const campos=kk=>((T[kk]&&T[kk].form)||[]).filter(c=>/^(sel|multi):/.test(c[2])&&c[2].split(":")[1]===key).map(c=>c[0]);
+    const usoOpc=n=>Object.keys(DB).reduce((a,kk)=>{ const cs=campos(kk); return a+(cs.length?DB[kk].filter(r=>cs.some(f=>Array.isArray(r[f])?r[f].includes(n):r[f]===n)).length:0); },0);
+    let avisado="";
+    sv.onclick=()=>{ const ren={}; const nom=L.map(o=>String(o[0]).trim());
+      if(nom.some(x=>!x)){ toast("Hay una opción sin nombre."); return; }
+      if(new Set(nom.map(x=>x.toUpperCase())).size!==nom.length){ toast("Hay dos opciones con el mismo nombre."); return; }
+      const antes=O[key].map(x=>x[0]), quedan=L.map(o=>o[2]||o[0]);
+      if(key==="envio"||key==="mest"){ const fijo=antes.find(x=>!L.some(o=>(o[2]||o[0])===x&&o[0]===x)); if(fijo){ toast("“"+String(fijo).trim()+"” es un estado que el tablero usa para ordenar las ventas: se puede cambiar el color, no el nombre."); return; } }
+      const enUso=antes.filter(x=>!quedan.includes(x)).map(x=>[x,usoOpc(x)]).filter(x=>x[1]); const kA=JSON.stringify(enUso);
+      if(enUso.length&&avisado!==kA){ avisado=kA; sv.textContent="Sí, sacarla igual"; toast(enUso.map(x=>"“"+String(x[0]).trim()+"” está en "+x[1]+" ventas").join(" · ")+". Esas ventas la conservan, pero ya no se va a poder elegir."); return; }
+      L.forEach(o=>{ if(o[2]&&o[2]!==o[0]) ren[o[2]]=o[0]; o.length=2; }); O[key]=L;
+      if(Object.keys(ren).length) Object.keys(DB).forEach(kk=>{ const cs=campos(kk); if(!cs.length) return; const ch=[]; DB[kk].forEach(r=>{ let c=false; cs.forEach(f=>{ const v=r[f]; if(Array.isArray(v)&&v.some(x=>ren[x])){ r[f]=v.map(x=>ren[x]||x); c=true; } else if(typeof v==="string"&&ren[v]&&f!=="id"){ r[f]=ren[v]; c=true; } }); if(c) ch.push(r); }); if(ch.length) SAVE(kk,ch); });
       ov.remove(); SAVEOPTS(); render(); toast("Opciones guardadas."); };
     ac.append(cc,sv); p.append(ac); ROOT.append(ov); }
   function catEditor(){ const ov=el("div","ov c"); const p=el("div","modal"); ov.append(p); ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
@@ -6869,7 +6899,7 @@ const BZHOY=()=>String(new Date().getFullYear());
     ui.chl.replaceChildren(); if(!L.length) ui.chl.append(el("p","chz",S.chat.ok?"Todavía no hay mensajes en este canal. Escribí el primero.":"Cargando mensajes…"));
     let dia=""; L.forEach(x=>{ const d=chDia(x.creado); if(d!==dia){ dia=d; ui.chl.append(el("div","chd",d)); }
       const mio=x.por===S.soy; const w=el("div","chmsg"+(mio?" mio":"")+(x.reac&&x.reac.__pin?" pinned":"")); w.dataset.id=x.id; if(x.reac&&x.reac.__pin) w.append(el("div","chpinl","📌 Fijado"+(NAMES[x.reac.__pin[0]]?" por "+NAMES[x.reac.__pin[0]]:""))); const hd=el("div","chh"); const av=el("span","chav",String(NAMES[x.por]||x.por||"?").slice(0,1).toUpperCase()); av.style.background=CH_P[x.por]||"#9A7B62"; const nb=el("b",null,NAMES[x.por]||x.por||"—"); nb.style.color=CH_P[x.por]||"#5A4030"; hd.append(av, nb, el("span",null,chHora(x.creado)));
-      if(mio){ const del=el("button","chdel","🗑"); del.type="button"; del.title="Borrar mensaje"; let arm=false; del.onclick=()=>{ if(!arm){ arm=true; del.textContent="¿Seguro? tocá de nuevo"; del.classList.add("arm"); setTimeout(()=>{ arm=false; del.textContent="🗑"; del.classList.remove("arm"); },4000); return; } x.borrado=true; chDraw(); call("chatBorrar",x.id).catch(()=>toast("No se pudo borrar.")); }; hd.append(del);  const ed=el("button","chdel chedit","✏️"); ed.type="button"; ed.title="Editar mensaje"; ed.onclick=e=>{ e.stopPropagation(); chEditar(x,w,hd); }; hd.append(ed); }
+      if(mio){ const del=el("button","chdel","🗑"); del.type="button"; del.title="Borrar mensaje"; let arm=false; del.onclick=()=>{ if(!arm){ arm=true; del.textContent="¿Seguro? tocá de nuevo"; del.classList.add("arm"); setTimeout(()=>{ arm=false; del.textContent="🗑"; del.classList.remove("arm"); },4000); return; } x.borrado=true; chDraw(); call("chatBorrar",x.id).catch(()=>{ x.borrado=false; chDraw(); toast("No se pudo borrar. El mensaje sigue."); }); }; hd.append(del);  const ed=el("button","chdel chedit","✏️"); ed.type="button"; ed.title="Editar mensaje"; ed.onclick=e=>{ e.stopPropagation(); chEditar(x,w,hd); }; hd.append(ed); }
       if(x.editado) hd.append(el("small","chedt","editado"));
       const pk=el("button","chpkb","☺＋"); pk.type="button"; pk.title="Reaccionar"; pk.onclick=e=>{ e.stopPropagation(); chPicker(x,w); }; hd.append(pk);
       w.append(hd); if(String(x.texto||"").trim()) w.append(chTexto(x.texto)); if((x.adj||[]).length) w.append(chAdj(x.adj)); const rs=Object.entries(x.reac||{}).filter(([k2,L])=>!/^__/.test(k2)&&L&&L.length);
@@ -6883,7 +6913,7 @@ const BZHOY=()=>String(new Date().getFullYear());
     if(tx&&tieneTx) tx.style.display="none"; hd.after(f); ta.focus();
     const fin=()=>{ f.remove(); if(tx) tx.style.display=""; };
     no.onclick=e=>{ e.stopPropagation(); fin(); };
-    ok.onclick=e=>{ e.stopPropagation(); const v=ta.value.trim(); if(!v){ toast("Escribí algo o borrá el mensaje con 🗑"); return; } if(v===String(x.texto||"").trim()){ fin(); return; } x.texto=v; x.editado=Date.now(); fin(); chDraw(true); call("chatEditar",x.id,v).catch(()=>toast("No se pudo editar.")); };
+    ok.onclick=e=>{ e.stopPropagation(); const v=ta.value.trim(); if(!v){ toast("Escribí algo o borrá el mensaje con 🗑"); return; } if(v===String(x.texto||"").trim()){ fin(); return; } const t0=x.texto, e0=x.editado; x.texto=v; x.editado=Date.now(); fin(); chDraw(true); call("chatEditar",x.id,v).catch(()=>{ x.texto=t0; x.editado=e0; chDraw(true); toast("No se pudo editar. Quedó como estaba."); }); };
     ta.onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); ok.click(); } else if(e.key==="Escape"){ fin(); } }; }
   function renderChat(list){ const c=S.chat.canal; const w=el("div","chw "+(S.chat.mv==="canal"?"vc":"vl")); const side=el("div","chc"); const chans=[];
     side.append(el("div","cht","Canales"));
@@ -6917,10 +6947,11 @@ const BZHOY=()=>String(new Date().getFullYear());
       catch(e){ rec=null; toast("No se pudo usar el micrófono acá. Podés grabar con el celu y adjuntarlo con 📎."); } };
     const drawP=()=>{ pendW.replaceChildren(); pendW.hidden=!S.chat.pend.length; S.chat.pend.forEach((f,i)=>{ const c=el("span","chpc"); if(/^image\//.test(f.type)){ const im=el("img"); im.src=URL.createObjectURL(f); c.append(im); } else c.append(el("span",null,/^audio\//.test(f.type)?"🎤":"📎")); c.append(el("small",null,f.name)); const x2=el("button",null,"×"); x2.type="button"; x2.onclick=()=>{ S.chat.pend.splice(i,1); drawP(); }; c.append(x2); pendW.append(c); }); };
     fi.onchange=()=>{ [...fi.files].forEach(f=>S.chat.pend.push(f)); fi.value=""; drawP(); ta.focus(); }; sb.onpointerdown=e=>e.preventDefault(); sb.onmousedown=e=>e.preventDefault();
-    const send=async()=>{ const t=ta.value.trim(); const files=S.chat.pend.slice(); if(!t&&!files.length) return; S.chat.sent=t; S.chat.sentAt=Date.now(); let adj=[];
-      if(files.length){ if(!(await ensureMe())) return; S.chat.pend=[]; drawP(); sb.disabled=true; toast("Subiendo "+files.length+(files.length===1?" archivo…":" archivos…")); try{ for(const f of files){ const p=await chPrep(f); const r=await call("chatSubir",p.n,p.t,p.b); if(r) adj.push(r); } }catch(e){ sb.disabled=false; toast(String(e&&e.message)==="grande"?"El archivo es muy grande (máx. 15 MB).":"No se pudo subir. Probá de nuevo."); S.chat.pend=files; drawP(); return; } sb.disabled=false; } ensureMe().then(ok=>{ if(!ok) return; const now=Date.now(); const m={id:"c"+now+Math.random().toString(36).slice(2,6), canal:S.chat.canal, texto:t, por:S.soy, creado:now, cambiado:now, borrado:false, adj};
-      chMerge([m]); const clr=()=>{ ta.value=""; ta.style.height="auto"; S.chat.draft[m.canal]=""; }; clr(); setTimeout(clr,0); setTimeout(clr,120); setTimeout(clr,400); S.chat.ui.first=true; chDraw(); ta.focus();
-      call("chatEnviar",m).then(r=>{ if(r) chMerge([r]); }).catch(()=>{ toast("No se pudo enviar. Probá de nuevo."); S.chat.m=S.chat.m.filter(y=>y.id!==m.id); ta.value=t; chDraw(); }); }); };
+    const send=async()=>{ const t=ta.value.trim(); const files=S.chat.pend.slice(); if(!t&&!files.length) return; const canalM=S.chat.canal; S.chat.sent=t; S.chat.sentAt=Date.now(); let adj=[];
+      if(files.length){ if(!(await ensureMe())) return; S.chat.pend=[]; drawP(); sb.disabled=true; toast("Subiendo "+files.length+(files.length===1?" archivo…":" archivos…")); try{ for(const f of files){ const p=await chPrep(f); const r=await call("chatSubir",p.n,p.t,p.b); if(r) adj.push(r); } }catch(e){ sb.disabled=false; toast(String(e&&e.message)==="grande"?"El archivo es muy grande (máx. 15 MB).":"No se pudo subir. Probá de nuevo."); S.chat.pend=files; drawP(); return; } sb.disabled=false; } ensureMe().then(ok=>{ if(!ok) return; const now=Date.now(); const m={id:"c"+now+Math.random().toString(36).slice(2,6), canal:canalM, texto:t, por:S.soy, creado:now, cambiado:now, borrado:false, adj};
+      chMerge([m]); const clr=()=>{ if(ta.value.trim()&&ta.value.trim()!==t) return; ta.value=""; ta.style.height="auto"; S.chat.draft[m.canal]=""; }; clr(); setTimeout(clr,0); setTimeout(clr,120); setTimeout(clr,400); S.chat.ui.first=true; chDraw(); ta.focus();
+      call("chatEnviar",m).then(r=>{ if(r) chMerge([r]); }).catch(()=>{ toast("No se pudo enviar. Probá de nuevo."); S.chat.m=S.chat.m.filter(y=>y.id!==m.id);
+        if(S.chat.canal===m.canal){ const ta2=document.querySelector(".chw form.chf textarea")||ta; const ya=ta2.value.trim(); ta2.value=ya&&ya!==t?t+"\n"+ya:t; S.chat.draft[m.canal]=ta2.value; if(files.length&&!S.chat.pend.length){ S.chat.pend=files; drawP(); } } else S.chat.draft[m.canal]=t; chDraw(); }); }); };
     f.onsubmit=e=>{ e.preventDefault(); send(); }; ta.onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&window.innerWidth>800){ e.preventDefault(); send(); } };
     f.append(ab,mic,fi,ta,sb); const tks=el("div","tks"); tks.hidden=true; const tka=el("div","tka"); side.append(tka); main.append(title,tks,pins,chl,pendW,f); drawP(); w.append(side,main); list.append(w);
     if(S.chat.err&&!S.chat.ok) chl.append(el("p","chz","No pude abrir el chat: "+S.chat.err));
@@ -6959,7 +6990,7 @@ const BZHOY=()=>String(new Date().getFullYear());
     w.append(av,bd); return w; }
   function chEnviarHilo(par,ta,btn){ const t=ta.value.trim(); if(!t) return; ensureMe().then(ok=>{ if(!ok) return; const now=Date.now(); const m={id:"c"+now+Math.random().toString(36).slice(2,6), canal:par.canal, texto:t, por:S.soy, creado:now, cambiado:now, borrado:false, adj:[], reac:{__p:par.id}, padre:par.id};
     chMerge([m]); ta.value=""; S.chat.hiloDraft=""; chDraw(true); chPanel(); setTimeout(()=>{ const n=document.querySelector(".chrp textarea"); if(n) n.focus(); },30);
-    call("chatEnviar",m).then(r=>{ if(r){ r.reac=r.reac||{}; if(!r.reac.__p) r.reac.__p=par.id; chMerge([r]); } }).catch(()=>{ toast("No se pudo enviar. Probá de nuevo."); S.chat.m=S.chat.m.filter(y=>y.id!==m.id); chDraw(true); chPanel(); }); }); }
+    call("chatEnviar",m).then(r=>{ if(r){ r.reac=r.reac||{}; if(!r.reac.__p) r.reac.__p=par.id; chMerge([r]); } }).catch(()=>{ toast("No se pudo enviar. Probá de nuevo."); S.chat.m=S.chat.m.filter(y=>y.id!==m.id); S.chat.hiloDraft=t+(S.chat.hiloDraft?"\n"+S.chat.hiloDraft:""); chDraw(true); chPanel(); }); }); }
   function chPanel(){ const ui=S.chat.ui; if(!ui||!ui.rp||!ui.rp.isConnected) return; const rp=ui.rp; const c=S.chat.canal; rp.replaceChildren(); ui.w.classList.toggle("rpov",!!(S.chat.hilo||(S.chat.q||"").trim()));
     const q=(S.chat.q||"").trim().toLowerCase();
     if(q){ const hd=el("div","chrp-hd"); const x=el("button","chrp-x","✕"); x.type="button"; x.onclick=()=>{ S.chat.q=""; if(ui.sq) ui.sq.value=""; chPanel(); }; hd.append(el("b",null,"Resultados"), x); rp.append(hd);
@@ -7594,7 +7625,7 @@ const BZHOY=()=>String(new Date().getFullYear());
     se.forEach(e=>{ const r=el("div","cx-ai cx-"+e.t); const hr=cxHora(e);
       r.append(el("span","cx-at",hr||"Todo el día"));
       const b=el("div","cx-ab"); b.append(el("b",null,hr?e.txt.replace(hr+" ","").replace(" "+hr,""):e.txt), el("small",null,CX_LAB[e.t]));
-      if(e.t==="t" && e.ref){ const ck=el("button","cx-ck"+(e.ref.estado==="hecha"?" on":"")); ck.type="button"; ck.setAttribute("aria-label","Marcar como hecha"); ck.onclick=ev=>{ ev.stopPropagation(); toggleTask(e.ref); }; r.append(ck); }
+      if(e.t==="t" && e.ref){ const ck=el("button","cx-ck"+(tarLista(e.ref)?" on":"")); ck.type="button"; ck.setAttribute("aria-label","Marcar como hecha"); ck.onclick=ev=>{ ev.stopPropagation(); toggleTask(e.ref); }; r.append(ck); }
       r.append(b); r.onclick=()=>evOpen(e); ag.append(r); });
     side.append(ag);
     const ad=el("div","cx-add");
@@ -7720,7 +7751,7 @@ const BZHOY=()=>String(new Date().getFullYear());
   function objPasos(t){ const p=objJ(t.pasos); const w=el("span","ob2-ps"); if(!p.length){ w.append(el("span","ob2-mu","—")); return w; } const ok=p.filter(x=>x.ok).length; const b=el("span","ob2-st"); const i=el("i"); i.style.width=Math.round(ok*100/p.length)+"%"; b.append(i); w.append(b, el("span","ob2-mu",ok+"/"+p.length)); return w; }
   function objCk(t){ const c=el("button","ob2-ck"+(objDone(t)?" on":""),objDone(t)?"✓":""); c.type="button"; c.setAttribute("aria-label",objDone(t)?"Marcar como pendiente":"Marcar como hecha"); c.onclick=e=>{ e.stopPropagation(); objToggle(t); }; return c; }
   function objEstSel(t){ const s=el("select","ob2-esel c-"+(OBJ_EST.find(x=>x[0]===objEst(t))||OBJ_EST[0])[2]); OBJ_EST.forEach(([k,l])=>{ const op=el("option",null,l); op.value=k; if(objEst(t)===k) op.selected=true; s.append(op); });
-    s.onclick=e=>e.stopPropagation(); s.onchange=async()=>{ const v=s.value; if(__nvRH(t)){ await objSave("tareas",{id:t.id,hdia:v==="hecha"?todayStr():"",estado:v==="hecha"?"pendiente":v}); } else await objSave("tareas",{id:t.id,estado:v}, v==="hecha"?"✓ ¡Hecha!":null); }; return s; }
+    s.onclick=e=>e.stopPropagation(); s.onchange=async()=>{ const v=s.value; if(__nvRR(t)){ await objSave("tareas",{id:t.id,hdia:v==="hecha"?todayStr():"",estado:v==="hecha"?"pendiente":v}); } else await objSave("tareas",{id:t.id,estado:v}, v==="hecha"?"✓ ¡Hecha!":null); }; return s; }
   function objRow(t,o){ const r=el("div","ob2-r"+(objDone(t)?" dn":"")); r.onclick=()=>objTask(t);
     const tt=el("div","ob2-tt"); tt.append(el("b",null,t.titulo||"(sin título)")); const sb=[]; if(o&&(o.id==="__hoy"||o.id==="__venc")){ const oo=objList().find(x=>x.id===t.obj); if(oo) sb.push(oo.nombre); } if(t.nota) sb.push(String(t.nota).split("\n")[0].slice(0,70)); const cms=objJ(t.coms).length; if(cms) sb.push(cms+(cms===1?" comentario":" comentarios")); if(sb.length) tt.append(el("small",null,sb.join(" · ")));
     const pr=OBJ_PRIO.find(x=>x[0]===(t.prio||"media"))||OBJ_PRIO[1]; const pe=el("span","ob2-pr"); const pd=el("i"); pd.style.background=pr[2]; pe.append(pd, document.createTextNode(pr[1]));
@@ -7733,12 +7764,12 @@ const BZHOY=()=>String(new Date().getFullYear());
   function objOv(title){ document.querySelectorAll(".ob2-ov").forEach(x=>x.remove()); const ov=el("div","ob2-ov"); const p=el("div","ob2-pn"); const hd=el("div","ob2-pnh"); hd.append(el("b",null,title)); const x=el("button","ob2-cl","✕"); x.type="button"; x.setAttribute("aria-label","Cerrar"); x.onclick=()=>ov.remove(); hd.append(x); p.append(hd); ov.append(p); ov.onclick=e=>{ if(e.target===ov) ov.remove(); }; document.body.append(ov); return p; }
   function objField(lab,inp){ const w=el("label","ob2-fd"); w.append(el("small",null,lab), inp); return w; }
   function objSel(opts,val){ const s=el("select"); opts.forEach(([v,l])=>{ const o=el("option",null,l); o.value=v; if(String(val||"")===v) o.selected=true; s.append(o); }); return s; }
-  function objTask(t0){ const cur=()=>S.tareas.find(x=>x.id===t0.id)||t0; const t=cur(); const p=objOv("Tarea");
+  function objTask(t0){ const cur=()=>S.tareas.find(x=>x.id===t0.id)||t0; const t=cur(); const p=objOv("Tarea"); p.dataset.tid=t.id;
     const up=async(patch,msg)=>{ await objSave("tareas",Object.assign({id:t.id},patch),msg); };
     const ti=el("textarea","ob2-ti"); ti.value=t.titulo||""; ti.rows=2; ti.onchange=()=>{ const v=ti.value.trim(); if(v) up({titulo:v}); }; p.append(ti);
     const fs=el("div","ob2-fs");
     const so=objSel([["","Sin objetivo"]].concat(objList().map(o=>[o.id,o.nombre])), t.obj); so.onchange=()=>up({obj:so.value}); fs.append(objField("Objetivo",so));
-    const se=objSel(OBJ_EST.map(x=>[x[0],x[1]]), objEst(t)); se.onchange=()=>{ const v=se.value; if(cur().rep==="diaria") up({hdia:v==="hecha"?todayStr():"",estado:v==="hecha"?"pendiente":v}); else up({estado:v}, v==="hecha"?"✓ ¡Hecha!":null); }; fs.append(objField("Estado",se));
+    const se=objSel(OBJ_EST.map(x=>[x[0],x[1]]), objEst(t)); se.onchange=()=>{ const v=se.value; if(__nvRR(cur())) up({hdia:v==="hecha"?todayStr():"",estado:v==="hecha"?"pendiente":v}); else up({estado:v}, v==="hecha"?"✓ ¡Hecha!":null); }; fs.append(objField("Estado",se));
     const sr=objSel([["","Las dos"]].concat(objPeople().map(k=>[k,NAMES[k]])), objPeople().includes(t.resp)?t.resp:""); sr.onchange=()=>up({resp:sr.value}); fs.append(objField("Quién",sr));
     const fd=el("input"); fd.type="date"; fd.value=t.fecha||""; fd.onchange=()=>up({fecha:fd.value}); fs.append(objField("Fecha",fd));
     const sp=objSel(OBJ_PRIO.map(x=>[x[0],x[1]]), t.prio||"media"); sp.onchange=()=>up({prio:sp.value}); fs.append(objField("Prioridad",sp));
@@ -8127,10 +8158,14 @@ const BZHOY=()=>String(new Date().getFullYear());
   $("#newsOk").onclick=()=>{ S.visto=Date.now(); saveMe(); render(); };
 
   
-  async function write(col, item){
+  const fotoDe=it=>it?JSON.parse(JSON.stringify(it)):null;
+  /* base = como estaba cuando abrí la pantalla. Se manda solo lo que cambié yo, junto con esa base, y al guardar se une con lo que cargó la otra */
+  function soloLoMio(item, base, ahora){ const U=window.__nvUnir; if(!base||!U) return item; if(!ahora) return Object.assign({},base,item); const o={};
+    Object.keys(item).forEach(k=>{ if(k==="id"||k==="cambiado"||k==="por"||!U.igual(item[k],base[k])) o[k]=item[k]; }); return o; }
+  async function write(col, item, base){
     const arr=S[col]; const i=arr.findIndex(x=>x.id===item.id);
-    const before = i>=0 ? arr[i] : null;
-    if(i>=0) arr[i]=Object.assign({},arr[i],item); else arr.push(Object.assign(col==="proveedores"?{pedidos:[]}:{},item));
+    const before = i>=0 ? arr[i] : null; item=soloLoMio(item,base,before); let baseE=null; if(base&&before&&window.__nvUnir){ baseE={}; Object.keys(item).forEach(k=>{ if(k!=="id"&&k!=="cambiado"&&k!=="por") baseE[k]=base[k]&&typeof base[k]==="object"?JSON.stringify(base[k]):base[k]; }); }
+    if(i>=0){ const ve=Object.assign({},item); if(baseE) Object.keys(baseE).forEach(k=>{ if(item[k]&&typeof item[k]==="object") ve[k]=window.__nvUnir.v(base[k],item[k],arr[i][k],true); }); arr[i]=Object.assign({},arr[i],ve); } else arr.push(Object.assign(col==="proveedores"?{pedidos:[]}:{},item));
     render();
     const send = Object.assign({}, item);
     if(col==="tejedoras"){ if(Array.isArray(send.encargos)) send.encargos=JSON.stringify(send.encargos); if(Array.isArray(send.pagos)) send.pagos=JSON.stringify(send.pagos); if(Array.isArray(send.cargos)) send.cargos=JSON.stringify(send.cargos); if(Array.isArray(send.horas)) send.horas=JSON.stringify(send.horas); }
@@ -8140,14 +8175,16 @@ const BZHOY=()=>String(new Date().getFullYear());
     else if(col==="presupuestos"||col==="config"){ ["cliente","items","conds","datos"].forEach(k=>{ if(send[k]&&typeof send[k]==="object") send[k]=JSON.stringify(send[k]); }); }
     else if(Array.isArray(send.pedidos)){ send.pedidos = JSON.stringify(send.pedidos); send.total=""; send.pagos=""; send.vence=""; }
     S.wSeq=(S.wSeq||0)+1; S.saving=(S.saving||0)+1;
-    call("guardar", col, send).then(d=>{ S.saving--; if(!S.saving) apply(d,false); }).catch(e=>{ S.saving--;
+    (baseE?call("guardar", col, send, baseE):call("guardar", col, send)).then(d=>{ S.saving--; if(!S.saving) apply(d,false); }).catch(e=>{ S.saving--;
       const k=S[col].findIndex(x=>x.id===item.id); if(before && k>=0) S[col][k]=before; else if(k>=0) S[col].splice(k,1);
       render(); toast("No se pudo guardar. Revisá la conexión y probá de nuevo."); });
     return true;
   }
-  function savePedidos(p, pedidos){ return write("proveedores", {id:p.id, pedidos, cambiado:Date.now(), por:S.soy}); }
+  function savePedidos(p, pedidos){ return write("proveedores", {id:p.id, pedidos, cambiado:Date.now(), por:S.soy}, p); }
+  function tarLista(t){ return window.__nvRR&&__nvRR(t) ? t.hdia===todayStr() : t.estado==="hecha"; }
   async function toggleTask(it){
     if(!(await ensureMe())) return;
+    if(window.__nvRR&&__nvRR(it)){ const on=tarLista(it); if(await write("tareas",{id:it.id, hdia:on?"":todayStr(), estado:"pendiente", cambiado:Date.now(), por:S.soy})&&!on) toast("✓ Hecha por hoy"); return; }
     const next = it.estado==="hecha" ? "pendiente" : "hecha";
     if(await write("tareas", {id:it.id, estado:next, cambiado:Date.now(), por:S.soy}) && next==="hecha")
       toastWA(NAMES[S.soy]+" terminó la tarea: "+it.titulo, "Hecha y archivada: "+it.titulo);
@@ -8451,7 +8488,8 @@ const BZHOY=()=>String(new Date().getFullYear());
   function taskSheet(it){
     const editing=!!it;
     const st = Object.assign({titulo:"",nota:"",resp:S.soy||"ambas",fecha:(!it&&S.calNewDate)||"",estado:"pendiente"}, it||{}); S.calNewDate="";
-    const {sh,close}=sheetShell(editing?"Editar tarea":"Nueva tarea");
+    const repite=!!(it&&window.__nvRR&&__nvRR(it)); if(repite) st.estado=tarLista(it)?"hecha":st.estado==="hecha"?"pendiente":st.estado;
+    const foto=fotoDe(it); const {sh,close}=sheetShell(editing?"Editar tarea":"Nueva tarea"); if(editing) sh.dataset.tid=it.id;
     const main=inp("f-titulo","text",st.titulo,""); main.required=true;
     sh.append(fld("¿Qué hay que hacer?",main));
     const tm0=editing?tmDe(it.id):{}; const fr=el("div","tt-fr"); const fh=inp("f-hora","time",tm0.h||""); fr.append(fld("Para cuándo (opcional)",inp("f-fecha","date",st.fecha)), fld("Horario (opcional)",fh)); sh.append(fr);
@@ -8468,9 +8506,10 @@ const BZHOY=()=>String(new Date().getFullYear());
       const now=Date.now();
       const data={id: editing?it.id:newId(), titulo, fecha:$("#f-fecha").value||"", resp:st.resp, nota:$("#f-nota").value.trim(), estado:st.estado, cambiado:now, por:S.soy};
       if(!editing) data.creado=now;
+      if(repite){ if((st.estado==="hecha")!==tarLista(foto)) data.hdia=st.estado==="hecha"?todayStr():""; if(st.estado==="hecha") data.estado="pendiente"; }
       const tmN={h:$("#f-hora").value||"", imp:$("#f-imp").checked, etq:$("#f-etq").value.split(",").map(x=>x.trim()).filter(Boolean).slice(0,4)}; const tmO=editing?tmDe(it.id):{};
       close();
-      if(!(await write("tareas", data))) return;
+      if(!(await write("tareas", data, foto))) return;
       if(JSON.stringify([tmN.h,!!tmN.imp,tmN.etq])!==JSON.stringify([tmO.h||"",!!tmO.imp,tmO.etq||[]])) tmSave(data.id,tmN);
       if(!editing) toastWA(NAMES[S.soy]+" agregó una tarea: "+data.titulo+(data.fecha?" (para el "+fmtDate(data.fecha)+")":""), "Agregada: "+data.titulo);
       else toast("Guardado.");
@@ -8509,9 +8548,9 @@ const BZHOY=()=>String(new Date().getFullYear());
         data.creado=now;
         const total=numAR($("#f-total").value), orden=$("#f-orden").value.trim();
         data.pedidos = (total>0||orden) ? [ped={id:newId(), orden, total, vence:$("#f-vence").value||"", nota:"", pagos:[]}] : [];
-      } else data.pedidos = it.pedidos;
+      }
       close();
-      if(!(await write("proveedores", data))) return;
+      if(!(await write("proveedores", data, it||null))) return;
       if(!editing) toastWA(NAMES[S.soy]+" cargó al proveedor "+proveedor+(ped?": "+pedLabel(ped)+" por "+money(ped.total,data.moneda)+(ped.vence?" (vence "+fmtDate(ped.vence)+")":""):"")+".", "Proveedor agregado: "+proveedor);
       else toast("Guardado.");
     });
@@ -8546,7 +8585,7 @@ const BZHOY=()=>String(new Date().getFullYear());
     sh.addEventListener("submit", async ev=>{
       ev.preventDefault();
       const total=numAR($("#f-total").value); if(!(total>0)) return;
-      const ped={id: editing?x.id:newId(), orden:$("#f-orden").value.trim(), total, vence:$("#f-vence").value||"", nota:$("#f-nota").value.trim(), pagos};
+      const ped=Object.assign({},x||{},{id: editing?x.id:newId(), orden:$("#f-orden").value.trim(), total, vence:$("#f-vence").value||"", nota:$("#f-nota").value.trim(), pagos});
       const pedidos = editing ? p.pedidos.map(z=>z.id===x.id?ped:z) : p.pedidos.concat([ped]);
       close();
       if(!(await savePedidos(p, pedidos))) return;
@@ -8621,7 +8660,7 @@ const BZHOY=()=>String(new Date().getFullYear());
     if(!it.length){ if(S.pcatBusy){ list.append(el("div","skel")); list.append(el("div","skel")); } return; }
     const PD0=(d.pedidos||[]).slice().sort((a,b)=>String(b.f).localeCompare(String(a.f)));
     const mesDe=p=>String(p.f||"").slice(0,7); const MES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
-    const mesesP=[...new Set(PD0.map(mesDe).filter(Boolean))]; const hoyM=new Date().toISOString().slice(0,7);
+    const mesesP=[...new Set(PD0.map(mesDe).filter(Boolean))]; const hoyM=todayStr().slice(0,7);
     if(!S.pcatMes) S.pcatMes=mesesP.indexOf(hoyM)>=0?hoyM:(mesesP[0]||hoyM);
     const PD=PD0.filter(p=>S.pcatMes==="todos"||mesDe(p)===S.pcatMes); const PE=d.pe||{};
     const pcatCol=(k,def)=>{ let o={}; try{ o=JSON.parse(localStorage.getItem("nvPcatCol")||"{}"); }catch(e){} return o[k]===undefined?def:!!o[k]; };
@@ -8803,7 +8842,7 @@ const BZHOY=()=>String(new Date().getFullYear());
     if(window.innerWidth>900){ sh.classList.add("pc-wide"); const kids=[...sh.children].slice(1); const L=el("div","pc-wl"), Rr=el("div","pc-wr"); kids.forEach(k=>{ (k.contains(ta)?Rr:L).append(k); }); const g=el("div","pc-wg"); g.append(L,Rr); sh.append(g); }
     actions(sh, editing, box=>confirmIn(box,"¿Seguro? Se borra este pedido con sus pagos.", async()=>{ close(); if(await savePedidos(p0, p0.pedidos.filter(z=>z.id!==x.id))) toast("Pedido borrado."); })).onclick=close;
     sh.addEventListener("submit", async ev=>{ ev.preventDefault();
-      const ped={id:editing?x.id:newId(), orden:or.value.trim(), total:numAR(mt.value)||0, vence:ve.value||"", nota:editing?(x.nota||""):"", estado:est, detalle:ta.value.trim(), fecha:fe.value||"", retiro:rtF.hidden?(editing?(x.retiro||""):""):(rt.value||""), retiroOk:rtF.hidden?(editing?!!x.retiroOk:false):rtc.checked, pagos};
+      const ped=Object.assign({},x||{},{id:editing?x.id:newId(), orden:or.value.trim(), total:numAR(mt.value)||0, vence:ve.value||"", nota:editing?(x.nota||""):"", estado:est, detalle:ta.value.trim(), fecha:fe.value||"", retiro:rtF.hidden?(editing?(x.retiro||""):""):(rt.value||""), retiroOk:rtF.hidden?(editing?!!x.retiroOk:false):rtc.checked, pagos});
       if(!ped.detalle && !ped.orden && !ped.total){ ta.focus(); return; }
       let p=p0;
       if(!editing){ const nm=(pn.hidden?pnom:pn.value).trim(); if(!nm){ if(!pn.hidden) pn.focus(); else ps.focus(); toast("Elegí el proveedor."); return; }

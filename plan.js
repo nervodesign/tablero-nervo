@@ -1466,6 +1466,14 @@
     if (ops.length === 1){ base.sid = ops[0].id; luciPropone(cmd, base); return; }
     luci("Encontré varios, ¿cuál es?", { tipo: "elegir", cmd: cmd, base: base, ops: ops.map(function(s){ return [s.id, s.producto]; }) });
   }
+  /* mueve stock sumando o restando sobre lo último guardado (nunca manda la cantidad vieja) */
+  function skMover(st, delta){
+    var L = window.__nvLocal; if (!L || !L.ajustarStock) return Promise.reject(new Error("sin conexión"));
+    return L.ajustarStock([st.id, delta, soy(), Date.now()]).then(function(d){
+      var r = ((d && d.stock) || []).find(function(x){ return String(x.id) === String(st.id); }), viva = stockId(st.id);
+      [st, viva].forEach(function(z){ if (z && r) z.cantidad = +r.cantidad || 0; }); try { N().render && N().render(); } catch(e){}
+    });
+  }
   function stockId(id){ return (ST().stock || []).find(function(s){ return s.id === id; }); }
   function luciPropone(cmd, b){
     var s = b.sid ? stockId(b.sid) : null, n = b.n, txt = "";
@@ -1490,7 +1498,7 @@
       gd.pagos = (gd.pagos || []).concat([{ id: uid("gp"), monto: +b.monto, fecha: b.fecha || hoyISO(), linea: b.linea || "", nota: b.nota || "desde #movimientos", por: b.por || soy() }]);
       return guardarFila("config", { id: "cc_grass", datos: gd }).then(function(){ return "Listo ✓ Registré el pago de " + plata(b.monto) + " a " + quien + " en Proveedores → Grass."; });
     }
-    function stk(delta){ s.cantidad = Math.max(0, (+s.cantidad || 0) + delta); return guardarFila("stock", s); }
+    function stk(delta){ return skMover(s, delta); }
     if (acc.cmd === "entra" || acc.cmd === "gabriel") return stk(b.n).then(function(){ return "Listo ✓ «" + s.producto + "» ahora tiene " + s.cantidad + "."; });
     if (acc.cmd === "sale") return stk(-b.n).then(function(){ return "Listo ✓ «" + s.producto + "» ahora tiene " + s.cantidad + "."; });
     if (acc.cmd === "lleve"){
@@ -1507,10 +1515,18 @@
       return guardarFila("tejedoras", tj).then(function(){ return stk(b.n); }).then(function(){ return "Listo ✓ Sumé " + b.n + " al stock (" + s.cantidad + " en total)" + (e ? " y lo marqué en el encargo de " + tj.nombre : "") + "."; });
     }
     if (acc.cmd === "stkmov"){
-      var it = arr(b.items), hechos = [];
-      return it.reduce(function(p, x){ return p.then(function(){ var s2 = stockId(x.sid); if (!s2) return; s2.cantidad = Math.max(0, (+s2.cantidad || 0) + (+x.n || 0)); hechos.push(s2.producto + " → " + s2.cantidad); return guardarFila("stock", s2); }); }, Promise.resolve())
-        .then(function(){ if (b.asig && b.asig.v) return skaCargar(true).then(function(){ var d = SKA[b.asig.v] || { v: b.asig.v, por: {} }; d.por = d.por || {}; Object.keys(b.asig.por || {}).forEach(function(k){ d.por[k] = (+d.por[k] || 0) + (+b.asig.por[k] || 0); }); return skaGuardar(d); }); })
-        .then(function(){ return "Listo ✓ Actualicé el stock:\n" + hechos.map(function(h){ return "• " + h; }).join("\n"); });
+      var it = arr(b.items), hechos = [], va = b.asig && b.asig.v, dv = null, corta = "";
+      return (va ? skaCargar(true).then(function(){
+        dv = SKA[va] || { v: va, por: {} }; dv.por = dv.por || {}; dv.it = dv.it || {};
+        if (dv.resto){ corta = "El stock de la venta " + va + " ya estaba restado. No lo resté de nuevo 👍"; return; }
+        var B = ST().bzData; if (B && !B.min.concat(B.may || []).some(function(x){ return (x.venta || x.num || x.cliente || "") === va; })) corta = "La venta " + va + " ya no está en el tablero, así que no resté nada 👍";
+      }) : Promise.resolve()).then(function(){
+        if (corta) return corta;
+        return it.reduce(function(p, x){ return p.then(function(){ var s2 = stockId(x.sid); if (!s2 || (dv && dv.it[x.sid])) return;
+          return skMover(s2, +x.n || 0).then(function(){ hechos.push(s2.producto + " → " + s2.cantidad); if (!dv) return; dv.it[x.sid] = 1; var k = +((b.asig.por || {})[x.sid]) || 0; if (k) dv.por[x.sid] = (+dv.por[x.sid] || 0) + k; return skaGuardar(dv); }); }); }, Promise.resolve())
+          .then(function(){ if (dv){ dv.resto = Date.now(); return skaGuardar(dv); } })
+          .then(function(){ return "Listo ✓ Actualicé el stock:\n" + hechos.map(function(h){ return "• " + h; }).join("\n"); });
+      });
     }
     if (acc.cmd === "usdfb"){
       var its = arr(b.items);
@@ -2916,13 +2932,13 @@
   var SKA = {}, SKAt = 0;
   function skaCargar(forzar){
     if (!forzar && Date.now() - SKAt < 60e3) return Promise.resolve(SKA); SKAt = Date.now();
-    return sb().from("registros").select("id,data,borrado").eq("tabla", "sk_asig").limit(5000).then(function(r){
+    return sb().from("registros").select("id,data,borrado").eq("tabla", "sk_asig").limit(5000).then(function(r){ if (r.error){ SKAt = 0; if (forzar) throw new Error(r.error.message); return SKA; }
       var o = {}; (r.data || []).forEach(function(x){ if (!x.borrado && x.data && x.data.v) o[x.data.v] = x.data; }); SKA = o; return SKA;
-    }, function(){ return SKA; });
+    }, function(e){ if (forzar) throw e; return SKA; });
   }
   function skaGuardar(d){
     var id = "asig-" + String(d.v).replace(/[^\w-]/g, ""); d.id = id; SKA[d.v] = d;
-    return sb().from("registros").upsert({ tabla: "sk_asig", id: id, data: d, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" });
+    return sb().from("registros").upsert({ tabla: "sk_asig", id: id, data: d, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) throw new Error(r.error.message); return r; });
   }
   function skAsig(v, sid, n){ if (!v || !(n > 0)) return Promise.resolve(); var d = SKA[v] || { v: v, por: {} }; d.por = d.por || {}; d.por[sid] = (+d.por[sid] || 0) + n; return skaGuardar(d); }
   function skLineas(x){
@@ -2970,7 +2986,7 @@
       var D = skDemanda();
       a.items.forEach(function(it, i){
         var k = Math.max(0, Math.min(it.n, +skRv(m, i, it.sug) || 0)), resto = it.n - k, s = stockId(it.sid);
-        if (k && s){ p = p.then(function(){ s.cantidad = Math.max(0, (+s.cantidad || 0) + k); return guardarFila("stock", s); }); }
+        if (k && s){ p = p.then(function(){ return skMover(s, k); }); }
         var asign = [];
         (D[it.sid] || []).forEach(function(pd){ if (resto <= 0) return; var t = Math.min(resto, pd.falta); resto -= t; asign.push(pd.v + (t > 1 ? " (" + t + ")" : "")); p = p.then(function(){ return skAsig(pd.v, it.sid, t); }); });
         res.push("• " + it.prod + ": " + k + " a stock" + (it.n - k ? " · " + (it.n - k) + " a pedidos" + (asign.length ? " → " + asign.join(", ") : "") : "") + (resto > 0 ? " (" + resto + " sin pedido asignado)" : ""));
