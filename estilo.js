@@ -115,10 +115,12 @@
       if (b.getAttribute("data-nvdkk") === key) return;
       if (!b.getClientRects().length) return;
       b.removeAttribute("data-nvdk"); b.setAttribute("data-nvdkk", key);
-      var dk27 = b.classList.contains("nv27-dk"); if (dk27) b.classList.remove("nv27-dk");
+      var dk27 = b.classList.contains("nv27-dk"), tr0 = b.style.getPropertyValue("transition"), tp0 = b.style.getPropertyPriority("transition"), st0 = b.hasAttribute("style");
+      b.style.setProperty("transition", "none", "important"); if (dk27) b.classList.remove("nv27-dk");
       var esMarron = marron(getComputedStyle(b).backgroundColor);
       if (dk27) b.classList.add("nv27-dk");
       if (esMarron) b.setAttribute("data-nvdk", "");
+      void getComputedStyle(b).backgroundColor; if (tr0) b.style.setProperty("transition", tr0, tp0); else b.style.removeProperty("transition"); if (!st0 && !b.getAttribute("style")) b.removeAttribute("style");
     });
   }
   /* en Nueva tarea, cada lista se muestra como botoncitos en una fila (el select sigue guardando el valor) */
@@ -171,6 +173,7 @@
     try { arreglos(); hoja(document, CSS + HCSS); titulo(); saludo(); hoyPipe(); ventas(); if (window.__nvEstiloExtra) window.__nvEstiloExtra(); } catch(e){ window.__nvEstiloErr = e && e.message; }
   }
   var t = 0; new MutationObserver(function(){ clearTimeout(t); t = setTimeout(todo, 60); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  window.__nvEstiloRun = todo;
   todo(); setInterval(todo, 1500);
 })();
 /* Hoy como el mockup: se arma una pantalla nueva y adentro se usan las mismas tarjetas de siempre (tareas, calendario, pedidos, recordatorios) */
@@ -301,7 +304,7 @@
     if (!R.querySelector(".pz-cal aside.cal")){
       var any = [].filter.call(list.querySelectorAll("aside.cal"), function(a){ return !R.contains(a); })[0];
       if (any){ var sec = any.closest(".pz-cal"); if (!sec){ sec = el("section", "pz-c pz-cal"); any.parentNode.insertBefore(sec, any); sec.appendChild(any); } R.insertBefore(sec, R.firstChild); }
-      else if (window.__nv && window.__nv.render && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") && Date.now() - (window.__nvCalRe || 0) > 15000){ window.__nvCalRe = Date.now(); setTimeout(function(){ try { window.__nv.render(); } catch(e){} }, 0); }
+      else if (window.matchMedia("(min-width:1000px)").matches && window.__nv && window.__nv.render && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") && Date.now() - (window.__nvCalRe || 0) > 15000){ window.__nvCalRe = Date.now(); setTimeout(function(){ try { window.__nv.render(); } catch(e){} }, 0); }
     }
     pagos(R, list);
     var F = H.querySelector(".nvh3-full"); if (!F){ F = el("div", "nvh3-full"); H.appendChild(F); }
@@ -405,6 +408,7 @@
   }
   setInterval(function(){ try { poner(); } catch(e){} }, 1500);
   try { poner(); } catch(e){}
+  window.__nvHoyLuciRun = poner;
   /* el banner aparece apenas se arma Hoy, así no empuja la pantalla después */
   var pq = false;
   new MutationObserver(function(){ if (pq) return; var H = document.getElementById("nvHoy"); if (!H || H.querySelector(".nvlb")) return; pq = true; requestAnimationFrame(function(){ pq = false; try { poner(); } catch(e){} }); }).observe(document.body, { childList: true, subtree: true });
@@ -546,17 +550,26 @@
   function oscuro(c){ var m = c.match(/[\d.]+/g); if (!m || (m.length > 3 && +m[3] === 0)) return false; return (+m[0] + +m[1] + +m[2]) / 3 < 50; }
   function claro(c){ var m = c.match(/[\d.]+/g); if (!m) return false; return (+m[0] + +m[1] + +m[2]) / 3 > 190; }
   function negro(e){ var c = getComputedStyle(e); return oscuro(c.backgroundColor) && claro(c.color); }
+  /* mientras mide los colores no deja que el botón haga el cambio de a poco: si no, titila entre negro y moca */
+  function quieto(L, fn){
+    var A = [], i; for (i = 0; i < L.length; i++){ var e = L[i]; A.push([e, e.style.getPropertyValue("transition"), e.style.getPropertyPriority("transition"), e.hasAttribute("style")]); e.style.setProperty("transition", "none", "important"); }
+    try { fn(); if (L.length) void getComputedStyle(L[0]).backgroundColor; for (i = 0; i < L.length; i++) void getComputedStyle(L[i]).backgroundColor; }
+    finally { A.forEach(function(a){ if (a[1]) a[0].style.setProperty("transition", a[1], a[2]); else a[0].style.removeProperty("transition"); if (!a[3] && !a[0].getAttribute("style")) a[0].removeAttribute("style"); }); }
+  }
   function marcar(root){
     var L = root.querySelectorAll("button, a.btn, a[class*=btn], .fab");
-    for (var i = 0; i < L.length; i++){ var e = L[i]; if (e.classList.contains("nv27-dk")) continue; if (negro(e)) e.classList.add("nv27-dk"); }
+    var N = [].filter.call(L, function(e){ return !e.classList.contains("nv27-dk"); });
+    quieto(N, function(){ N.filter(negro).forEach(function(e){ e.classList.add("nv27-dk"); }); });
   }
-  function limpiar(root){ var L = root.querySelectorAll(".nv27-dk"); for (var i = 0; i < L.length; i++){ var e = L[i]; e.classList.remove("nv27-dk"); if (negro(e)) e.classList.add("nv27-dk"); } }
+  function limpiar(root){ var L = [].slice.call(root.querySelectorAll(".nv27-dk"));
+    quieto(L, function(){ L.forEach(function(e){ e.classList.remove("nv27-dk"); }); var D = L.filter(negro); D.forEach(function(e){ e.classList.add("nv27-dk"); }); }); }
   var pend = false, ultimo = 0;
   function pasar(){
     pend = false; ultimo = Date.now();
     try { limpiar(document); marcar(document); } catch(e){}
     try { var h = document.querySelectorAll(".bz-host"); for (var i = 0; i < h.length; i++){ var sr = h[i].shadowRoot; if (!sr) continue; hoja27(sr); marcar(sr); } } catch(e){}
   }
+  window.__nv27Run = function(){ var l = document.getElementById("list"); if (l) marcar(l); };
   function hoja27(sr){ if (!sr.getElementById("nv-tema27s")){ var s = document.createElement("style"); s.id = "nv-tema27s"; s.textContent = SH; sr.appendChild(s); } }
   (window.__nvBaseP = window.__nvBaseP || []).push([21, hoja27]);
   (window.__nvBaseP = window.__nvBaseP || []).push([90, function(sr){ limpiar(sr); marcar(sr); }]);

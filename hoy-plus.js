@@ -130,6 +130,7 @@
 
   var pend = false;
   function pasar(){ var L = document.querySelector("main#list"); if (L) try { armar(L); } catch(e){ console.warn(e); } }
+  window.__nvHoyPlusRun = pasar;
   new MutationObserver(function(){ if (pend) return; pend = true; requestAnimationFrame(function(){ pend = false; pasar(); }); })
     .observe(document.documentElement, { childList: true, subtree: true });
   pasar();
