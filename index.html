@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797909098197"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797909431796"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -4866,10 +4866,14 @@ function renderPres(list){
   const rx=(p,fl)=>new RegExp(p.split("~").join(String.fromCharCode(92)),fl===undefined?"g":fl);
   function evEdits(){ try{ return JSON.parse(store.get(EV_KEY)||"{}"); }catch(e){ return {}; } }
   function evSaveEdits(o){ store.set(EV_KEY, JSON.stringify(o)); }
-  const EV_CAMPOS=["nombre","dni","tel","dir","cp","ciudad","prov","extra"];
+  const evIgual=(a,b)=>{ const n=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(); return n(a)===n(b); };
+  function evRetira(o,b){ const m=String(o.datos||"").match(/(RETIRA|RECIBE) OTRA PERSONA:[ ]*([^\n]+)/); let n="", t="";
+    if(m){ const q=m[2].split(/ · Tel:/); n=q[0].trim(); t=(q[1]||"").trim(); } else { const m2=evClean(o.sucursal).match(/(?:Retira|Recibe) el pedido:\s*([^\n]+)/i); if(m2) n=m2[1].trim(); }
+    if(evIgual(n,b.nombre)){ n=""; t=""; } b.retira=n; b.telRet=t; return b; }
+  const EV_CAMPOS=["nombre","retira","telRet","dni","tel","dir","cp","ciudad","prov","extra"];
   function evComp(id){ const r=(S.config||[]).find(x=>x.id==="etq_"+id); let d=r&&r.datos; if(typeof d==="string"){ try{ d=JSON.parse(d||"{}"); }catch(e){ d=null; } } return d||{}; }
   function evTransp(o){ return [o.metodo,o.tipo,o.sucursal?evClean(o.sucursal).split(NL).join(" "):""].filter(Boolean).join(" · ").replace(/ *[(]sucursal [0-9a-z-]{15,}[)]/gi,"").replace(/ {2,}/g," ").trim(); }
-  function evArmar(o){ const b=evParse(o), t=evTransp(o), C=evComp(o.id); const loc=Object.keys(C).length?{}:(evEdits()[o.id]||{}); const p=Object.assign({},b,loc); let tr=loc.transp!=null?loc.transp:t; delete p.transp;
+  function evArmar(o){ const b=evRetira(o,evParse(o)), t=evTransp(o), C=evComp(o.id); const loc=Object.keys(C).length?{}:(evEdits()[o.id]||{}); const p=Object.assign({},b,loc); if(/en lugar de quien compró/.test(loc.extra||"")) p.extra=b.extra; let tr=loc.transp!=null?loc.transp:t; delete p.transp;
     EV_CAMPOS.forEach(k=>{ const e=C[k]; if(e&&e.de===(b[k]||"")) p[k]=e.v; }); if(C.transp&&C.transp.de===t) tr=C.transp.v;
     o.p=p; o.transp=tr; o._ev={b,t}; return o; }
   const evClean = s => String(s||"").replace(rx("~[([^~]]*)~]~([^)]*~)"),"$1").split("**").join("").split(String.fromCharCode(92)).join("").replace(rx("~[ ?x? ?~]","gi"),"").split(String.fromCharCode(13)).join("");
@@ -4898,7 +4902,7 @@ function renderPres(list){
   }
   function evTexto(o,i){
     const p=o.p; return ["PEDIDO "+(i!=null?(i+1)+" — ":"")+o.venta+(o.transp?" — "+o.transp:""),
-      "Nombre: "+p.nombre, p.dni?"DNI/CUIT: "+p.dni:"", p.tel?"Teléfono: "+p.tel:"", p.email?"Email: "+p.email:"",
+      "Nombre: "+p.nombre, p.retira?"Retira o recibe: "+p.retira+(p.telRet?" · Tel. "+p.telRet:""):"", p.dni?"DNI/CUIT: "+p.dni:"", p.tel?"Teléfono: "+p.tel:"", p.email?"Email: "+p.email:"",
       p.dir?"Dirección: "+p.dir:"", (p.cp||p.ciudad)?"CP "+p.cp+" — "+p.ciudad:"", p.prov?"Provincia: "+p.prov:"", p.extra?"Datos: "+p.extra:""].filter(Boolean).join(NL);
   }
   function evCopy(t){ (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copiado. Ya lo podés pegar.")).catch(()=>{ const a=el("textarea"); a.value=t; document.body.append(a); a.select(); try{ document.execCommand("copy"); toast("Copiado."); }catch(e){ toast("No se pudo copiar."); } a.remove(); }); }
@@ -4972,6 +4976,7 @@ function renderPres(list){
       arr.forEach(o=>{ const c=el("div","ev-card");
         const hd=el("div","ev-h"); const ck=el("input"); ck.type="checkbox"; ck.checked=S.envSel[o.id]!==false; ck.setAttribute("aria-label","Incluir en etiquetas"); ck.onchange=()=>{ S.envSel[o.id]=ck.checked; b1T(); };
         const tt=el("div","ev-tt"); tt.append(el("b",null,o.venta+" · "+(o.p.nombre||"Sin nombre")), el("small",null,(o.tipoC==="may"?"Mayorista":"Minorista")+(o.transp?" · "+o.transp:"")));
+        if(o.p.retira) tt.append(el("small",null,"Retira o recibe: "+o.p.retira+(o.p.telRet?" · Tel. "+o.p.telRet:"")));
         hd.append(ck,tt); c.append(hd);
         const ul=el("ul","ev-items"); o.items.slice(0,8).forEach(x=>ul.append(el("li",null,x))); c.append(ul);
         const ad=el("div","ev-addr",[o.p.dir,[o.p.cp,o.p.ciudad].filter(Boolean).join(" "),o.p.prov].filter(Boolean).join(", ")||o.p.extra||"Sin dirección cargada"); c.append(ad);
@@ -4988,7 +4993,7 @@ function renderPres(list){
   function evEdit(o){
     const {sh,close}=sheetShell("Datos para la etiqueta · "+o.venta);
     sh.append(el("p",null,"Esto cambia solo la etiqueta, no la venta. Lo ven Euge y Pau. Si después corregís ese dato en la venta, la etiqueta usa el nuevo."));
-    const F=[["nombre","Nombre"],["dni","DNI / CUIT"],["tel","Teléfono"],["dir","Dirección"],["cp","Código postal"],["ciudad","Ciudad"],["prov","Provincia"],["extra","Otros datos"]];
+    const F=[["nombre","Quien compró"],["retira","Quien retira o recibe (vacío = la misma persona)"],["telRet","Teléfono de quien retira"],["dni","DNI / CUIT"],["tel","Teléfono"],["dir","Dirección"],["cp","Código postal"],["ciudad","Ciudad"],["prov","Provincia"],["extra","Otros datos"]];
     const r=el("div","row"); F.forEach(([k,l])=>{ r.append(fld(l,inp("ev-"+k,"text",o.p[k]||""))); }); sh.append(r);
     sh.append(fld("Transporte / sucursal",inp("ev-transp","text",o.transp||"")));
     actions(sh,false,null,"Guardar").onclick=close;
@@ -5027,9 +5032,12 @@ function renderPres(list){
       tl.forEach((s,k)=>doc.text(s,CX,y0+46.5+k*tp)); const baja=Math.max(0,(tl.length-1)*tp-5);
       hr(y0+56+baja);
       
-      lab("DESTINATARIO",y0+64+baja);
-      let y=y0+64.4+baja; f(13,"b"); tc(K); doc.text(doc.splitTextToSize(p.nombre||"—",CW)[0],CX,y); y+=6.5;
-      const dl=[]; f(10); [p.dir,[p.cp?"CP "+p.cp:"",p.ciudad].filter(Boolean).join(" · "),p.prov,p.extra,[p.dni?"DNI/CUIT "+p.dni:"",p.tel?"Tel. "+p.tel:""].filter(Boolean).join(" · ")].filter(Boolean).forEach(l=>dl.push(l)); let dr=[].concat(...dl.map(l=>doc.splitTextToSize(l,CW).slice(0,2))), dp=5; const lugar=y0+97.5-y; if((dr.length-1)*5>lugar){ f(8.5); dr=[].concat(...dl.map(l=>doc.splitTextToSize(l,CW).slice(0,2))); dp=Math.min(4.2,lugar/Math.max(1,dr.length-1)); } dr.forEach((s,k)=>doc.text(s,CX,y+k*dp));
+      const otra=!!p.retira&&!evIgual(p.retira,p.nombre), idn=[p.dni?"DNI/CUIT "+p.dni:"",p.tel?"Tel. "+p.tel:""].filter(Boolean).join(" · ");
+      lab("COMPRÓ",y0+63+baja); f(11,"b"); tc(K); const nc=doc.splitTextToSize(p.nombre||"—",CW)[0]; doc.text(nc,CX,y0+63.2+baja);
+      if(otra&&idn){ const wn=doc.getTextWidth(nc); f(8.5); doc.text(doc.splitTextToSize("  ·  "+idn,Math.max(20,CW-wn))[0],CX+wn,y0+63.2+baja); }
+      lab(/retira|sucursal/i.test(o.transp||"")||/RETIRA OTRA PERSONA/.test(o.datos||"")?"RETIRA":"RECIBE",y0+71+baja);
+      let y=y0+71.4+baja; f(13,"b"); tc(K); doc.text(doc.splitTextToSize((otra?p.retira:p.nombre)||"—",CW)[0],CX,y); y+=6;
+      const dl=[]; f(10); [p.dir,[p.cp?"CP "+p.cp:"",p.ciudad].filter(Boolean).join(" · "),p.prov,p.extra,otra?(p.telRet?"Tel. "+p.telRet:""):idn].filter(Boolean).forEach(l=>dl.push(l)); let dr=[].concat(...dl.map(l=>doc.splitTextToSize(l,CW).slice(0,2))), dp=5; const lugar=y0+97.5-y; if((dr.length-1)*5>lugar){ f(8.5); dr=[].concat(...dl.map(l=>doc.splitTextToSize(l,CW).slice(0,2))); dp=Math.min(4.2,lugar/Math.max(1,dr.length-1)); } dr.forEach((s,k)=>doc.text(s,CX,y+k*dp));
       hr(y0+100);
       
       lab("REMITENTE",y0+108);
@@ -6218,10 +6226,10 @@ function renderPres(list){
     if(sub==="rem"){ const c=el("div","etq-card"); c.append(el("h3",null,"Remito para retiro"), el("p",null,"Armá el remito que se le da al transporte cuando pasa a retirar los paquetes. Queda guardado el historial para repetirlo.")); const b=el("button","btn primary","Armar remito de retiro"); b.type="button"; b.onclick=()=>ensureMe().then(ok=>{ if(ok) remSheet(); }); c.append(b); box.append(c); return; }
     
     const c=el("div","etq-card"); c.append(el("h3",null,"Etiqueta simple"), el("p",null,"Completá los datos y se genera la etiqueta en PDF, sin que la venta tenga que estar cargada."));
-    const F=[["venta","N° de pedido (opcional)"],["nombre","Nombre y apellido"],["dni","DNI / CUIT"],["tel","Teléfono"],["dir","Dirección"],["cp","Código postal"],["ciudad","Ciudad"],["prov","Provincia"],["transp","Transporte / sucursal"],["extra","Otros datos"]];
+    const F=[["venta","N° de pedido (opcional)"],["nombre","Nombre de quien compró *"],["retira","Quien retira o recibe (vacío = la misma persona)"],["dni","DNI / CUIT"],["tel","Teléfono"],["dir","Dirección"],["cp","Código postal"],["ciudad","Ciudad"],["prov","Provincia"],["transp","Transporte / sucursal"],["extra","Otros datos"]];
     const V=S.etqSim=S.etqSim||{}; const g=el("div","etq-grid");
     F.forEach(([k,l])=>{ const w=el("label","etq-f"); w.append(el("span",null,l)); const i=el("input"); i.value=V[k]||""; i.oninput=()=>{ V[k]=i.value; }; w.append(i); g.append(w); }); c.append(g);
-    const a=el("div","etq-acts"); const gb=el("button","btn primary","Generar etiqueta"); gb.type="button"; gb.onclick=()=>{ if(!(V.nombre||"").trim()) return toast("Poné al menos el nombre."); evEtiquetas([{id:"sim"+Date.now(), venta:V.venta||"", tipoC:"min", transp:V.transp||"", items:[], p:{nombre:V.nombre||"", dni:V.dni||"", tel:V.tel||"", email:"", dir:V.dir||"", cp:V.cp||"", ciudad:V.ciudad||"", prov:V.prov||"", extra:V.extra||""}}]); };
+    const a=el("div","etq-acts"); const gb=el("button","btn primary","Generar etiqueta"); gb.type="button"; gb.onclick=()=>{ if(!(V.nombre||"").trim()) return toast("Poné al menos el nombre."); evEtiquetas([{id:"sim"+Date.now(), venta:V.venta||"", tipoC:"min", transp:V.transp||"", items:[], p:{nombre:V.nombre||"", retira:V.retira||"", telRet:"", dni:V.dni||"", tel:V.tel||"", email:"", dir:V.dir||"", cp:V.cp||"", ciudad:V.ciudad||"", prov:V.prov||"", extra:V.extra||""}}]); };
     const cl=el("button","btn ghost","Borrar datos"); cl.type="button"; cl.onclick=()=>{ S.etqSim={}; render(); }; a.append(cl,gb); c.append(a); box.append(c); }
   async function bzEtq(rs,k){ try{
     const md=x=>String(x||"").replace(/\[([^\]]*)\]\([^)]*\)/g,"$1"); 
