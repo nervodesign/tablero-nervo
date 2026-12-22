@@ -364,6 +364,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     var esV = /^venta:/.test(r.msg_id || "");
     var fila = { id: id, concepto: esV ? String(r.contraparte || "") : String(r.contraparte || r.concepto || tipoDe(r.tipo)[1]).toUpperCase(), fecha: fecha, cat: r.cat,
       total: total, cuenta: (r.cliente && r.cliente.finCuenta) || GRUPOS_FIN[String(r.cat).split(".")[0]] || "", notas: (r.concepto ? r.concepto + " · " : "") + (esV ? "Creado desde Movimientos (venta aprobada)" : "desde #movimientos") };
+    var idV = esV ? String(r.msg_id).slice(6) : (r.cliente && r.cliente.mayRef && r.cliente.mayRef.id) || ""; if (idV) fila.ventaId = idV;
     return new Promise(function(ok, mal){
       google.script.run.withSuccessHandler(function(){ ok(id); }).withFailureHandler(mal).baseGuardarVarios(hoja, [fila]);
     });
