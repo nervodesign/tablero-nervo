@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797911962487"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797912529043"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -6416,7 +6416,7 @@ const BZHOY=()=>String(new Date().getFullYear());
         if(r.suc) c.append(el("div","mcl","📍 "+String(r.suc).replace(/\n+/g," · ").replace(/^Dirección de retiro · ?/,""))); if(r.obs) c.append(el("div","mcl","📝 "+String(r.obs).replace(/\n+/g," · "))); }
       else { if(r.obs) c.append(el("div","mcl","📝 "+String(r.obs).replace(/\n+/g," · "))); }
       const K=KCOL[k]; const ft=el("div","mcf"); const mv=el("select","kmv"); const cur=est||""; const ops=(k==="min"?["PENDIENTE DE REVISAR"]:[]).concat(K.cols, k==="min"?["ENVIADO "]:["ENTREGADA"]); if(cur&&!ops.includes(cur)) ops.unshift(cur);
-      ops.forEach(o=>{ const op=el("option",null,o===cur?"Estado: "+o.trim():"→ "+o.trim()); op.value=o; if(o===cur) op.selected=true; mv.append(op); }); mv.onclick=e=>e.stopPropagation();
+      ops.forEach(o=>{ const op=el("option",null,o===cur?o.trim():"→ "+o.trim()); op.value=o; if(o===cur) op.selected=true; mv.append(op); }); mv.title="Cambiar estado"; mv.onclick=e=>e.stopPropagation();
       mv.onchange=()=>{ if(k==="min"){ r.env=mv.value; if(r.web&&mv.value!=="PENDIENTE DE REVISAR") r.web=false; } else r.estado=[mv.value]; SAVE(k,r); render(); toast("Movida a “"+mv.value.trim()+"”."); };
       const eq=el("button","kq","🏷"); eq.type="button"; eq.title="Etiqueta"; eq.onclick=e=>{ e.stopPropagation(); bzEtq([r],k); };
       ft.append(mv,eq,dl); c.append(ft); w.append(c); });
