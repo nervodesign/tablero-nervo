@@ -409,8 +409,8 @@ window.__nvCambios = async function(tablas, hasta){
     var nombre = a[0], item = a[1] || {};
     if (TABLAS.indexOf(nombre) < 0) return g("guardar", a.slice(0, 2));
     if (item.id == null || item.id === "") return g("guardar", a.slice(0, 2));
-    var fin = item;
-    return tok().then(asegurar).then(function(){ return conServidor(nombre, [item], a[2]); }).then(function(F){ fin = F[0]; var n = mezclar(nombre, fin); return subir(nombre, [n]); })
+    var fin = item, stA = null, stM = window.__nvStkMot || "a mano";
+    return tok().then(asegurar).then(function(){ return conServidor(nombre, [item], a[2]); }).then(function(F){ fin = F[0]; if (nombre === "stock" && item.cantidad != null){ var pi = fila(nombre, item.id); stA = pi >= 0 ? Number(MEM.stock[pi].cantidad) || 0 : 0; } var n = mezclar(nombre, fin); return subir(nombre, [n]).then(function(){ if (stA != null && window.__nvStkAnota) window.__nvStkAnota({ sid: s(n.id), prod: n.producto, a: stA, q: Number(n.cantidad) || 0, mot: stM, por: s(n.por) }); }); })
       .then(function(){ guardarLS(); copiaGoogle("guardar", [nombre, fin]); return salida(); });
   };
   L.guardarVarios = function(a){
@@ -443,7 +443,7 @@ window.__nvCambios = async function(tablas, hasta){
           if (z.error) throw new Error("No se pudo guardar: " + z.error.message);
           if (!(z.data || []).length){ if (n >= 7) throw new Error("No se pudo guardar, probá de nuevo"); return new Promise(function(ok){ setTimeout(ok, 80 + Math.random() * 160 * (n + 1)); }).then(function(){ return intento(n + 1); }); }
           var i = fila("stock", id); if (i >= 0) MEM.stock[i] = d; else MEM.stock.push(d);
-          guardarLS(); copiaGoogle("ajustarStock", a); return salida();
+          guardarLS(); copiaGoogle("ajustarStock", a.slice(0, 4)); if (window.__nvStkAnota) window.__nvStkAnota({ sid: id, prod: d.producto, a: Number(r.data.data.cantidad) || 0, q: Number(d.cantidad) || 0, mot: a[4] || "a mano", por: por }); return salida();
         });
       });
     }
@@ -1590,7 +1590,7 @@ setInterval(chips,800);(window.__nvBaseP = window.__nvBaseP || []).push([22,chip
       }).withFailureHandler(function(){
         it.cantidad = actual; hoy.textContent = actual; try { window.__nv.render(); } catch(er){}
         msg.className = "ok"; msg.style.background = "#F3E2DC"; msg.style.color = "#9A4B36"; msg.textContent = "No se pudo guardar. Revisá la conexión y probá de nuevo."; sale.disabled = entra.disabled = false;
-      }).ajustarStock(it.id, d, s.soy, it.cambiado);
+      }).ajustarStock(it.id, d, s.soy, it.cambiado, "con el QR");
     }
     sale.onclick = function(){ mover(-1); }; entra.onclick = function(){ mover(1); };
   }

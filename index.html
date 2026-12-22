@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797978361523"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1797980692640"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -3407,7 +3407,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
     else { v.classList.add("sin"); v.append(el("b",null,"—"), el("small",null,"sin costo")); }
     const dx=tcXbtn("Borrar "+x.producto+" del stock",async()=>{ const arr=S.stock; const i=arr.findIndex(z=>z.id===x.id); if(i>=0){ arr.splice(i,1); render(); } try{ apply(await call("borrar","stock",x.id),false); toast("Borrado: "+x.producto); }catch(e){ toast("No se pudo borrar."); refresh(false); } }); dx.classList.add("stk-x");
     const isA=stkArch().has(x.id); const ab=el("button","stk-ar",isA?"↩":"🗄"); ab.type="button"; ab.title=isA?"Volver a poner en venta":"Archivar (fuera de venta)"; ab.setAttribute("aria-label",ab.title); ab.onclick=async()=>{ if(!(await ensureMe())) return; stkArchToggle(x); };
-    const acts=el("span","stk-acts"); acts.append(ab,dx); if(b&&q&&nt){ c.replaceChildren(b,q,nt,v,acts); }
+    const acts=el("span","stk-acts"); acts.append(ab,dx); if(b&&q&&nt){ c.replaceChildren(b,q,nt,v,acts); } const cm=window.__nvStkChip&&b&&window.__nvStkChip(x); if(cm) b.append(cm);
   }catch(e){ console.error(e); } return c; };
   const _renderStock0=renderStock;
   renderStock=function(list){ if(S.loaded&&(S.stock||[]).length){ const orig=S.stock, oc=S.openCats, op=S.openProds; const AR=stkArch();
@@ -6324,7 +6324,7 @@ const BZHOY=()=>String(new Date().getFullYear());
     if(d&&d.por){ const nom=id=>{ const z=((window.__nv&&window.__nv.S.stock)||[]).find(q=>String(q.id)===String(id)); return z?z.producto:null; }; Object.keys(d.por).forEach(id=>{ const n=+d.por[id]||0, p=nom(id); if(n>0&&p) o.stock.push({id,n,p}); }); if(o.stock.length) o.aid=aid; }
     o.fac=(B.data||[])[0]||null; return o; }
   async function delStock(o){ const q=await window.__sb.from("registros").update({borrado:true,actualizado:new Date().toISOString(),por:G.soy||""}).eq("tabla","sk_asig").eq("id",o.aid).eq("borrado",false).select("id"); if(q.error) throw q.error; if(!(q.data||[]).length) return false;
-    const mal=[]; for(const z of o.stock){ try{ const d=await call("ajustarStock",z.id,z.n,G.soy||"",Date.now()); const n=((d&&d.stock)||[]).find(q=>String(q.id)===String(z.id)), y=((window.__nv&&window.__nv.S.stock)||[]).find(q=>String(q.id)===String(z.id)); if(n&&y) y.cantidad=Number(n.cantidad)||0; }catch(e){ mal.push(z.n+" "+z.p); } } if(mal.length) throw new Error("Sumá a mano: "+mal.join(", ")); return true; }
+    const mal=[]; for(const z of o.stock){ try{ const d=await call("ajustarStock",z.id,z.n,G.soy||"",Date.now(),"se borró la venta"); const n=((d&&d.stock)||[]).find(q=>String(q.id)===String(z.id)), y=((window.__nv&&window.__nv.S.stock)||[]).find(q=>String(q.id)===String(z.id)); if(n&&y) y.cantidad=Number(n.cantidad)||0; }catch(e){ mal.push(z.n+" "+z.p); } } if(mal.length) throw new Error("Sumá a mano: "+mal.join(", ")); return true; }
   function DEL(k,r){ const L=DB[k]; const i=L.findIndex(y=>y.id===r.id); if(i>=0) L.splice(i,1); if(S.nuevos) S.nuevos=S.nuevos.filter(x=>x!==r.id); G.ven=null;
     return ensureMe().then(ok=>{ if(!ok){ if(!L.some(y=>y.id===r.id)) L.push(r); render(); return false; } return call("baseBorrar",COLN_[k],r.id).then(()=>true,()=>{ if(!L.some(y=>y.id===r.id)) L.push(r); render(); toast("No se pudo borrar: sigue en la lista. Probá de nuevo."); return false; }); }); }
   function SAVEOPTS(){ ensureMe().then(ok=>{ if(ok) write("config",{id:"base_opts", datos:{O, CATS}, cambiado:Date.now()}); }); }
@@ -6516,6 +6516,7 @@ const BZHOY=()=>String(new Date().getFullYear());
     K.forEach(([l,v,c])=>{ const b=el("div","fk "+c); b.append(el("b",null,money(v)), el("span",null,l)); w.append(b); });
     const d=el("div","fgr"); Object.entries(G).sort().forEach(([g,v])=>{ const r=el("div"); r.append(el("span",null,g), el("b",v<0?"neg":"pos",money(v))); d.append(r); }); w.append(d);
     const se=saldoDe("euge"), sp=saldoDe("pau"); const tot=el("div","ftot"); tot.append(el("span",null,"Plata de Nervo hoy"), el("b",null,"Euge "+money(se)), el("i",null,"+"), el("b",null,"Pau "+money(sp)), el("i",null,"="), el("b","big"+(se+sp<0?" neg":""),money(se+sp))); if(!fut) w.append(tot);
+    try{ const per=S.mes||BZY(), rs=k==="pau"?/^2\.1/:/^2\.2/; const pesos=(DB.euge||[]).concat(DB.pau||[]).filter(r=>rs.test(String(r.cat||"").trim())&&String(r.fecha||"").slice(0,per.length)===per).reduce((a,r)=>a-T(r),0); const su=window.__nvSuUsd&&window.__nvSuUsd(k,per,pesos); if(su) w.append(su); }catch(e){ console.error(e); }
     const nota=el("p","fnota",S.mes?"El saldo arranca del saldo inicial del trimestre (como en Airtable) y suma solo los movimientos de cada mes, así no se duplica la plata.":"Saldo hoy = último saldo inicial cargado + todo lo que se movió después."); w.append(nota); return w; }
   
   

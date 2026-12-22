@@ -785,6 +785,19 @@
     X + "#stockTools .chipbtn{background:#fff!important;color:#6F4E37!important;border:1px solid #D9CBBE!important;border-radius:999px!important;font-weight:500!important}" +
     X + "#stockTools .chipbtn:hover{background:#6F4E37!important;color:#fff!important}" +
     X + "main#list.nvst-q .stk-kp," + X + "main#list.nvst-q .nvst-meta{display:none!important}" +
+    X + "main#list.list:has(>.acc){display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,232px),1fr))!important;gap:14px!important;grid-auto-flow:dense;align-items:stretch}" +
+    X + "main#list.list:has(>.acc)>*{grid-column:1/-1;min-width:0;margin:0!important}" +
+    X + "main#list.list>.acc{grid-column:auto!important;background:#fff!important;border:1px solid #EEE8E1!important;border-radius:var(--nvst-r,16px)!important;box-shadow:none!important;overflow:hidden;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}" +
+    X + "main#list.list>.acc:has(>.acc-b:not([hidden])){grid-column:1/-1!important}" +
+    X + "main#list.list>.acc:not(:has(>.acc-b:not([hidden]))):hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(74,53,44,.08)!important;border-color:#E3D3C8!important}" +
+    X + "main#list.list>.acc:not(:has(>.acc-b:not([hidden])))>.acc-h{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:'n c' 'v v' 'b b' 't t'!important;gap:0!important;padding:16px!important;min-height:132px;height:100%!important;align-content:space-between;text-align:left}" +
+    X + "main#list.list>.acc:not(:has(>.acc-b:not([hidden])))>.acc-h>.nvst-bar{display:block}" + X + "main#list.list>.acc:not(:has(>.acc-b:not([hidden])))>.acc-h .ac{display:none!important}" +
+    X + "main#list.list>.acc>.acc-h>.stk-cv{grid-area:v}" + X + "main#list.list>.acc:not(:has(>.acc-b:not([hidden])))>.acc-h>.stk-cv{margin:6px 0 14px!important;font-size:19px!important;justify-self:start}" +
+    X + "main#list.list>.acc>.acc-h>.chev{grid-area:c}" +
+    X + ".nvst-bar{grid-area:b;display:none;height:6px;border-radius:99px;background:#F3ECE6;overflow:hidden}" + X + ".nvst-bar i{display:block;height:100%;border-radius:99px;background:#CF6A84}" +
+    X + "main#list.list>.acc:has(>.acc-b:not([hidden]))>.acc-h>.nvst-con{display:none}" + X + ".nvst-con{grid-area:t;font-size:13px;color:#6E625B;margin-top:7px}" +
+    "@media(max-width:760px){" + X + "main#list.list:has(>.acc){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}" + X + "main#list.list>.acc:not(:has(>.acc-b:not([hidden])))>.acc-h{padding:13px!important;min-height:128px}" + X + "main#list.list>.acc:not(:has(>.acc-b:not([hidden])))>.acc-h>.stk-cv{font-size:16.5px!important}}" +
+    "@media(prefers-reduced-motion:reduce){" + X + "main#list.list>.acc{transition:none!important}}" +
     X + "main#list.list.nvst-f-con .stk2.nvst-0," + X + "main#list.list.nvst-f-con .grp.nvst-0," + X + "main#list.list.nvst-f-con .acc.nvst-0{display:none!important}" +
     X + "main#list.list.nvst-f-sin .stk2:not(.nvst-0)," + X + "main#list.list.nvst-f-sin .grp.nvst-sin0," + X + "main#list.list.nvst-f-sin .acc.nvst-sin0{display:none!important}" +
     "@media(min-width:901px){" +
@@ -919,6 +932,13 @@
       var t = (a.querySelector(".acc-h .ac") || {}).textContent || "";
       var pr = /(\d+) productos?/.exec(t), sn = /(\d+) sin stock/.exec(t);
       var cero = !!(pr && sn && Number(pr[1]) === Number(sn[1])), sin0 = !sn;
+      var ah = a.querySelector(":scope > .acc-h"), nP = pr ? +pr[1] : 0, nC = nP - (sn ? +sn[1] : 0);
+      if (ah && nP){
+        var bar = ah.querySelector(".nvst-bar"); if (!bar){ bar = document.createElement("span"); bar.className = "nvst-bar"; bar.innerHTML = "<i></i>"; ah.appendChild(bar); }
+        var w = Math.round(nC * 100 / nP) + "%"; if (bar.firstChild.style.width !== w) bar.firstChild.style.width = w;
+        var tx = ah.querySelector(".nvst-con"); if (!tx){ tx = document.createElement("span"); tx.className = "nvst-con"; ah.appendChild(tx); }
+        var tt2 = nC === nP ? "Todo con stock" : nC ? nC + " de " + nP + " con stock" : "Nada en stock"; if (tx.textContent !== tt2) tx.textContent = tt2;
+      }
       if (a.classList.contains("nvst-0") !== cero) a.classList.toggle("nvst-0", cero);
       if (a.classList.contains("nvst-sin0") !== sin0) a.classList.toggle("nvst-sin0", sin0);
     });
