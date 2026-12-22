@@ -322,7 +322,7 @@
       if (!L.length){ list.append(h("div", "mf-vacio", "Nada acá.")); return; }
       L.forEach(function(r){
         var f = h("div", "mf-r" + (UI.sel === r.id ? " on" : ""));
-        var c1 = h("div", "c-o"); c1.append(h("b", null, r.orden || (r.canal === "WEB" ? "Web" : "Pedido")), h("small", null, fCorta(r.fecha) + (r.canal ? " · " + String(r.canal).toLowerCase() : "")));
+        var c1 = h("div", "c-o"); c1.append(h("b", null, r.orden || (r.canal === "WEB" ? "Web" : "Pedido")), h("small", null, fCorta(r.fecha) + (r.canal ? " · " + String(r.canal).toLowerCase() : ""))); var de = ctx.de && ctx.de(r); if (de) c1.append(de);
         var c2 = h("div", "c-c"); c2.append(h("b", null, limpio(r.cliente) || "Sin nombre")); var ls = lineas(r); c2.append(h("small", null, ls.length + (ls.length === 1 ? " producto" : " productos") + " · " + plata(totalPed(r))));
         var c3 = h("div", "c-p"); c3.append(checklist(r));
         var c4 = h("div", "c-pg"); c4.append(chipPago(r));
