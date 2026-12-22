@@ -464,6 +464,23 @@
     pintarPrev(); limpio = foto();
   }
 
+  /* ---------- tope propio del mes que se está viendo ---------- */
+  function topeDelMes(cu, quien){
+    var key = MES, cfg = CFG[cu] || {}, hab = Number(cfg.tope) || 0, act = Number((cfg.topes || {})[key]) || 0, nom = MESES[Number(key.slice(5, 7)) - 1].toLowerCase() + " " + key.slice(0, 4);
+    var cap = h("div", "nvf-cap"), p = h("div", "nvf-ed nvf-cfg"); cap.append(p); p.style.maxWidth = "460px";
+    function cerrar(){ cap.classList.remove("on"); setTimeout(function(){ cap.remove(); }, 220); }
+    cap.onclick = function(e){ if (e.target === cap) cerrar(); };
+    var cab = h("div", "nvf-edh"); cab.append(h("h2", null, "Tope de " + nom + " · " + quien), h("button", "nvf-x", "✕")); cab.lastChild.onclick = cerrar;
+    var w = h("label", "nvf-fl"), i = h("input", "nvf-in"); i.inputMode = "decimal"; i.placeholder = hab ? plata(hab) : "$"; i.value = act ? plata(act) : "";
+    i.onchange = function(){ var n = num(i.value); i.value = n ? plata(n) : ""; };
+    w.append(h("span", null, "Hasta cuánto facturar en " + nom), i);
+    var nt = h("p", "nvf-nota", "Vale solo para este mes." + (hab ? " Si lo dejás vacío, se usa el habitual: " + plata(hab) + "." : "")), g = h("button", "nvf-bt pri", "Guardar tope"); g.type = "button";
+    g.onclick = function(){ var n = num(i.value); g.disabled = true;
+      cambiarCfg(cu, function(z){ z.topes = Object.assign({}, z.topes || {}); if (n > 0) z.topes[key] = n; else delete z.topes[key]; }).then(function(r){ g.disabled = false; if (r.error) return; toast("Guardado ✓"); cerrar(); pintar(); }); };
+    var cu2 = h("div"); cu2.style.cssText = "padding:6px 32px 30px;display:grid;gap:16px"; cu2.append(w, nt, g); p.append(cab, cu2);
+    document.body.append(cap); requestAnimationFrame(function(){ cap.classList.add("on"); i.focus(); });
+  }
+
   /* ---------- configuración de cada cuenta ---------- */
   function config(){
     var cap = h("div", "nvf-cap"), p = h("div", "nvf-ed nvf-cfg"); cap.append(p);
@@ -475,19 +492,18 @@
       var d = Object.assign({}, CFG[o[0]] || {}), box = h("section", "nvf-cfgb");
       box.append(h("h3", null, o[1]));
       function c(lab, k, ph, tipo){ var w = h("label", "nvf-fl"); w.append(h("span", null, lab)); var i = h("input", "nvf-in"); i.type = tipo || "text"; i.placeholder = ph || ""; i.value = d[k] == null ? "" : d[k]; i.onchange = function(){ d[k] = tipo === "money" ? num(i.value) : i.value.trim(); if (tipo === "money") i.value = d[k] ? plata(d[k]) : ""; cambiarCfg(o[0], function(z){ z[k] = d[k]; if (k === "previo") z.previoAnio = new Date().getFullYear(); }).then(function(r){ if (!r.error) toast("Guardado ✓"); }); }; if (tipo === "money"){ i.type = "text"; i.inputMode = "decimal"; i.value = d[k] ? plata(d[k]) : ""; } w.append(i); box.append(w); }
-      var wt = h("label", "nvf-fl"); wt.append(h("span", null, "El tope es…")); var st = h("select", "nvf-in"); [["anio", "Anual (todo el año)"], ["mes", "Mensual (vuelve a empezar cada mes)"]].forEach(function(x){ var op = h("option", null, x[1]); op.value = x[0]; st.append(op); }); st.value = d.topeTipo === "mes" ? "mes" : "anio"; st.onchange = function(){ d.topeTipo = st.value; gm.style.display = st.value === "mes" ? "grid" : "none"; cambiarCfg(o[0], function(z){ z.topeTipo = st.value; }).then(function(r){ if (!r.error) toast("Guardado ✓"); }); }; wt.append(st); box.append(wt);
-      var gm = h("div", "nvf-topm"); gm.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:4px 0 10px"; gm.style.display = st.value === "mes" ? "grid" : "none";
-      var yHoy = new Date().getFullYear(), yT = new Date().getMonth() === 11 ? yHoy + 1 : yHoy; d.topes = d.topes || {};
+      var gm = h("div", "nvf-topm"); gm.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:4px 0 10px";
+      var yHoy = new Date().getFullYear(), yT = Number(MES.slice(0, 4)); d.topes = d.topes || {};
       function grilla(){
         gm.replaceChildren();
         var hd2 = h("div"); hd2.style.cssText = "grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:#8E877E";
-        hd2.append(h("span", null, "Tope de cada mes (lo que diga el contador)"));
-        var sy = h("select", "nvf-in"); sy.style.cssText = "width:auto;padding:4px 8px"; [yHoy, yHoy + 1].forEach(function(y){ var op = h("option", null, String(y)); op.value = String(y); sy.append(op); }); sy.value = String(yT); sy.onchange = function(){ yT = Number(sy.value); grilla(); }; hd2.append(sy); gm.append(hd2);
-        MESES.forEach(function(nm, i){ var key = yT + "-" + String(i + 1).padStart(2, "0"), w2 = h("label", "nvf-fl"); w2.append(h("span", null, nm + " " + yT)); var i2 = h("input", "nvf-in"); i2.placeholder = "$"; i2.value = d.topes[key] ? plata(d.topes[key]) : ""; i2.onchange = function(){ var n = num(i2.value); if (n) d.topes[key] = n; else delete d.topes[key]; i2.value = n ? plata(n) : ""; cambiarCfg(o[0], function(z){ z.topes = Object.assign({}, z.topes || {}); if (n) z.topes[key] = n; else delete z.topes[key]; }).then(function(r){ if (!r.error) toast("Guardado ✓"); }); }; w2.append(i2); gm.append(w2); });
+        hd2.append(h("span", null, "Tope de cada mes · vacío = el habitual"));
+        var sy = h("select", "nvf-in"); sy.style.cssText = "width:auto;padding:4px 8px"; [yHoy, yHoy + 1, yT].filter(function(y, i, L){ return L.indexOf(y) === i; }).sort().forEach(function(y){ var op = h("option", null, String(y)); op.value = String(y); sy.append(op); }); sy.value = String(yT); sy.onchange = function(){ yT = Number(sy.value); grilla(); }; hd2.append(sy); gm.append(hd2);
+        MESES.forEach(function(nm, i){ var key = yT + "-" + String(i + 1).padStart(2, "0"), w2 = h("label", "nvf-fl"); w2.append(h("span", null, nm + " " + yT)); var i2 = h("input", "nvf-in"); i2.inputMode = "decimal"; i2.placeholder = Number(d.tope) ? plata(d.tope) : "$"; i2.value = d.topes[key] ? plata(d.topes[key]) : ""; i2.onchange = function(){ var n = num(i2.value); if (n) d.topes[key] = n; else delete d.topes[key]; i2.value = n ? plata(n) : ""; cambiarCfg(o[0], function(z){ z.topes = Object.assign({}, z.topes || {}); if (n) z.topes[key] = n; else delete z.topes[key]; }).then(function(r){ if (!r.error) toast("Guardado ✓"); }); }; w2.append(i2); gm.append(w2); });
       }
       grilla();
+      c("Tope habitual por mes", "tope", "Ej: $ 3.500.000", "money");
       box.append(gm);
-      c("Tope de facturación", "tope", "Ej: $ 30.000.000", "money");
       c("Ya facturado este año fuera de la app", "previo", "Lo que facturaste antes por ARCA", "money");
       c("Razón social / Nombre", "razon", "Como figura en ARCA");
       c("CUIT", "cuit", "20-12345678-9");
@@ -535,8 +551,7 @@
       var pend = V.filter(function(x){ var f = F[x.id]; var c = (f && f.cuenta) || x.cuenta; return c === cu && !(f && f.estado === "emitida"); }).reduce(function(s, x){ var f = F[x.id]; return s + (f ? totalDe(f) : x.monto); }, 0);
       var c = h("div", "nvf-tope " + cu);
       var hd = h("div", "nvf-toph"); hd.append(h("b", null, o[1]), h("span", null, (cfg.conectado || ARCA_LISTO[cu]) ? "ARCA conectado ✓" : "ARCA sin conectar"));
-      var mensual = cfg.topeTipo === "mes", base = mensual ? mes : anio;
-      if (mensual && cfg.topes && Number(cfg.topes[MES])) tope = Number(cfg.topes[MES]);
+      var propio = Number((cfg.topes || {})[MES]) || 0, base = mes; if (propio) tope = propio;
       var pct = tope ? Math.min(100, Math.round(base / tope * 100)) : 0;
       var bar = h("div", "nvf-bar"); var fill = h("i"); fill.style.width = pct + "%"; if (pct >= 90) bar.classList.add("alto"); bar.append(fill);
       var ks = h("div", "nvf-ks");
@@ -544,16 +559,15 @@
       var mi = Number(mm[1]) - 1, mN = MESES[mi].toLowerCase(), yN = Number(mm[0]), pK = mi === 0 ? (yN - 1) + "-12" : yN + "-" + String(mi).padStart(2, "0"), pN = MESES[mi === 0 ? 11 : mi - 1].toLowerCase(), prev = emitidasDe(cu, pK), queda = Math.max(0, tope - base);
       k("Ya facturado en " + mN, plata(mes), "", "facturas que ya se hicieron este mes");
       k("Ventas de " + mN + " sin facturar", plata(pend), "pe", "lo que se vendió en " + mN + " y todavía no tiene factura");
-      if (mensual) k("Facturado en " + pN, plata(prev), "", "lo facturado el mes anterior");
-      else k("Facturado en " + yN, plata(anio), "", "todo desde enero (incluye lo hecho fuera del tablero) · en " + pN + ": " + plata(prev));
-      k(tope ? (mensual ? "Margen hasta el tope de " + mN : "Margen hasta el tope anual") : "Tope", tope ? plata(queda) : "Sin definir", tope && queda < tope * .1 ? "al" : "ok", tope ? "tope " + (mensual ? "mensual " : "anual ") + plata(tope) + " menos lo ya facturado" + (mensual ? " este mes" : " en el año") : "");
+      k("Facturado en " + pN, plata(prev), "", "lo del mes anterior · en todo " + yN + ": " + plata(anio));
+      k(tope ? "Margen hasta el tope de " + mN : "Tope de " + mN, tope ? plata(queda) : "Sin definir", tope && queda < tope * .1 ? "al" : "ok", tope ? "tope de " + mN + ": " + plata(tope) + (propio ? "" : " (el habitual)") : "");
       c.append(hd, ks, bar);
-      if (!tope){ var bt = h("button", "nvf-link", "Poner tope"); bt.type = "button"; bt.onclick = config; c.append(bt); }
-      else if (pend > queda) c.append(h("p", "nvf-aviso", "Ojo: las ventas sin facturar (" + plata(pend) + ") superan el margen que queda hasta el tope (" + plata(queda) + ")."));
-      else if (pct >= 90) c.append(h("p", "nvf-aviso", "Atención: estás cerca del tope de facturación."));
+      if (tope && pend > queda) c.append(h("p", "nvf-aviso", "Ojo: las ventas sin facturar (" + plata(pend) + ") superan el margen que queda hasta el tope (" + plata(queda) + ")."));
+      else if (tope && pct >= 90) c.append(h("p", "nvf-aviso", "Atención: estás cerca del tope de facturación."));
       var nm = manuales(cu).filter(function(m){ return String(m.fecha || "").slice(0, 7) === MES; }).length, ma = manualesMes(cu), fm = h("div"); fm.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px";
       if (ma){ var tm = h("span", null, "Facturado a mano en " + MESES[Number(mm[1]) - 1].toLowerCase() + ": "); tm.style.cssText = "font-size:13px;color:#6B5047"; var bb = h("b", null, plata(ma)); bb.style.fontWeight = "600"; tm.append(bb); fm.append(tm); }
-      var bm = h("button", "nvf-link", nm ? "Ver / cargar (" + nm + ")" : "+ Facturado a mano"); bm.type = "button"; bm.style.marginTop = "0"; bm.onclick = function(){ cargaManual(cu, o[1]); }; fm.append(bm); c.append(fm);
+      var bm = h("button", "nvf-link", nm ? "Ver / cargar (" + nm + ")" : "+ Facturado a mano"); bm.type = "button"; bm.style.marginTop = "0"; bm.onclick = function(){ cargaManual(cu, o[1]); }; fm.append(bm);
+      var bq = h("button", "nvf-link", (tope ? "Cambiar" : "Poner") + " tope de " + mN); bq.type = "button"; bq.style.marginTop = "0"; bq.onclick = function(){ topeDelMes(cu, o[1]); }; fm.append(bq); c.append(fm);
       tps.append(c);
     });
     p.append(tps);
