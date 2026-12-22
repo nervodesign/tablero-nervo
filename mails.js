@@ -342,6 +342,8 @@
   }
 
   /* cargar la lista que se baja de Tienda Nube o Perfit (.csv) */
+  /* solo en la vista previa: los links abren aparte (la tienda no se deja abrir dentro del tablero) */
+  function _nvBlank(t){ var b = '<base target="_blank">'; return /<head[^>]*>/i.test(t) ? t.replace(/<head[^>]*>/i, function(x){ return x + b; }) : b + t; }
   function leerCSV(t){
     t = t.replace(/^\uFEFF/, ""); var l1 = t.split(/\r?\n/)[0] || "", sep = [";", ",", "\t"].sort(function(a, b){ return l1.split(b).length - l1.split(a).length; })[0];
     var F = [], f = [], c = "", q = false;
@@ -1223,7 +1225,7 @@
     if (innerWidth < 900){ MODOPV = "q-celu"; pv.className = "q-pv q-celu"; bM.className = "q-on"; bC.className = ""; }
 
     var tR = null, tG = null;
-    function refrescar(ya){ clearTimeout(tR); tR = setTimeout(function(){ var y = pv.contentWindow ? pv.contentWindow.scrollY : 0; var c = ejemplo(d); pv.srcdoc = mailHTML(d, c); pv.onload = function(){ try { pv.contentWindow.scrollTo(0, y); } catch(e){} }; quien.textContent = "Ejemplo con: " + (c.nombre || ""); }, ya ? 0 : 250); }
+    function refrescar(ya){ clearTimeout(tR); tR = setTimeout(function(){ var y = pv.contentWindow ? pv.contentWindow.scrollY : 0; var c = ejemplo(d); pv.srcdoc = _nvBlank(mailHTML(d, c)); pv.onload = function(){ try { pv.contentWindow.scrollTo(0, y); } catch(e){} }; quien.textContent = "Ejemplo con: " + (c.nombre || ""); }, ya ? 0 : 250); }
     function cambio(){ est.textContent = "Guardando…"; refrescar(); clearTimeout(tG); tG = setTimeout(guardarYa, 900); }
     function guardarYa(){ clearTimeout(tG); return guardar(row).then(function(){ est.textContent = "Todo guardado ✓"; }, function(){ est.textContent = "No se pudo guardar"; }); }
     nm.oninput = function(){ d.nombre = nm.value; cambio(); };
