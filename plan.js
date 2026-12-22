@@ -1120,6 +1120,7 @@
     return A.sort(function(a, b){ return a.p - b.p; });
   }
   var LA = [];
+  function luTxt(h){ return String(h || "").replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"); }
   function vLuciViejo(){
     if (!provs().length) return '<div class="nlu-hero"><div class="nlu-av"><img src="' + LUCI_IMG + '" alt="Luci"></div><div><div class="nlu-h">Hola, soy Luci</div><p>Estoy cargando los pedidos…</p></div></div>';
     LA = alertas();
@@ -1241,7 +1242,7 @@
     var L = ["@Pau @Euge " + R.saludo];
     if (R.items.length){ L.push(""); R.items.forEach(function(t){ L.push("• " + t); }); }
     var A = alertas();
-    if (A.length){ L.push("", "De compras y pedidos:"); A.slice(0, 4).forEach(function(a){ L.push("• " + String(a.t).replace(/<[^>]+>/g, "")); }); if (A.length > 4) L.push("• y " + (A.length - 4) + " cosas más"); }
+    if (A.length){ L.push("", "De compras y pedidos:"); A.slice(0, 4).forEach(function(a){ L.push("• " + luTxt(a.t)); }); if (A.length > 4) L.push("• y " + (A.length - 4) + " cosas más"); }
     var tp = tareasDe("pau").slice(0, 3), te = tareasDe("euge").slice(0, 3), ta = tareasDe("ambas").slice(0, 2);
     if (tp.length || te.length || ta.length) L.push("");
     if (tp.length) L.push("Pau, después podés seguir por: " + tp.map(function(t){ return corto(t.titulo, 45); }).join(" · "));
@@ -1271,8 +1272,8 @@
     return sb().from("registros").select("id").eq("tabla", "chat").eq("id", id).then(function(r){
       if (r.error || (r.data && r.data.length)) return false;
       var now = Date.now();
-      return sb().from("registros").upsert({ tabla: "chat", id: id, data: { id: id, adj: [], por: "luci", reac: {}, canal: LUCI_CANAL, texto: texto, creado: now, borrado: false, cambiado: now, acc: acc || undefined }, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id", ignoreDuplicates: true })
-        .then(function(w){ if (w.error) return false; if (acc) try { lcLeer(); } catch(e){} luciPush(aviso || texto.replace(/@Pau @Euge\s*/g, "").split("\n")[0], id); return true; });
+      return sb().from("registros").upsert({ tabla: "chat", id: id, data: { id: id, adj: [], por: "luci", reac: {}, canal: LUCI_CANAL, texto: texto, creado: now, borrado: false, cambiado: now, acc: acc || undefined }, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id", ignoreDuplicates: true }).select("id")
+        .then(function(w){ if (w.error || (w.data && !w.data.length)) return false; if (acc) try { lcLeer(); } catch(e){} luciPush(aviso || texto.replace(/@Pau @Euge\s*/g, "").split("\n")[0], id); return true; });
     });
   }
   /* avisos urgentes en el momento (vence hoy / venció, algo listo para retirar) — una vez por día cada uno */
@@ -1281,8 +1282,10 @@
     if (!provs().length || !(LOADED || ST().loaded) || Date.now() - LUURG < 25 * 60e3) return; LUURG = Date.now();
     var hh = new Date(); if (hh.getHours() < 8 || hh.getHours() >= 21) return;
     alertas().filter(function(a){ return a.p <= 2; }).slice(0, 3).forEach(function(a){
-      var t = String(a.t).replace(/<[^>]+>/g, "");
-      luciDecir("luci-u-" + a.d.id + "-" + a.c + "-" + hoyISO(), "@Pau @Euge Chicas, ojo con esto: " + t + " 🙏\nLo pueden resolver desde Proveedores → Luci.", t);
+      var t = luTxt(a.t);
+      /* uno antes, uno el día y después cada 3 días: no el mismo aviso todos los días */
+      var f0 = a.p === 1 && a.d.vence ? Date.parse(a.d.vence + "T00:00:00") : (+a.d.etapaAt || Date.parse((a.d.fecha || hoyISO()) + "T00:00:00")), dv = Math.floor((Date.parse(hoyISO() + "T00:00:00") - f0) / 864e5);
+      luciDecir("luci-u-" + a.d.id + "-" + a.c + "-" + (a.d.vence || "") + (dv < 0 ? "-antes" : dv === 0 ? "-hoy" : "-d" + Math.floor((dv - 1) / 3)), "@Pau @Euge Chicas, ojo con esto: " + t + " 🙏\nLo pueden resolver desde Proveedores → Luci.", t);
     });
   }
   setInterval(function(){ try { luciUrgentes(); } catch(e){} }, 60000);
@@ -1425,6 +1428,28 @@
     return sb().from("registros").upsert({ tabla: "chat", id: id, data: data, borrado: false, actualizado: new Date().toISOString(), por: por }, { onConflict: "tabla,id" }).then(function(r){ if (r.error) toast("No se pudo enviar"); return data; });
   }
   function lcMarcar(m, est){ m.est = est; m.porResp = soy() || ""; m.resAt = Date.now(); m.cambiado = Date.now(); try { luRepintar(); } catch(e){} lcPintar(); return sb().from("registros").upsert({ tabla: "chat", id: m.id, data: m, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(){}); }
+  var LCMED = 120e3; /* si quedó "guardando" más de 2 minutos, se cortó en el medio */
+  function lcHacer(m, est, fn){
+    if (!m || m.busy) return Promise.resolve(); m.busy = true;
+    var id = m.id, viejo = m.medias ? m.resAtV : null;
+    function vivos(f){ [m].concat(LC.msgs.filter(function(z){ return z.id === id && z !== m; })).forEach(f); }
+    function limpio(){ var d = Object.assign({}, m); delete d.busy; delete d.chk; delete d.medias; delete d.resAtV; return d; }
+    function guardar(){ return sb().from("registros").upsert({ tabla: "chat", id: id, data: limpio(), borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }); }
+    function pinta(){ try { luRepintar(); } catch(e){} lcPintar(); }
+    function soltar(){ vivos(function(z){ delete z.est; delete z.porResp; delete z.resAt; delete z.medias; z.busy = false; z.cambiado = Date.now(); }); }
+    m.est = "haciendo"; m.porResp = soy() || ""; m.resAt = Date.now(); m.cambiado = Date.now(); pinta();
+    var q = sb().from("registros").update({ data: limpio(), actualizado: new Date().toISOString(), por: soy() || "luci" }).eq("tabla", "chat").eq("id", id);
+    q = viejo ? q.eq("data->>resAt", String(viejo)) : q.is("data->>est", null);
+    return q.select("id").then(function(r){
+      if (r.error) throw new Error("sin conexión");
+      if (!(r.data || []).length){ soltar(); LC.crudo = null; LC.sig = ""; pinta(); lcLeer(); toast("Esto ya lo respondió la otra ✓"); return; }
+      return Promise.resolve().then(fn).then(function(t){
+        if (/🙈/.test(String(t || ""))){ soltar(); pinta(); guardar().then(function(){}, function(){}); luci(t); return; }
+        vivos(function(z){ z.est = est; z.res = m.res; z.elegido = m.elegido; z.busy = false; delete z.medias; z.cambiado = Date.now(); }); pinta();
+        return guardar().then(function(){}, function(){}).then(function(){ if (t) luci(t); });
+      }, function(e){ soltar(); pinta(); guardar().then(function(){}, function(){}); luci("No pude guardarlo 🙈 Quedó sin responder, probá de nuevo. (" + (e && e.message || e) + ")"); });
+    }).then(null, function(){ soltar(); pinta(); toast("No hay conexión: no cargué nada. Probá de nuevo"); });
+  }
   function luci(t, acc){ return lcEnviar(t, "luci", acc); }
   function lcLeer(){
     if (!sb() || LC.busy) return; LC.busy = true;
@@ -1438,6 +1463,7 @@
       else if ((r.data || []).length){ var nue = {}; r.data.forEach(function(x){ nue[(x.data || {}).id] = 1; }); LC.crudo = r.data.concat(LC.crudo.filter(function(x){ return !nue[(x.data || {}).id]; })).slice(0, 400); }
       var ms = (LC.crudo || []).map(function(x){ return x.data; }).filter(function(d){ return d && d.canal === "luci" && !d.borrado; });
       ms.sort(function(a, b){ return (a.creado || 0) - (b.creado || 0); });
+      ms.forEach(function(m){ if (m.est === "haciendo" && !m.busy && Date.now() - (m.resAt || 0) > LCMED){ m.medias = true; m.resAtV = m.resAt; delete m.est; } });
       var sig = ms.map(function(m){ return m.id + (m.est || "") + (m.cambiado || ""); }).join("|");
       if (sig !== LC.sig){ LC.sig = sig; LC.msgs = ms.slice(-120); lcPintar(); }
       lcBadge();
@@ -1518,13 +1544,14 @@
       var it = arr(b.items), hechos = [], va = b.asig && b.asig.v, dv = null, corta = "";
       return (va ? skaCargar(true).then(function(){
         dv = SKA[va] || { v: va, por: {} }; dv.por = dv.por || {}; dv.it = dv.it || {};
+        if (b.sep){ var x0 = it[0], ne = skLibre().filter(function(o){ return o.v === va && o.sid === x0.sid; })[0]; if (!ne || ne.hay < -x0.n) corta = "Eso ya estaba separado o cambió el stock. No toqué nada 👍"; return; }
         if (dv.resto){ corta = "El stock de la venta " + va + " ya estaba restado. No lo resté de nuevo 👍"; return; }
         var B = ST().bzData; if (B && !B.min.concat(B.may || []).some(function(x){ return (x.venta || x.num || x.cliente || "") === va; })) corta = "La venta " + va + " ya no está en el tablero, así que no resté nada 👍";
       }) : Promise.resolve()).then(function(){
         if (corta) return corta;
-        return it.reduce(function(p, x){ return p.then(function(){ var s2 = stockId(x.sid); if (!s2 || (dv && dv.it[x.sid])) return;
+        return it.reduce(function(p, x){ return p.then(function(){ var s2 = stockId(x.sid); if (!s2 || (dv && !b.sep && dv.it[x.sid])) return;
           return skMover(s2, +x.n || 0).then(function(){ hechos.push(s2.producto + " → " + s2.cantidad); if (!dv) return; dv.it[x.sid] = 1; var k = +((b.asig.por || {})[x.sid]) || 0; if (k) dv.por[x.sid] = (+dv.por[x.sid] || 0) + k; return skaGuardar(dv); }); }); }, Promise.resolve())
-          .then(function(){ if (dv){ dv.resto = Date.now(); return skaGuardar(dv); } })
+          .then(function(){ if (dv && !b.sep){ dv.resto = Date.now(); return skaGuardar(dv); } })
           .then(function(){ return "Listo ✓ Actualicé el stock:\n" + hechos.map(function(h){ return "• " + h; }).join("\n"); });
       });
     }
@@ -1779,7 +1806,10 @@
     var S = ST(), o = {};
     o.proveedores = provs().map(function(pv){ return { nombre: pv.proveedor, pedidos: pedidosDe(pv).filter(function(d){ return etapaDe(pv, d) !== "deposito" || (+d.total || 0) > pagado(d) || (d.fecha || "") >= hoyMenos(60); }).map(function(d){ return { fecha: d.fecha, detalle: String(d.detalle || "").slice(0, 300), total: +d.total || 0, pagado: pagado(d), etapa: ETQ[etapaDe(pv, d)] || "", vence: d.vence || "", pagos: arr(d.pagos).map(function(p){ return [p.fecha || "", +p.monto || 0]; }) }; }) }; });
     o.equipo = (S.tejedoras || []).filter(function(t){ return !t.borrado; }).map(function(t){ var d = tjCuenta(t); return { nombre: t.nombre, tipo: t.tipo || "tejedora", saldo: d, saldo_txt: d > 0 ? "le deben " + d : d < 0 ? "saldo a favor de Nervo " + (-d) : "al dia", falta_retirar: tjPendientes(t).map(function(x){ return [x.q, x.que, x.q * x.p]; }), ultimos_retiros: arr(t.cargos).slice(-6).map(function(c){ return [c.fecha, c.concepto, +c.monto || 0]; }), ultimos_pagos: arr(t.pagos).slice(-6).map(function(p){ return [p.fecha, +p.monto || 0]; }) }; });
-    o.stock = (S.stock || []).filter(function(s){ return !s.borrado; }).map(function(s){ return [s.producto, (s.tipo || "terminado") === "armazon" ? "armazon" : "terminado", +s.cantidad || 0]; });
+    o.reglas = "NO podés cargar, anotar, registrar ni cambiar nada: solo respondés. Nunca digas que cargaste o anotaste algo. Si piden hacer algo, escribí UN comando exacto y completo entre comillas invertidas (con monto y nombre) y el tablero les muestra un botón para confirmarlo. Si faltan datos, preguntalos.";
+    try { o.esperando_mercaderia = luEsperando().map(function(x){ return [x.v, x.n, x.p]; }); } catch(e){}
+    o.sin_stock = (S.stock || []).filter(function(s){ return !s.borrado && s.tipo !== "armazon" && !(+s.cantidad > 0); }).map(function(s){ return s.producto; }).join(" | ");
+    o.stock = (S.stock || []).filter(function(s){ return !s.borrado && (s.tipo === "armazon" || +s.cantidad > 0); }).map(function(s){ return [s.producto, (s.tipo || "terminado") === "armazon" ? "armazon" : "terminado", +s.cantidad || 0]; });
     o.tareas_abiertas = (S.tareas || []).filter(function(t){ return !t.borrado && t.estado !== "hecha" && t.estado !== "lista" && !t.hecha; }).slice(0, 80).map(function(t){ return [t.titulo || t.texto || "", t.resp || "", t.fecha || "", t.prio || ""]; });
     var B = S.bzData || {}; o.pedidos_clientes_abiertos = [].concat(B.min || [], B.may || []).filter(function(x){ return !/ENVIAD|ENTREGAD|CANCEL/.test(luEnvC(x)) && (x.fecha || "") >= hoyMenos(45); }).map(function(x){ return { venta: x.venta || "", cliente: x.cliente || "", estado: luEnvC(x), motivo_demora: (V12OK["v12-" + String(x.venta || x.num || x.cliente || "").replace(/[^\w-]/g, "")] || {}).motivo || "", productos: arr(x.prods), cant: x.cant || "", fecha: x.fecha || "" }; });
     var V = S.ven; if (V && V.ord){ var mes = hoyISO().slice(0, 7), om = V.ord.filter(function(x){ return String(x.f || "").slice(0, 7) === mes; }); o.ventas_mes = { cantidad: om.length, facturado: om.reduce(function(a, x){ return a + (+x.t || 0); }, 0), ultimas: om.slice(-15).map(function(x){ return [x.f, x.v, x.c, +x.t || 0]; }) }; o.productos_vendidos_mes = (V.items || []).filter(function(x){ return x.m === mes; }).map(function(x){ return [x.p, x.q]; }); }
@@ -1803,15 +1833,55 @@
   }
   function luEnvC(x){ var e = x.env || x.estado || ""; if (Array.isArray(e)) e = e.join(" "); return String(e).toUpperCase().trim(); }
   function hoyMenos(n){ var d = new Date(Date.now() - n * 864e5); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-  function luciPiensa(t, siFalla){
+  var LUSTOP = { que: 1, cual: 1, cuanto: 1, cuanta: 1, cuantos: 1, cuantas: 1, hay: 1, tenemos: 1, queda: 1, quedan: 1, stock: 1, en: 1, de: 1, del: 1, la: 1, el: 1, los: 1, las: 1, un: 1, una: 1, luci: 1, hola: 1, nos: 1, me: 1, por: 1, favor: 1, algun: 1, alguna: 1, y: 1, a: 1, con: 1, tengo: 1, ver: 1, decime: 1, mostrame: 1, todavia: 1, ahora: 1, colgantes: 1, armazon: 1, armazones: 1, unidades: 1, es: 1, esta: 1, este: 1, se: 1, lo: 1, va: 1, vamos: 1, llevamos: 1 };
+  function luResto(t, mas){ return nrm(t).split(" ").filter(function(w){ return w && !LUSTOP[w] && !(mas && mas.test(w)); }); }
+  function luLocal(t){
+    var n = nrm(t), S = ST(), B = S.bzData || {}, preg = /\?/.test(t) || /^(luci )?(que|cual|cuant|como|hay|tenemos|queda|decime|mostrame|ver|estado)/.test(n), m, L;
+    /* una venta: "¿cómo está la WEB 1636?" */
+    m = n.match(/\b(web|whats|whatsapp|venta|pedido)\s*(\d{1,5})\b/);
+    if (m && (preg || n.split(" ").length <= 3)){
+      L = [].concat(B.min || [], B.may || []).filter(function(x){ var k = nrm(x.venta || x.num || x.orden || ""); return k && new RegExp("(^|\\D)0*" + m[2] + "$").test(k) && (!/^(web|whats)/.test(m[1]) || k.indexOf(m[1].slice(0, 3)) === 0); });
+      if (L.length && L.length <= 3){ var Q = []; try { Q = skLibre(); } catch(e){}
+        return L.map(function(x){ var v = x.venta || x.num || x.cliente || "", e = luEnv(x).trim(), f = Q.filter(function(o){ return o.v === v; }), ps = skLineas(x);
+          return "🛒 " + v + (x.cliente && x.cliente !== v ? " · " + x.cliente : "") + "\nEstá en «" + e.charAt(0) + e.slice(1).toLowerCase() + "»" + (x.fecha ? " · compró el " + fcorta(String(x.fecha).slice(0, 10)) : "") + (ps.length ? "\n" + ps.map(function(l){ return "• " + l.q + " " + String(l.p) + (l.hecho ? " ✓" : ""); }).join("\n") : "") + (f.length ? "\n" + f.map(function(o){ return o.n ? "⚠️ Falta " + o.n + " " + o.p : "Hay stock de " + o.p + ", falta separarlo"; }).join("\n") : ""); }).join("\n\n"); }
+    }
+    if (/(esperando|falta)\w* (la )?mercaderia|que (nos )?falta (de )?stock/.test(n)){ L = luEsperando(); if (!ST0.f) return null;
+      return L.length ? "📦 Esperando mercadería:\n" + L.map(function(o){ return "• " + o.v + ": falta " + o.n + " " + o.p; }).join("\n") : "No hay ninguna venta esperando mercadería ✓"; }
+    if (/^(luci )?que (hago|hacemos|toca|hay que hacer|tenemos que hacer)( hoy)?$/.test(n)){ var tx = ""; try { tx = textoChat(); } catch(e){} if (tx) return tx.replace(/@(Pau|Euge)\s*/g, "").trim(); }
+    /* ventas de hoy, ayer, la semana o el mes */
+    if (preg && /\b(vendimos|vendio|ventas|facturamos|facturado)\b/.test(n) && (m = n.match(/\b(hoy|ayer|semana|mes)\b/)) && !luResto(t, /^(vendimos|vendio|ventas|facturamos|facturado|hoy|ayer|semana|mes|hubo|hicimos|entraron)$/).length && B.min){
+      var h = hoyISO(), d1 = m[1] === "ayer" ? hoyMenos(1) : m[1] === "semana" ? hoyMenos((new Date().getDay() + 6) % 7) : m[1] === "mes" ? h.slice(0, 8) + "01" : h, d2 = m[1] === "ayer" ? d1 : h;
+      var en = function(x){ var f = String(x.fecha || "").slice(0, 10); return f >= d1 && f <= d2 && !/CANCEL/.test(luEnv(x)); }, mi = B.min.filter(en), ma = (B.may || []).filter(en);
+      var tm = mi.reduce(function(a, x){ return a + (+x.facturar || 0); }, 0), ty = ma.reduce(function(a, x){ return a + (+x.sena || 0) + (+x.saldo || 0); }, 0);
+      return "📈 " + (m[1] === "hoy" ? "Hoy" : m[1] === "ayer" ? "Ayer" : m[1] === "semana" ? "Esta semana (desde el lunes)" : "Este mes") + (mi.length + ma.length ? ":\n• Minorista: " + mi.length + (mi.length === 1 ? " venta" : " ventas") + " · " + plata(tm) + "\n• Mayorista: " + ma.length + (ma.length === 1 ? " pedido" : " pedidos") + " · " + plata(ty) + "\nTotal " + plata(tm + ty) : " no hubo ventas."); }
+    /* stock: "¿tenemos toscana 65?" */
+    if (/\b(stock|hay|tenemos|quedan?|armazon|armazones)\b/.test(n)){ var w = luResto(t); if (!w.length || w.length > 6) return null;
+      L = stockPor(w.join(" "), /armazon/.test(n) ? "armazon" : ""); if (!L.length) L = stockPor(w.map(function(z){ return z.replace(/s$/, ""); }).join(" "), /armazon/.test(n) ? "armazon" : ""); if (!L.length) return null;
+      var con = L.filter(function(s){ return +s.cantidad > 0; }), sin = L.length - con.length;
+      return con.length ? "📦 En stock:\n" + con.map(function(s){ return "• " + s.producto + ": " + (+s.cantidad) + (s.tipo === "armazon" ? " (armazón)" : ""); }).join("\n") + (sin ? "\n" + (sin === 1 ? "Hay otra opción sin stock." : "Las otras " + sin + " opciones están en 0.") : "") : "No queda stock de eso:\n" + L.map(function(s){ return "• " + s.producto + ": 0" + (s.tipo === "armazon" ? " (armazón)" : ""); }).join("\n"); }
+    return null;
+  }
+  /* la IA solo contesta: no puede cargar nada. Si sugiere un comando, va con botón; si dice que cargó algo, se corrige */
+  function luIADice(txt){
+    var c = (txt.match(/(^|[\s`(«"])(\/(?:pagu[eé]|pag[oó]|se[ñn]a|retiro|lleg[oó]|entra|sale|gabriel|llev[eé]|pedido|proveedor|iris|laura|horas)\s+[^`\n»"]+)/i) || [])[2] || "";
+    c = c.replace(/[).,;\s]+$/, ""); if (/\.\.\.|…|\[|</.test(c)) c = "";
+    var MIENTE = /(^|[^a-záéíóúñ])(carg[uü]é|registré|anoté|marqué|actualicé|agregué|guardé|dejé (anotad|cargad|registrad)|(ya )?(lo tengo|qued[óo]|está) (ya )?(anotad|registrad|cargad|guardad)[oa]s?)/i;
+    var L = txt.split("\n"), q = L.filter(function(l){ return !MIENTE.test(l); }), mintio = q.length < L.length;
+    if (mintio && MIENTE.test(L.filter(function(l){ return l.trim(); })[0] || "")) q = []; /* si arranca diciendo que lo cargó, lo que sigue tampoco vale */
+    var out = (mintio ? q : L).join("\n").replace(/`/g, "").replace(/\n{3,}/g, "\n\n").trim();
+    if (mintio) out = (out ? out + "\n\n" : "") + "Ojo: todavía no cargué nada 👀" + (c ? " Si querés, lo preparo y vos confirmás." : " Decime qué cargo y te lo muestro antes. Ej: pagué laura $30.000");
+    luci(out, c ? { tipo: "iacmd", t: c } : undefined);
+  }
+  function luciPiensa(t, siFalla, otra){
+    var loc = null; try { loc = luLocal(t); } catch(e){} if (loc){ luci(loc); return; }
     var run = window.google && google.script && google.script.run; if (!run){ siFalla(); return; }
     LC.tip = true; lcPintar();
     var hist = LC.msgs.slice(-8, -1).map(function(m){ return { yo: m.por !== "luci", t: m.texto }; }), fin = false;
     function listo(){ if (fin) return false; fin = true; LC.tip = false; lcPintar(); return true; }
     setTimeout(function(){ if (listo()) luci("Uy, me estoy tardando mucho 🙈 Probá de nuevo en un ratito."); }, 45000);
     try {
-      run.withSuccessHandler(function(r){ if (!listo()) return; if (r && r.t) luci(String(r.t).replace(/\*\*(.+?)\*\*/g, "$1").replace(/^\s*[*-]\s+/gm, "• ").replace(/^#+\s*/gm, "")); else siFalla(); })
-        .withFailureHandler(function(e){ if (!listo()) return; var m = String(e && e.message || e); if (/no disponible/i.test(m)) siFalla(); else if (/429|quota/i.test(m)) luci("Hoy ya usé todas mis consultas de IA 🙈 Mañana vuelvo a poder. Mientras tanto probá /ayuda."); else luci("Uy, no pude pensar eso ahora 🙈 Probá de nuevo en un rato."); })
+      run.withSuccessHandler(function(r){ if (!listo()) return; if (r && r.t) luIADice(String(r.t).replace(/\*\*(.+?)\*\*/g, "$1").replace(/^\s*[*-]\s+/gm, "• ").replace(/^#+\s*/gm, "")); else siFalla(); })
+        .withFailureHandler(function(e){ if (!listo()) return; var m = String(e && e.message || e); if (/no disponible/i.test(m)) siFalla(); else if (/429|quota/i.test(m)) luci("Hoy ya usé todas mis consultas de IA 🙈 Mañana vuelvo a poder. Mientras tanto probá /ayuda."); else if (!otra) setTimeout(function(){ luciPiensa(t, siFalla, true); }, 1200); else luci("Uy, no pude pensar eso ahora 🙈 Probá de nuevo en un rato."); })
         .luciIA(t, luContexto(), hist);
     } catch(e){ listo(); siFalla(); }
   }
@@ -1848,6 +1918,8 @@
         if (/\b(tra[eé]|traer|busc[aá]|buscar)\b.*\bgu[ií]as?\b/i.test(t)){ luci("Dale, busco las guías en el mail 🔎"); segTraer(null).then(function(){ setTimeout(function(){ segAbrir(); }, 1500); }); return; }
         if (/^(conteo|contar|d[ií]a cero|contar stock|conteo de stock)\b/i.test(t)){ c0Abrir(); return; }
         if (/^(luci[,:]?\s*)?(aprend[eé]|acordate|record[aá]|anot[aá] que|sab[eé] que)\b/i.test(t)){ luAprender(t); return; }
+        var sn = nrm(t), si = /^(si|dale|ok|oka|listo|de una|si dale|dale si|si por favor|si porfa|si cargalo|cargalo|confirmo|perfecto)$/.test(sn), ult = LC.msgs.filter(function(z){ return z.por === "luci" && !z.borrado; }).slice(-1)[0];
+        if ((si || /^(no|no gracias|cancelar|cancela)$/.test(sn)) && ult && ult.acc && !ult.est && !ult.medias && (ult.acc.tipo === "cmd" || ult.acc.tipo === "iacmd") && Date.now() - ult.creado < 15 * 60e3){ lcAccion(ult.id, si ? "ok" : "no"); return; }
         if (luMotivo(t)) return;
         var qq = quien(t), pal = t.split(/\s+/).length;
         if (qq.pv && /(no (me |nos )?(pregunt|avis|record|nombr|repit)\S*( m[aá]s)?|ya lo sab|ya sabemos|dej[aá] de (pregunt|avis|record))/i.test(t)){
@@ -1856,6 +1928,9 @@
           LC.tip = true; lcPintar(); setTimeout(function(){ LC.tip = false; luci(AL.length ? "Listo ✓ No te aviso más de " + qq.pv.proveedor + ". Sigue en A pagar, pero no lo repito. Si cambia algo (otro monto o fecha), te vuelvo a avisar 😉" : "Dale 👍 Ahora no tengo nada pendiente de " + qq.pv.proveedor + "."); }, 450);
           return;
         }
+        if (qq.pv && /\b(marc|pon|dej|figur)\S*.*\b(abonad|pagad|pago|saldad)/i.test(t) && !/\?/.test(t)){ var dA = pedidosDe(qq.pv).filter(function(d){ return !d.borrado && Math.max(0, (+d.total || 0) - pagado(d)) > 0; });
+          if (dA.length === 1){ var sA = (+dA[0].total || 0) - pagado(dA[0]); luci("Voy a cargar el pago de " + plata(sA) + " a " + qq.pv.proveedor + " (pedido " + fcorta(dA[0].fecha) + ": " + resumen(dA[0], 1) + "), así queda saldado.\n¿Lo cargo?", { tipo: "cmd", cmd: "pago", b: { pv: qq.pv.id, d: dA[0].id, monto: sA } }); return; }
+          if (!dA.length){ luci(qq.pv.proveedor + " ya figura al día ✓"); return; } }
         if (/retir/i.test(t) && !qq.pv && (qq.tj || !/\b(aurora|licari|grass|bicentenario)\b/i.test(t))){ LC.tip = true; lcPintar(); setTimeout(function(){ LC.tip = false; luci(qq.tj ? retirarTej(qq.tj) : retirarTodas()); }, 450); return; }
         if ((qq.pv || qq.tj) && (pal <= 2 || /saldo|favor|deb[oe]|debemos|deuda|al d[ií]a/i.test(t))){ LC.tip = true; lcPintar(); setTimeout(function(){ LC.tip = false; ver(qq.w); }, 450); return; }
         luciPiensa(t, function(){ if (qq.pv || qq.tj) ver(qq.w); else luci("Mmm, esa no la sé todavía 🙈 Probá /ayuda y te muestro lo que sé hacer."); });
@@ -1875,8 +1950,7 @@
     var m = LC.msgs.find(function(z){ return z.id === id; }); if (m && m.acc && m.acc.tipo === "seg"){ segAbrir(); return; } if (m && m.acc && m.acc.tipo === "conteo"){ c0Abrir(); return; } if (!m || m.est) return;
     if (m.acc && (m.acc.tipo === "reparto" || m.acc.tipo === "sep")){
       if (x === "no"){ lcMarcar(m, "no"); luci("Dale, no toqué nada 👍"); return; }
-      if (m.busy) return; m.busy = true;
-      (m.acc.tipo === "reparto" ? skRepOk(m) : skSepOk(m)).then(function(r){ m.busy = false; lcMarcar(m, "ok"); luci("Listo ✓ " + (m.acc.tipo === "reparto" ? "Cargué:\n" + r : r)); }, function(e){ m.busy = false; luci("No pude guardarlo 🙈 Probá de nuevo."); });
+      lcHacer(m, "ok", function(){ return (m.acc.tipo === "reparto" ? skRepOk(m) : skSepOk(m)).then(function(r){ return "Listo ✓ " + (m.acc.tipo === "reparto" ? "Cargué:\n" + r : r); }); });
       return;
     }
     if (m.acc && m.acc.tipo === "visto"){
@@ -1889,30 +1963,30 @@
       return;
     }
     if (m.acc && m.acc.tipo === "pedok"){
-      lcMarcar(m, x === "no" ? "no" : x === "tarea" ? "tarea" : "ok");
-      if (x === "no"){ luci("Dale, mañana a las 18 te lo vuelvo a recordar 😉"); return; }
-      if (m.acc.k){ var kp = "lokp-" + String(m.acc.k).replace(/[^\w:]/g, ""); sb().from("registros").upsert({ tabla: "luci_ok", id: kp, data: { id: kp, v: m.acc.v || [], txt: m.acc.txt, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(){}, function(){}); }
-      if (x === "tarea"){
+      if (x === "no"){ lcMarcar(m, "no"); luci("Dale, mañana a las 18 te lo vuelvo a recordar 😉"); return; }
+      lcHacer(m, x === "tarea" ? "tarea" : "ok", function(){
+        function ok(id, d){ return sb().from("registros").upsert({ tabla: "luci_ok", id: id, data: Object.assign({ id: id, txt: m.acc.txt, por: soy(), fecha: hoyISO() }, d || {}), borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) throw new Error("sin conexión"); }); }
+        function fin(d){ return ok(m.acc.ok, d).then(function(){ if (m.acc.k) return ok("lokp-" + String(m.acc.k).replace(/[^\w:]/g, ""), { v: m.acc.v || [] }); }); }
+        if (x !== "tarea") return fin().then(function(){ return "Genial, lo taché ✓ (" + (soy() === "pau" ? "Pau" : "Euge") + ": " + m.acc.txt.replace(/^No hay /, "") + " pedido)"; });
         var tt = String(m.acc.txt || "").replace(/^No hay stock de (.+?) → pedir a (.+)$/i, "Pedir $1 a $2").replace(/^No hay armazón (.+)$/i, "Pedir armazón $1 al herrero").replace(/^No hay /i, "Conseguir "), now2 = Date.now();
+        var prod = String(m.acc.txt || "").replace(/^No hay (stock de|armazón)?\s*/i, "").replace(/ → .*$/, ""), ya = arr(m.acc.v).length && arr(m.acc.v).every(function(v){ return luTareaDe(v, prod); }) ? luTareaDe(m.acc.v[0], prod) : null;
+        if (ya) return fin({ tarea: ya.titulo }).then(function(){ return "Esa tarea ya estaba: «" + ya.titulo + "». No la repetí 👍"; });
         tt += (m.acc.v && m.acc.v.length ? " · " + m.acc.v.join(", ") : "");
-        guardarFila("tareas", { id: "lt" + now2, titulo: tt, fecha: hoyISO(), resp: "ambas", nota: "Lo pidió Luci: " + (m.acc.txt || ""), estado: "pendiente", creado: now2, cambiado: now2 });
-        sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, txt: m.acc.txt, tarea: tt, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(){ luci("Listo ✓ Creé la tarea «" + tt + "» en Tareas. No te lo vuelvo a recordar 😉"); });
-        return;
-      }
-      sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, txt: m.acc.txt, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(){ luci("Genial, lo taché ✓ (" + (soy() === "pau" ? "Pau" : "Euge") + ": " + m.acc.txt.replace(/^No hay /, "") + " pedido)"); });
+        return guardarFila("tareas", { id: "lt-" + luHash(m.id), titulo: tt, fecha: hoyISO(), resp: "ambas", nota: "Lo pidió Luci: " + (m.acc.txt || ""), estado: "pendiente", creado: now2, cambiado: now2 }).then(function(){ return fin({ tarea: tt }); }).then(function(){ return "Listo ✓ Creé la tarea «" + tt + "» en Tareas. No te lo vuelvo a recordar 😉"; });
+      });
       return;
     }
     if (x === "no"){ lcMarcar(m, "no"); luci("Dale, no toco nada 👍"); return; }
     if (m.acc && m.acc.tipo === "tejstk"){
-      var k = Math.max(0, +i || 0); m.elegido = k; lcMarcar(m, "ok");
-      if (!k){ luci("Dale, las " + m.acc.n + " salen directo para pedidos 📦"); return; }
-      ejecutar({ cmd: "stkmov", b: { items: [{ sid: m.acc.sid, n: k }] } }).then(function(t){ luci(t + (m.acc.n - k ? "\nLas otras " + (m.acc.n - k) + " quedan para pedidos 📦" : "")); });
+      var k = Math.max(0, +i || 0); m.elegido = k;
+      if (!k){ lcMarcar(m, "ok"); luci("Dale, las " + m.acc.n + " salen directo para pedidos 📦"); return; }
+      lcHacer(m, "ok", function(){ return ejecutar({ cmd: "stkmov", b: { items: [{ sid: m.acc.sid, n: k }] } }).then(function(t){ return t + (m.acc.n - k ? "\nLas otras " + (m.acc.n - k) + " quedan para pedidos 📦" : ""); }); });
       return;
     }
-    if (m.acc && m.acc.tipo === "pedsel"){ var opd = m.acc.ops[+i]; if (!opd) return; m.elegido = +i; lcMarcar(m, "ok"); ejecutar({ cmd: m.acc.cmd, b: Object.assign({}, m.acc.b, { d: opd[0] }) }).then(function(t){ luci(t); }, function(e){ luci("No pude guardarlo 🙈 (" + (e && e.message || e) + ")"); }); return; }
+    if (m.acc && m.acc.tipo === "pedsel"){ var opd = m.acc.ops[+i]; if (!opd) return; m.elegido = +i; lcHacer(m, "ok", function(){ return ejecutar({ cmd: m.acc.cmd, b: Object.assign({}, m.acc.b, { d: opd[0] }) }); }); return; }
     if (m.acc && m.acc.tipo === "elegir"){ var op = m.acc.ops[+i]; if (!op) return; lcMarcar(m, "ok"); var b = m.acc.base; b.sid = op[0]; luciPropone(m.acc.cmd, b); return; }
-    lcMarcar(m, "ok");
-    ejecutar(m.acc).then(function(t){ luci(t); }, function(e){ luci("No pude guardarlo 🙈 (" + (e && e.message || e) + ")"); });
+    if (m.acc && m.acc.tipo === "iacmd"){ lcMarcar(m, "ok"); try { procesar(m.acc.t); } catch(e){ luci("No entendí ese pedido 🙈 Probá /ayuda."); } return; }
+    lcHacer(m, "ok", function(){ return ejecutar(m.acc); });
   }
 
   /* ¿ese pago ya está cargado? (mismo monto, a la misma persona o proveedor, con 3 días de diferencia como mucho) */
@@ -2027,6 +2101,7 @@
   function hora(t){ var d = new Date(t || Date.now()); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
   function lcBt(m){
     var a = m.acc, bt = "";
+      if (a && m.est === "haciendo") return '<div class="est">⏳ Guardando…</div>';
       if (a && !m.est){
         if (a.tipo === "elegir" || a.tipo === "pedsel") bt = '<div class="bt">' + a.ops.map(function(o, i){ return '<button data-lc="' + m.id + '" data-x="ok" data-i="' + i + '">' + esc(o[1]) + '</button>'; }).join("") + '<button data-lc="' + m.id + '" data-x="no">Ninguno</button></div>';
         else if (a.tipo === "tejstk"){ var oo = []; for (var k = a.n; k >= 0; k--) oo.push('<button' + (k === a.n ? ' class="dk"' : "") + ' data-lc="' + m.id + '" data-x="ok" data-i="' + k + '">' + (k === a.n ? "Todas a stock (" + k + ")" : k === 0 ? "Ninguna (todas a pedidos)" : k + " a stock · " + (a.n - k) + " a pedidos") + '</button>'); bt = '<div class="bt">' + oo.join("") + '</div>'; }
@@ -2035,9 +2110,11 @@
         else if (a.tipo === "seg") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="seg">📋 Ver seguimientos</button></div>';
         else if (a.tipo === "reparto") bt = skRepHtml(m);
         else if (a.tipo === "sep") bt = skSepHtml(m);
+        else if (a.tipo === "iacmd") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Sí, preparalo</button><button data-lc="' + m.id + '" data-x="no">No</button></div>';
         else if (a.tipo === "visto") bt = '<div class="bt">' + LUMOT.map(function(t, k){ return '<button data-lc="' + m.id + '" data-x="ok" data-i="' + k + '">' + t + '</button>'; }).join("") + '</div>';
         else if (a.tipo === "pedok") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Ya lo pedimos ✓</button><button data-lc="' + m.id + '" data-x="tarea">📝 Crear tarea</button><button data-lc="' + m.id + '" data-x="no">Todavía no</button></div>';
         else bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Sí, cargalo</button><button data-lc="' + m.id + '" data-x="no">No</button></div>';
+        if (m.medias) bt = '<div class="est">⚠️ Se cortó mientras se guardaba. Fijate si ya quedó cargado antes de repetir.</div>' + bt;
       } else if (a && m.est) bt = luQuien(m) + '<div class="est">' + (a.tipo === "grass" ? (m.est === "ok" ? "✓ Listo" : "✓ No vino nada para stock") : a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : m.est === "tarea" ? "✓ Tarea creada" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.elegido ? "⏰ " + esc(m.elegido) + " — vuelvo a preguntar en 3 días" : m.est === "ok" ? "✓ Visto — no aviso más" : "⏰ Te aviso en 3 días") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? "✓ Aprobado" : m.dup ? "✓ " + esc(m.dup) : "✕ Cancelado") + '</div>';
     return bt;
   }
@@ -2139,7 +2216,7 @@
   function luFaltantes(){
     var arms = (ST().stock || []).filter(function(s){ return !s.borrado && s.tipo === "armazon"; });
     var ters = (ST().stock || []).filter(function(s){ return !s.borrado && (s.tipo || "terminado") !== "armazon" && (+s.cantidad || 0) > 0; });
-    var F = {};
+    var F = {}, NEC = null; try { if (ST0.f){ NEC = {}; skLibre().forEach(function(o){ if (o.n > 0) NEC[o.v + "|" + o.sid] = o.n; }); } } catch(e){ NEC = null; }
     luAbiertos().forEach(function(x){
       var ps = arr(x.prods).length ? arr(x.prods) : String(x.productos || "").split(/\n|,/).filter(Boolean);
       var cs = String(x.cant || "").split("\n").filter(function(l){ return /\[.\]/.test(l); });
@@ -2147,9 +2224,11 @@
       ps.forEach(function(p, i){
         var ln = cs[i] || "", hecho = /\[x\]/i.test(ln), q = +((ln.match(/\]\s*(\d+)/) || [])[1]) || 1;
         if (hecho) return;
+        var st = NEC && skBuscar(p, "terminado");
+        if (st){ var nn = NEC[vta + "|" + st.id] || 0; if (!nn) return; q = Math.min(q, nn); if (!skFalta(st, q, vta, x.cliente).tarea || luTareaDe(vta, st.producto)) return; }
         var np = nrm(p), wp = np.split(" "), wq = luPalabras(p).filter(function(z){ return z.length > 1; });
         var hayTer = ters.some(function(s){ var n = nrm(s.producto), nw = n.split(" "); return wq.every(function(z){ return nw.indexOf(z) >= 0 || /\d/.test(z) && n.indexOf(z.replace(/cm$/, "")) >= 0; }); });
-        if (hayTer) return;
+        if (hayTer && !st) return;
         /* producto propio: buscar su armazón (todas sus palabras en el nombre del producto) */
         var cand = arms.filter(function(a){ var w = luPalabras(a.producto); return w.length && w.every(function(z){ return wp.indexOf(z) >= 0 || /\d/.test(z) && np.indexOf(z) >= 0; }); });
         cand.sort(function(a, b){ return luPalabras(b.producto).length - luPalabras(a.producto).length; });
@@ -2186,6 +2265,9 @@
     if (!forzar && (dw === 0 || dw === 6 || d.getHours() < 18 || d.getHours() >= 22)) return Promise.resolve();
     try { luciPagosHoy(); } catch(e){}
     if (!ST().bzData) return Promise.resolve();
+    return skaCargar().then(function(){ return luci18b(); });
+  }
+  function luci18b(){
     var fs = luFaltantes(); if (!fs.length) return Promise.resolve();
     var hoy = hoyISO(), cab = "luci-18-" + hoy;
     return sb().from("registros").select("id,data").eq("tabla", "luci_ok").or("id.like.lok-%,id.like.lokp-%").limit(6000).then(function(r){
@@ -2805,13 +2887,18 @@
     });
     return empate ? null : best;
   }
+  function skParecidos(txt){
+    var W = skTok(txt), M = skMod(txt), N = W.filter(function(z){ return /^\d+$/.test(z); }), C = W.filter(function(z){ return SK_COL[z]; }); if (!M.length) return [];
+    var L = (ST().stock || []).filter(function(s){ if (s.borrado || !s.producto || s.tipo === "armazon") return false; var P = skTok(s.producto), d = P.filter(function(z){ return /^\d+$/.test(z); })[0]; if (N.length && d && d !== N[0]) return false; return M.concat(N, C).every(function(z){ return P.indexOf(z) >= 0; }); });
+    return L.length <= 8 ? L : [];
+  }
   function skCard(id, texto, items, aviso, siempre, alCrear){
     if (finde() && !siempre) return Promise.resolve();
     return sb().from("registros").select("id").eq("tabla", "chat").eq("id", id).then(function(r){
       if (r.error || (r.data && r.data.length)) return; var now = Date.now();
       var data = { id: id, adj: [], por: "luci", reac: {}, canal: "luci", texto: texto, creado: now, borrado: false, cambiado: now };
       if (items) data.acc = items;
-      return sb().from("registros").upsert({ tabla: "chat", id: id, data: data, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id", ignoreDuplicates: true }).then(function(w){ if (!w.error){ luciPush(aviso || texto.split("\n")[0], id); lcLeer(); if (alCrear) try { alCrear(); } catch(e){} } });
+      return sb().from("registros").upsert({ tabla: "chat", id: id, data: data, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id", ignoreDuplicates: true }).select("id").then(function(w){ if (!w.error && !(w.data && !w.data.length)){ luciPush(aviso || texto.split("\n")[0], id); lcLeer(); if (alCrear) try { alCrear(); } catch(e){} } });
     });
   }
   /* falta stock en una venta: ¿ya está encargado/pedido? si no, qué hay que hacer (tejer / pedir armazones al herrero / pedir al proveedor) */
@@ -2825,18 +2912,53 @@
       if (lineas(dd).some(function(l){ return skBuscar(l, "terminado") === s; })) pedido = pv.proveedor; }); });
     if (encargado) return { txt: m + " " + nombre + " → ya está encargado a " + encargado.quien + " (" + encargado.q + " en curso)" };
     if (pedido) return { txt: m + " " + nombre + " → ya está pedido a " + pedido };
-    var a = skBuscar(nombre, "armazon"), hay = a ? Math.max(0, +a.cantidad || 0) : 0, t;
-    if (!a) t = "Pedir " + m + " " + nombre + " al proveedor";
-    else if (hay >= m) t = "Tejer " + m + " " + nombre;
-    else if (hay > 0) t = "Tejer " + hay + " " + nombre + " y pedir " + (m - hay) + " armazón" + (m - hay > 1 ? "es" : "") + " al herrero";
-    else t = "Pedir " + m + " armazón" + (m > 1 ? "es" : "") + " de " + nombre + " al herrero y tejer";
-    return { txt: m + " " + nombre + " → creé la tarea «" + t + "»" + (a ? (hay ? " (hay " + hay + " armazón" + (hay > 1 ? "es" : "") + ")" : " (no hay armazón)") : ""), tarea: t + " · venta " + v,
+    var h = skHacer(s, m);
+    return { txt: m + " " + nombre + " → creé la tarea «" + h.t + "»" + (h.arm ? (h.hay ? " (hay " + h.hay + " armaz" + (h.hay > 1 ? "ones" : "ón") + ")" : " (no hay armazón)") : ""), tarea: h.t + " · venta " + v, sid: s.id, m: m, v: String(v),
       nota: "Venta " + v + (cli && cli !== v ? " (" + cli + ")" : "") + ": falta " + m + " " + nombre + " en stock." };
   }
+  function skMod(x){ return skTok(x).filter(function(z){ return !SK_COL[z] && !/\d/.test(z) && (!SK_SEC[z] || z === "mini" || z === "pie") && !{ luz: 1, epoxi: 1, lienzo: 1, pantalla: 1, tostada: 1, arpillera: 1 }[z]; }); }
+  function skTipo(x){ return (nrm(x).match(/\b(aplique|velador|colgante|escalera|perchero|mesa|espejo)\b/) || [])[1] || ""; }
+  /* armazones que sirven para un producto (Toscana y Carmina comparten armazón) */
+  function skArmazones(nombre){
+    var M = skMod(nombre), N = skTok(nombre).filter(function(z){ return /^\d+$/.test(z); }), tp = skTipo(nombre); if (!M.length) return [];
+    function al(L){ return L.map(function(z){ return z === "carmina" ? "toscana" : z; }); }
+    return (ST().stock || []).filter(function(a){ if (a.borrado || a.tipo !== "armazon") return false; var ta = skTipo(a.producto);
+      if (ta ? ta !== tp : (tp && tp !== "colgante")) return false; if (!skIgual(al(skMod(a.producto)), al(M))) return false;
+      var na = skTok(a.producto).filter(function(z){ return /^\d+$/.test(z); }); return !na.length || !N.length || na.every(function(z){ return N.indexOf(z) >= 0; }); });
+  }
+  /* a quién se lo compramos: lo que dice la ficha, el último pedido que lo tuvo, o la lista de siempre */
+  function skProveedor(s){
+    var M = skMod(s.producto), q = "", f = "";
+    provs().forEach(function(pv){ if (/herrer/i.test(pv.proveedor)) return;
+      try { if (!q && (fichaDe(pv).productos || []).some(function(p){ var w = skMod(p.n); return w.length && w.every(function(z){ return M.indexOf(z) >= 0; }); })) q = pv.proveedor; } catch(e){}
+      pedidosDe(pv).forEach(function(d){ if (d.borrado || String(d.fecha || "") <= f) return; if (lineas(d).some(function(l){ return skBuscar(l, "terminado") === s; })){ f = String(d.fecha || ""); q = pv.proveedor; } }); });
+    if (!q) Object.keys(LU_EXT).some(function(k){ if (LU_EXT[k].some(function(z){ return M.indexOf(z) >= 0; })){ q = k.replace(/(^|\s)\w/g, function(c){ return c.toUpperCase(); }); return true; } return false; });
+    return q;
+  }
+  function skHacer(s, m){
+    var n = s.producto, A = skArmazones(n), hay = A.reduce(function(t, a){ return t + Math.max(0, +a.cantidad || 0); }, 0), pv, f = m - hay;
+    if (!A.length){ pv = skProveedor(s); return { t: pv ? "Pedir " + m + " " + n + " a " + pv : "Reponer " + m + " " + n }; }
+    return { arm: 1, hay: hay, t: hay >= m ? "Tejer " + m + " " + n : hay > 0 ? "Tejer " + hay + " " + n + " y pedir " + f + " armaz" + (f > 1 ? "ones" : "ón") + " al herrero" : "Pedir " + m + " armaz" + (m > 1 ? "ones" : "ón") + " de " + n + " al herrero y tejer" };
+  }
+  /* ¿ya hay una tarea (abierta o hecha) por ese producto para esa venta? */
+  function luTareaDe(v, prod){
+    var nv = " " + nrm(v) + " ", M = skMod(prod); if (nv.trim().length < 3 || !M.length) return null;
+    return (ST().tareas || []).filter(function(t){ if (t.borrado) return false; var x = " " + nrm((t.titulo || "") + " " + (t.nota || "")) + " "; return x.indexOf(nv) >= 0 && M.every(function(z){ return x.indexOf(" " + z + " ") >= 0; }); })[0] || null;
+  }
+  /* una sola tarea por producto: si ya hay una abierta sin tocar, se suma la venta ahí */
+  var SKTQ = Promise.resolve();
   function skTareas(L){
-    var ya = (ST().tareas || []).map(function(t){ return String(t.titulo || ""); }), now = Date.now();
-    L.forEach(function(z, i){ if (!z.tarea || ya.indexOf(z.tarea) >= 0) return; ya.push(z.tarea);
-      guardarFila("tareas", { id: "lt" + now + i, titulo: z.tarea, fecha: hoyISO(), resp: "ambas", nota: z.nota, estado: "pendiente", creado: now, cambiado: now }); });
+    var p = SKTQ; /* de a una, así dos ventas juntas no crean dos tareas iguales */
+    L.forEach(function(z){ if (!z.tarea) return; p = p.then(function(){
+      var s = stockId(z.sid); if (!s || luTareaDe(z.v, s.producto)) return; var now = Date.now();
+      return sb().from("registros").select("data").eq("tabla", "tareas").eq("borrado", false).eq("data->>luk", String(z.sid)).then(function(r){
+      var ab = (r.data || []).map(function(x){ return x.data; }).filter(function(t){ return t && !t.borrado && t.estado === "pendiente" && t.lut === t.titulo; })[0];
+      if (ab){ var vs = String(ab.luv || "").split("|").filter(Boolean); if (vs.indexOf(z.v) >= 0) return; vs.push(z.v); var tot = (+ab.lun || 0) + z.m, ti = skHacer(s, tot).t + " · ventas " + vs.join(", ");
+        return guardarFila("tareas", { id: ab.id, titulo: ti, lut: ti, lun: tot, luv: vs.join("|"), nota: (ab.nota ? ab.nota + "\n" : "") + z.nota }); }
+      return guardarFila("tareas", { id: "lt-" + luHash(z.v + "|" + z.sid), titulo: z.tarea, lut: z.tarea, luk: z.sid, lun: z.m, luv: z.v, fecha: hoyISO(), resp: "ambas", nota: z.nota, estado: "pendiente", creado: now, cambiado: now });
+      });
+    }).then(null, function(){}); });
+    SKTQ = p; return p;
   }
   function skLin(x){ var s = stockId(x.sid); return "• " + (x.n > 0 ? "+" : "") + x.n + " " + (s ? s.producto : "?") + " (hay " + (+(s || {}).cantidad || 0) + " → " + Math.max(0, (+(s || {}).cantidad || 0) + x.n) + ")"; }
   /* 1) ventas: restan del stock terminado */
@@ -2848,8 +2970,9 @@
       /* desde el 1/12 a la tarde: lo que entró antes ya lo revisaron; avisa apenas entra cada venta nueva (aunque esté pendiente de revisar) */
       if (cre ? cre < SKCORTE : f <= "2026-12-01") return;
       var ps = arr(x.prods).length ? arr(x.prods) : String(x.productos || "").split(/\n|,/).filter(Boolean), cs = String(x.cant || "").split("\n").filter(function(l){ return /\[.\]/.test(l); });
-      var items = [], sin = [], esp = [], espS = [], asig = {}, usa = {};
+      var items = [], sin = [], esp = [], espS = [], asig = {}, usa = {}, yaS = SKA[x.venta || x.num || x.cliente || ""] || {}, yaP = Object.assign({}, yaS.por || {}); if (yaS.todo || yaS.resto) return;
       ps.forEach(function(p, i){ var q = +((String(cs[i] || "").match(/\]\s*(\d+)/) || [])[1]) || 1, s = skBuscar(p, "terminado"); if (!s){ sin.push(q + " " + p); return; }
+        var yq = Math.min(q, +yaP[s.id] || 0); if (yq){ yaP[s.id] -= yq; q -= yq; if (!q) return; }
         var hay = Math.max(0, (+s.cantidad || 0) - (usa[s.id] || 0)), t = Math.min(q, hay); usa[s.id] = (usa[s.id] || 0) + t;
         if (t) { items.push({ sid: s.id, n: -t }); asig[s.id] = (asig[s.id] || 0) + t; } if (q - t){ esp.push((q - t) + " " + s.producto); espS.push({ s: s, m: q - t }); } });
       var v = x.venta || x.num || x.cliente || "", id = "luci-stv-" + String(v || x.id).replace(/\s+/g, "");
@@ -2875,6 +2998,8 @@
         arr(e.retiros).forEach(function(r, ri){
           if (!r.fecha || r.fecha < ST0.f || !(+r.cant > 0)) return;
           var n = +r.cant, s = skBuscar(e.que, "terminado"), id = "luci-tjs-" + t.id + "-" + e.id + "-" + ri;
+          var cs = s ? [] : skParecidos(e.que);
+          if (cs.length){ skCard(id, "🧶 Retiraron de " + t.nombre + " " + n + " × " + String(e.que || "").replace(/^[•·\s]+/, "") + ".\n¿Cuál es, para sumarlo al stock? Si va directo a un pedido, tocá «Ninguno».", { tipo: "elegir", cmd: "entra", base: { n: n }, ops: cs.map(function(z){ return [z.id, z.producto]; }) }, "Retiro de " + t.nombre + ": ¿cuál es?"); return; }
           if (!s){ skCard(id, "🧶 Retiraron de " + t.nombre + " " + n + " × " + String(e.que || "").replace(/^[•·\s]+/, "") + ".\nNo encontré ese producto en stock 🙈 Si van a stock, cargalo con /entra.", null, "Retiro de " + t.nombre); return; }
           skReparto(id, "🧶 Retiraron de " + t.nombre + " " + n + " × " + s.producto + ".", [{ sid: s.id, n: n }], "Retiro de " + t.nombre + ": ¿qué va a stock y qué a pedidos?", t.nombre);
         });
@@ -2905,7 +3030,7 @@
   var SKT = 0, SKCORTE = Date.parse("2026-12-01T21:10:00Z");
   function luciStock(){
     if (!sb() || !(LOADED || ST().loaded) || Date.now() - SKT < 60e3) return; SKT = Date.now();
-    stkDia0().then(function(f){ if (!f) return; try { skVentas(); } catch(e){} try { skTejedoras(); } catch(e){} try { skIngresos(); } catch(e){} try { skGrass(); } catch(e){} });
+    stkDia0().then(function(f){ return f ? skaCargar().then(function(){ return f; }) : f; }).then(function(f){ if (!f) return; try { skVentas(); } catch(e){} try { skTejedoras(); } catch(e){} try { skIngresos(); } catch(e){} try { skGrass(); } catch(e){} });
   }
   setInterval(function(){ try { luciStock(); } catch(e){} }, 60000);
   window.__nvStk = { buscar: skBuscar, dia0: function(){ return ST0.f; } };
@@ -2957,6 +3082,13 @@
     });
     return D;
   }
+  /* lo que piden las ventas abiertas contra lo que hay: [{ v, cli, sid, p, n (falta de verdad), hay (se puede separar del stock) }] */
+  function skLibre(){
+    var D = skDemanda(), out = [];
+    Object.keys(D).forEach(function(sid){ var s = stockId(sid), libre = Math.max(0, +(s || {}).cantidad || 0);
+      D[sid].forEach(function(o){ var h = Math.min(libre, o.falta); libre -= h; out.push({ v: o.v, cli: o.cli, sid: sid, p: s ? s.producto : "producto", n: o.falta - h, hay: h }); }); });
+    return out;
+  }
   /* tarjeta de reparto: lineas = [{ sid, n }] */
   function skReparto(id, titulo, lineas, aviso, motivo){
     return skaCargar().then(function(){
@@ -2986,9 +3118,10 @@
       var D = skDemanda();
       a.items.forEach(function(it, i){
         var k = Math.max(0, Math.min(it.n, +skRv(m, i, it.sug) || 0)), resto = it.n - k, s = stockId(it.sid);
-        if (k && s){ p = p.then(function(){ return skMover(s, k); }); }
+        m.paso = m.paso || {}; if (k && s && !m.paso["s" + i]){ p = p.then(function(){ return skMover(s, k); }).then(function(){ m.paso["s" + i] = 1; }); }
         var asign = [];
-        (D[it.sid] || []).forEach(function(pd){ if (resto <= 0) return; var t = Math.min(resto, pd.falta); resto -= t; asign.push(pd.v + (t > 1 ? " (" + t + ")" : "")); p = p.then(function(){ return skAsig(pd.v, it.sid, t); }); });
+        if (!m.paso["a" + i]) (D[it.sid] || []).forEach(function(pd){ if (resto <= 0) return; var t = Math.min(resto, pd.falta); resto -= t; asign.push(pd.v + (t > 1 ? " (" + t + ")" : "")); p = p.then(function(){ return skAsig(pd.v, it.sid, t); }); });
+        p = p.then(function(){ m.paso["a" + i] = 1; });
         res.push("• " + it.prod + ": " + k + " a stock" + (it.n - k ? " · " + (it.n - k) + " a pedidos" + (asign.length ? " → " + asign.join(", ") : "") : "") + (resto > 0 ? " (" + resto + " sin pedido asignado)" : ""));
       });
       return p.then(function(){ m.res = res.join("\n"); return m.res; });
@@ -3210,7 +3343,7 @@
     });
   }
   /* Luci "latente" en el menú: puntito que late + cuántas cosas tiene esperando */
-  function gLuciPend(){ try { return (LC.msgs || []).filter(function(m){ return m && m.acc && !m.est && m.acc.tipo !== "seg" && m.acc.tipo !== "conteo"; }).length; } catch(e){ return 0; } }
+  function gLuciPend(){ try { return (LC.msgs || []).filter(function(m){ return m && m.acc && !m.est && m.acc.tipo !== "seg" && m.acc.tipo !== "conteo" && m.acc.tipo !== "iacmd"; }).length; } catch(e){ return 0; } }
   function gDing(){ try { var C = window.__nvAC || (window.__nvAC = new (window.AudioContext || window.webkitAudioContext)()); if (C.state === "suspended") C.resume();
     [[880, 0], [1320, 0.13]].forEach(function(f){ var o = C.createOscillator(), g = C.createGain(), t0 = C.currentTime + f[1]; o.type = "sine"; o.frequency.value = f[0]; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35); o.connect(g); g.connect(C.destination); o.start(t0); o.stop(t0 + 0.4); }); } catch(e){} }
   function gLuciVisto(){ try { var ms = LC.msgs || []; if (!ms.length) return; var ul = ms.reduce(function(a, m){ return m && m.por === "luci" && (m.creado || 0) > a ? m.creado : a; }, 0), aca = gModo() === "luci" || LC.open;
@@ -3523,7 +3656,7 @@
     m.chk = true;
     sb().from("registros").select("data").eq("tabla", "chat").eq("id", id).limit(1).then(function(r){
       m.chk = false; var d = r && r.data && r.data[0] && r.data[0].data;
-      if (d && d.est){ m.est = d.est; m.porResp = d.porResp; m.resAt = d.resAt; m.elegido = d.elegido; m.res = d.res; lcPintar(); luRepintar(); toast("Esto ya lo respondió " + (d.porResp ? luNom(d.porResp) : "la otra") + " ✓"); return; }
+      if (d && d.est && !(d.est === "haciendo" && Date.now() - (d.resAt || 0) > LCMED)){ m.est = d.est; m.porResp = d.porResp; m.resAt = d.resAt; m.elegido = d.elegido; m.res = d.res; lcPintar(); luRepintar(); toast("Esto ya lo respondió " + (d.porResp ? luNom(d.porResp) : "la otra") + " ✓"); return; }
       if (m.acc && m.acc.tipo === "grass"){ grListo(m, x, box); return; }
       lcAccion(id, x, i); setTimeout(luRepintar, 300);
     }, function(){ m.chk = false; lcAccion(id, x, i); });
@@ -3563,22 +3696,26 @@
     return { items: out, plata: plata7 };
   }
   function luEsperando(){
-    if (!ST0.f) return [];
-    var D = {}; try { D = skDemanda(); } catch(e){}
-    var out = []; Object.keys(D).forEach(function(sid){ var s = stockId(sid); D[sid].forEach(function(o){ out.push({ v: o.v, cli: o.cli, n: o.falta, p: s ? s.producto : "producto" }); }); });
-    return out;
+    if (!ST0.f) return []; try { return skLibre().filter(function(o){ return o.n > 0; }); } catch(e){ return []; }
   }
+  function luSeparar(){ if (!ST0.f) return []; try { return skLibre().filter(function(o){ return o.hay > 0; }); } catch(e){ return []; } }
+  document.addEventListener("click", function(e){
+    var b = e.target.closest && e.target.closest("#nfiRoot [data-lsep]"); if (!b) return; e.preventDefault(); e.stopPropagation(); if (b.disabled) return;
+    var o = luSeparar()[+b.dataset.lsep]; if (!o || o.v !== b.dataset.v){ luRepintar(); return; }
+    b.disabled = true; b.textContent = "Separando…"; var por = {}; por[o.sid] = o.hay;
+    ejecutar({ cmd: "stkmov", b: { sep: 1, items: [{ sid: o.sid, n: -o.hay }], asig: { v: o.v, por: por } } }).then(function(t){ toast(String(t).split("\n").length > 1 ? "Listo ✓ Separado para " + o.v : t); luRepintar(); }, function(){ toast("No se pudo guardar. Probá de nuevo"); luRepintar(); });
+  }, true);
   var LUSOP = [["Stock con cada venta", "avisa si falta", 1], ["Retiros de tejedoras", "stock / ventas", 1], ["Pedidos que llegan", "stock / ventas", 1], ["Entregas parciales", "lo que se tilda", 1], ["Remitos de Grass", "qué vino", 1], ["Etiquetas y empaque", "martes y jueves", 1], ["Pagos y vencimientos", "proveedores y Grass", 1], ["Conteo semanal", "5 productos", 0], ["Reclamo por falla", "a proveedor", 0], ["Aviso de aumentos", "precios", 0]];
   function vLuci(){
     var viejo = vLuciViejo(); if (!provs().length) return viejo;
     if (!LUD.ska){ LUD.ska = true; try { skaCargar().then(function(){ luRepintar(); }); } catch(e){} }
     var ic = viejo.indexOf('<div class="nlu-sec">Cómo vienen los pedidos'), cols = ic >= 0 ? viejo.slice(ic) : "";
     var ia = viejo.indexOf('<div class="nlu-msgs">'), alerts = ia >= 0 && ic > ia ? viejo.slice(ia, ic) : "";
-    var P = (LC.msgs || []).filter(function(m){ return m.por === "luci" && m.acc && !m.est && m.acc.tipo !== "seg" && m.acc.tipo !== "conteo" && !luDup(m); });
+    var P = (LC.msgs || []).filter(function(m){ return m.por === "luci" && m.acc && !m.est && m.acc.tipo !== "seg" && m.acc.tipo !== "conteo" && m.acc.tipo !== "iacmd" && !luDup(m); });
     var H = (LC.msgs || []).filter(function(m){ return m.por === "luci" && m.acc && m.est && m.porResp && (Date.now() - (m.resAt || 0)) < 2 * 864e5; }).slice(-3).reverse();
     var c0 = !ST0.f && hoyISO() >= "2026-12-01";
-    var nA = (LA || []).length + (c0 ? 1 : 0), nNec = P.length + nA, E = luEsperando(), W = luSemana(), me = soy(), hoy = new Date();
-    var urg = P.length ? String(P[0].texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n")[0] : (LA || []).length ? String(LA[0].t || "").replace(/<[^>]+>/g, "") : "";
+    var nA = (LA || []).length + (c0 ? 1 : 0), nNec = P.length + nA, E = luEsperando(), SP = luSeparar(), W = luSemana(), me = soy(), hoy = new Date();
+    var urg = P.length ? String(P[0].texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n")[0] : (LA || []).length ? luTxt(LA[0].t) : "";
     var h = '<div class="ld">';
     h += '<div class="ld-hero"><img src="' + LUCI_IMG + '" alt="Luci"><div class="ld-hx"><b class="ld-ttl">Hola ' + (me ? luNom(me) : "chicas") + ' 👋 Hoy es ' + DIAS7[hoy.getDay()] + '</b><p>' +
       (nNec ? 'Tengo <b>' + nNec + (nNec === 1 ? " cosa" : " cosas") + '</b> que necesito que me respondan.' + (urg ? " Lo primero: " + esc(urg.length > 120 ? urg.slice(0, 117) + "…" : urg) : "") : "Hoy no tengo nada para preguntarles ✓ Todo en orden.") + '</p></div>' +
@@ -3589,7 +3726,8 @@
       (H.length ? '<div class="ld-k">Ya respondido</div>' + H.map(function(m){ return '<div class="ld-hr"><span>' + esc(String(m.texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n")[0]) + '</span>' + luQuien(m) + '</div>'; }).join("") : "") + '</div>';
     h += '<div class="ld-c"><h3>📦 Esperando mercadería' + (E.length ? '<span class="n">' + E.length + '</span>' : "") + '</h3><p class="ld-sub">Ventas que no salen hasta que llegue algo. Cuando llega, les pregunto.</p>' +
       (E.length ? E.slice(0, 12).map(function(x){ return '<div class="ld-r"><span class="ld-dot"></span><div class="ld-x">' + esc(x.v) + (x.cli ? " · " + esc(x.cli) : "") + '<small>Falta ' + x.n + " " + esc(x.p) + '</small></div></div>'; }).join("") + (E.length > 12 ? '<div class="ld-z">+' + (E.length - 12) + ' más</div>' : "") :
-        '<div class="ld-z">' + (ST0.f ? "No hay ventas esperando mercadería ✓" : "Arranca después del conteo del día cero (martes 1/12).") + '</div>') + '</div></div>';
+        '<div class="ld-z">' + (ST0.f ? "No hay ventas esperando mercadería ✓" : "Arranca después del conteo del día cero (martes 1/12).") + '</div>') +
+      (SP.length ? '<div class="ld-k">Hay en stock, falta separar</div>' + SP.slice(0, 12).map(function(x, i){ return '<div class="ld-r"><span class="ld-dot" style="background:#77957B"></span><div class="ld-x">' + esc(x.v) + (x.cli ? " · " + esc(x.cli) : "") + '<small>' + x.hay + " " + esc(x.p) + '</small></div><button type="button" class="ld-sep" data-lsep="' + i + '" data-v="' + esc(x.v) + '">Separar ' + x.hay + '</button></div>'; }).join("") : "") + '</div></div>';
     var T = []; try { T = todos().filter(function(x){ return x.e !== "deposito"; }).sort(function(a, b){ return String(a.d.fecha || "").localeCompare(String(b.d.fecha || "")); }); } catch(e){}
     h += '<div class="ld-g3"><div class="ld-c"><h3>🗓 Próximos 7 días</h3>' + (W.items.length ? W.items.slice(0, 9).map(function(x){ var d = new Date(x.f + "T12:00:00"); return '<div class="ld-r' + (x.r ? " rr" : "") + '"><div class="ld-d"><small>' + DIAC[d.getDay()] + '</small><b>' + d.getDate() + '</b></div><div class="ld-x">' + esc(x.t) + (x.s ? '<small>' + esc(x.s) + '</small>' : "") + '</div></div>'; }).join("") : '<div class="ld-z">Semana tranquila ✓</div>') + '</div>';
     h += '<div class="ld-c"><h3>🚚 Pedidos en camino' + (T.length ? '<span class="n">' + T.length + '</span>' : "") + '</h3>' + (T.length ? T.slice(0, 7).map(function(x){
@@ -3617,6 +3755,7 @@
     ".lu-gr{flex-direction:column;align-items:stretch}.lu-gr textarea{width:100%;box-sizing:border-box;border:1.5px solid #D9CEC7;border-radius:10px;padding:8px 10px;font:inherit;font-size:13.5px;resize:vertical}.lu-gr button{align-self:flex-start}",
     ".ld-hr{display:flex;flex-direction:column;gap:2px;padding:7px 0;border-top:1px solid #F3EEEA;font-size:13px}.ld-hr .lu-qr{margin:0}",
     ".ld-r{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #F3EEEA;font-size:14px}.ld-c h3+.ld-r,.ld-sub+.ld-r{border-top:0}.ld-x{flex:1;min-width:0}.ld-x small{display:block;color:#8C7F79;font-size:12.5px}",
+    ".ld-sep{border:1px solid #CFDCC8;background:#E2EBDB;color:#3F5E31;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;flex:none}.ld-sep[disabled]{opacity:.6}",
     ".ld-dot{width:9px;height:9px;border-radius:50%;background:#D9A441;flex:none}.ld-d{width:40px;text-align:center;flex:none}.ld-d small{display:block;color:#8C7F79;font-size:10.5px;text-transform:uppercase}.ld-d b{font-size:17px}.ld-r.rr .ld-x{color:#A3473B}",
     ".ld-bar{height:7px;background:#F1EBE6;border-radius:6px;overflow:hidden;margin:6px 0 3px}.ld-bar i{display:block;height:100%;background:linear-gradient(90deg,#B37A92,#924767);border-radius:6px}",
     ".ld-sop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}.ld-sop div{border:1px solid #EFE8E3;border-radius:11px;padding:8px 10px;font-size:12.5px;color:#6b5d57}.ld-sop div.ok{color:#3F5E31}.ld-sop small{display:block;color:#9A8A82;font-size:11px}",
