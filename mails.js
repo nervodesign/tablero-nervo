@@ -108,6 +108,21 @@
     ".nvme .q-pc button{border:1px solid #E4D9CE;background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;color:#6B5A4E}",
     ".nvme .q-pc button.q-on{background:#3B2418;border-color:#3B2418;color:#fff}",
     ".nvme .q-pc button small{opacity:.7;margin-left:4px}",
+    ".nvme .q-foto{display:grid;grid-template-columns:84px 1fr;gap:12px 14px;align-items:center}",
+    ".nvme .q-fm{width:84px;height:105px;border-radius:12px;overflow:hidden;background:#F4F1EE;display:flex;align-items:center;justify-content:center;font-size:12px;color:#6E625B}",
+    ".nvme .q-fm img{width:100%;height:100%;object-fit:cover;display:block}",
+    ".nvme .q-ft p{margin:0 0 4px;font-size:13px;line-height:1.4;color:#6E625B}",
+    ".nvme .q-fa{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}",
+    ".nvme .q-fa button{flex:1 1 130px;min-height:44px}",
+    ".nvme .q-ll{grid-column:1/-1;margin:0;font-size:13px;color:#6E625B}",
+    ".nvme .q-lk input{width:100%;box-sizing:border-box;margin-top:6px}",
+    ".nvme .q-lk .q-pc{margin:8px 0 6px}",
+    ".nvme .q-lk .q-pc button{min-height:36px}",
+    ".nvme .q-lk .q-hint{margin:0}",
+    ".nvme .q-mr{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;margin-top:8px}",
+    ".nvme .q-mr input{width:100%;min-width:0;box-sizing:border-box}",
+    ".nvme .q-lg{display:flex;margin-top:6px}",
+    ".nvme .q-lg button{flex:1 1 0;min-width:0;min-height:40px;padding:6px 4px;font-size:13px;line-height:1.2;white-space:normal}",
     ".nvme .q-drop{border:2px dashed #DCCFC2;border-radius:14px;padding:14px;text-align:center;color:#8C7D71;font-size:13px;cursor:pointer;background:#FCFAF8;position:relative;overflow:hidden}",
     ".nvme .q-drop.q-over{border-color:#9C7B62;background:#F6EEE6}",
     ".nvme .q-drop img{display:block;width:100%;border-radius:9px;margin-bottom:8px}",
@@ -644,8 +659,15 @@
     var AL = { izq: "left", centro: "center", der: "right" }, al = function(b){ return AL[b.al] || "left"; };
     var B = bloquesDe(d), o = [], mq = [], PX = 34;
     var logo = E.logo || "https://nervodesign.github.io/tablero-nervo/img/n-logo.png";
+    var TP = tapaDe(B), MP = conMenu(B);
     B.forEach(function(b, i){
       var k = "b" + i;
+      if (b.t === "logo" && (i < TP || i < MP)) return; /* el logo ya va sobre la foto o con el menú */
+      if (i === MP){
+        var mn = menuDe(b, canalDe(d)).filter(function(x){ return x && x[0] && x[1]; });
+        o.push('<tr><td class="px" style="padding:15px ' + PX + 'px 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="left" valign="middle" width="68"><a href="' + (canalDe(d) === "min" ? TIENDA : WEB) + '"><img src="' + esc(NERVO_PNG) + '" width="62" alt="Nervo" style="width:62px;height:auto;display:block"></a></td><td align="right" valign="middle" style="text-align:right;' + F + 'font-size:12px;line-height:1.5;color:' + E.tinta + '">' +
+          mn.map(function(x, j){ return '<a href="' + esc(x[1]) + '" style="color:' + E.tinta + ';white-space:nowrap;' + (j ? 'margin-left:14px' : '') + '">' + T(x[0]) + '</a>'; }).join(" ") + '</td></tr></table></td></tr>');
+      }
       if (b.t === "logo"){
         var sub = String(b.sub || "").split(/\n/).map(function(x, j){ return j ? T(x) : '<b style="color:' + E.tinta + ';font-weight:600">' + T(x) + '</b>'; }).join("<br>");
         var im = '<img src="' + esc(logo) + '" height="36" alt="Nervo Design" style="height:36px;width:auto;display:inline-block">';
@@ -658,7 +680,7 @@
       } else if (b.t === "banner"){
         if (!b.foto) return;
         var an = Math.max(20, Math.min(100, +b.ancho || 100)), w = Math.round(600 * an / 100), pad = an < 100 ? "18px " + PX + "px 0" : "0";
-        var img = '<img src="' + esc(b.foto) + '" width="' + w + '" alt="' + T(b.pie || "Nervo Design") + '" style="width:' + w + 'px;max-width:100%;height:auto;display:inline-block">';
+        var img = '<img src="' + esc(i === TP ? b.lgFoto : b.foto) + '" width="' + w + '" alt="' + T(b.pie || "Nervo Design") + '" style="width:' + w + 'px;max-width:100%;height:auto;display:inline-block">';
         if (b.link) img = '<a href="' + esc(b.link) + '">' + img + '</a>';
         o.push('<tr><td align="' + al(b) + '" style="padding:' + pad + ';font-size:0;line-height:0">' + img + '</td></tr>');
         if (b.pie) o.push('<tr><td class="px" align="' + al(b) + '" style="padding:8px ' + PX + 'px 0;' + F + 'font-size:9.5px;letter-spacing:2.2px;text-transform:uppercase;color:' + E.acento + '">' + T(b.pie) + '</td></tr>');
@@ -836,8 +858,60 @@
     }
     function txt(l0, b, k, area, ph){ var l = h("label", null, l0), i = area ? h("textarea") : h("input"); if (!area) i.type = "text"; i.value = b[k] || ""; if (ph) i.placeholder = ph; i.oninput = function(){ b[k] = i.value; cambio(); }; l.append(i); return l; }
 
+    // foto principal: es la primera parte "Banner" del mail
+    var sf = sec("3 · Foto principal"), fb = h("div", "q-foto"); sf.append(fb);
+    function bFoto(crear){
+      var b = d.bloques.filter(function(x){ return x.t === "banner"; })[0];
+      if (!b && crear){ b = nuevoBloque("banner"); var i = d.bloques.map(function(x){ return x.t; }).indexOf("logo"); d.bloques.splice(i + 1, 0, b); if (ABIERTO > i) ABIERTO++; }
+      return b;
+    }
+    function fotoPropia(b, u){ b.foto = u; b.auto = false; b.ancho = 100; if (/^En tapa · /.test(b.pie || "")) b.pie = ""; }
+    function pintarFoto(){
+      var b = bFoto(), hay = !!(b && b.foto), mi = h("div", "q-fm"), tx = h("div", "q-ft"), ac = h("div", "q-fa"); fb.innerHTML = "";
+      if (hay){ var im = h("img"); im.src = b.foto; im.alt = ""; mi.append(im); } else mi.append(h("span", null, "Sin foto"));
+      ac.append(btn("q-pri", "Subir mi foto", function(){ subir(function(u){ fotoPropia(bFoto(true), u); pintarB(); cambio(); }); }),
+        btn("q-sec", "Elegir del catálogo", function(){ elegirFoto(function(u, p){ var x = bFoto(true); if (!p) fotoPropia(x, u); else { x.foto = u; x.auto = false; if (!x.pie || /^En tapa · /.test(x.pie)) x.pie = "En tapa · " + p.nombre; } pintarB(); cambio(); }); }));
+      tx.append(h("p", null, "Tu diseño en JPG o PNG:"), h("p", null, "Vertical: 1200 × 1500 px"), h("p", null, "Apaisada: 1200 × 800 px"));
+      fb.append(mi, tx, ac);
+      if (!hay) return;
+      var lk = h("div", "q-ll q-lk"), li = h("input"), la = h("label", null, "Al tocar la foto, lleva a"), lc = h("div", "q-pc");
+      li.type = "text"; li.inputMode = "url"; li.value = b.link || ""; li.placeholder = "https://";
+      li.oninput = function(){ b.link = li.value.trim(); cambio(); };
+      li.onchange = function(){ var v = li.value.trim(); if (v && !/^(https?:|mailto:)/i.test(v) && /^[^\s]+\.[^\s]+$/.test(v)) v = "https://" + v; b.link = v; pintarB(); cambio(); };
+      (ED_CANAL === "min" ? [["Tienda", TIENDA], ["Novedades", TIENDA + "/novedades/"], ["WhatsApp", WA]] : [["Catálogo", WEB], ["Tienda", TIENDA], ["WhatsApp", WA]]).forEach(function(x){
+        lc.append(btn(b.link === x[1] ? "q-on" : "", x[0], function(){ b.link = x[1]; pintarB(); cambio(); }));
+      });
+      la.append(li); lk.append(la, lc, h("p", "q-hint", "Se puede tocar toda la foto: si tu diseño tiene un botón dibujado, funciona.")); fb.append(lk);
+      function opc(t, L, es){
+        var sg = h("div", "q-seg q-lg"), ll = h("div", "q-ll");
+        L.forEach(function(x){ sg.append(btn(es(x[0]) ? "q-on" : "", x[1], function(){ b.lg = x[0]; if (x[0] !== "no") b.ancho = 100; pintarB(); cambio(); })); });
+        ll.append(h("span", null, t), sg); fb.append(ll);
+      }
+      var lg = b.lg || "no", enFoto = lg !== "no" && lg !== "menu";
+      opc("Arriba del mail", [["auto", "Logo en la foto"], ["menu", "Logo y menú"], ["no", "Clásico"]], function(k){ return k === "auto" ? enFoto : k === lg; });
+      if (enFoto) opc("Color del logo", [["auto", "Auto"], ["claro", "Blanco"], ["oscuro", "Oscuro"]], function(k){ return k === lg; });
+      if (lg === "menu"){
+        var mm = h("div", "q-ll q-mn"); mm.append(h("span", null, "Menú (texto y a dónde lleva). Dejá vacío el que no quieras."));
+        var ML = clon(menuDe(b, ED_CANAL)); while (ML.length < 3) ML.push(["", ""]);
+        ML.forEach(function(x){
+          var r = h("div", "q-mr"), i1 = h("input"), i2 = h("input"); i1.type = i2.type = "text"; i1.value = x[0]; i2.value = x[1]; i1.maxLength = 14; i1.placeholder = "Texto"; i2.placeholder = "https://"; i1.setAttribute("aria-label", "Texto del menú"); i2.setAttribute("aria-label", "Link del menú");
+          i1.oninput = i2.oninput = function(){ x[0] = i1.value.trim(); x[1] = i2.value.trim(); b.menu = ML; cambio(); };
+          r.append(i1, i2); mm.append(r);
+        });
+        fb.append(mm);
+      }
+      if (b.lg && b.lg !== "no" && d.bloques.filter(function(x){ return x.t !== "logo"; })[0] !== b) fb.append(h("p", "q-hint q-ll", "Para que salga así, la foto tiene que ser la primera parte del mail."));
+    }
+    function asegurarTapa(){
+      var b = bFoto(); if (!b || !b.foto) return;
+      if (b.lg == null && !(d.historial || []).some(function(x){ return !x.prueba; })){ b.lg = "menu"; b.ancho = 100; }
+      if (!b.lg || b.lg === "no" || b.lg === "menu" || b.lgDe === claveTapa(b)) return;
+      var k = claveTapa(b);
+      armarTapa(b).then(function(u){ if (claveTapa(b) !== k || b.lgDe === k) return; b.lgFoto = u; b.lgDe = k; cambio(); }, function(){ toast("No se pudo poner el logo sobre la foto. El mail sale con el logo arriba."); });
+    }
+
     // estilo general
-    var s3 = sec("3 · Colores del mail");
+    var s3 = sec("4 · Colores del mail");
     var g3 = h("div", "q-two");
     g3.append(colorIn("Fondo del mail", d.estilo, "fondo", EST0.fondo), colorIn("Fondo de afuera", d.estilo, "afuera", EST0.afuera),
       colorIn("Letra principal", d.estilo, "tinta", EST0.tinta), colorIn("Letra fina y detalles", d.estilo, "acento", EST0.acento),
@@ -845,7 +919,7 @@
     s3.append(g3, h("p", "q-hint", "Escribí el código del color (ej: #F3E8DF) o tocá el cuadradito para elegirlo."));
 
     // bloques
-    var s4 = sec("4 · Partes del mail", btn("q-sec", "Volver al predeterminado", function(){
+    var s4 = sec("5 · Partes del mail", btn("q-sec", "Volver al predeterminado", function(){
       if (!confirm("¿Volver al diseño predeterminado? Se pierden los cambios de diseño de este mail.")) return;
       d.bloques = predet(d); d.estilo = clon(EST0); llenarAuto(); pintarB(); cambio(); toast("Listo, volvió al predeterminado");
     }));
@@ -872,7 +946,7 @@
       return "";
     }
     function pintarB(){
-      lb.innerHTML = "";
+      asegurarTapa(); pintarFoto(); lb.innerHTML = "";
       d.bloques.forEach(function(b, i){
         var cd = h("div", "q-bk" + (ABIERTO === i ? " q-op" : "")), hd = h("div", "q-bh");
         var nm = h("div", "q-bn"); nm.append(h("i", null, (BQ[b.t] || ["?"])[0]), h("b", null, (BQ[b.t] || ["", b.t])[1]), h("small", null, resumen(b)));
@@ -898,7 +972,7 @@
         pp();
         var r1 = h("div", "q-pc");
         r1.append(btn("", "Elegir del catálogo", function(){ elegirFoto(function(u, p){ b.foto = u; if (p && !b.pie) b.pie = "En tapa · " + p.nombre; pp(); pintarB(); cambio(); }); }),
-          btn("", "Subir una foto", function(){ subir(function(u){ b.foto = u; pp(); cambio(); }); }));
+          btn("", "Subir una foto", function(){ subir(function(u){ fotoPropia(b, u); pp(); pintarB(); cambio(); }); }));
         bd.append(r1);
         var l = h("label", null, "Ancho del banner: " + (b.ancho || 100) + "%"), rg = h("input"); rg.type = "range"; rg.min = 30; rg.max = 100; rg.step = 5; rg.value = b.ancho || 100;
         rg.oninput = function(){ b.ancho = +rg.value; l.firstChild.textContent = "Ancho del banner: " + rg.value + "%"; pp(); cambio(); }; l.append(rg); bd.append(l);
@@ -1179,6 +1253,41 @@
     ROWS.push(row); guardar(row).then(pintar);
   }
 
+  /* ---------- logo sobre la foto principal ---------- */
+  var NERVO_D = "M462.60 50.34L462.46 47.91L462.20 45.50L461.82 43.10L461.32 40.72L460.48 37.59L459.71 35.28L458.83 33.00L457.84 30.76L456.74 28.57L455.53 26.44L454.22 24.36L452.80 22.34L450.77 19.76L449.13 17.90L447.41 16.12L445.59 14.41L443.69 12.79L441.72 11.26L439.67 9.82L437.56 8.47L434.64 6.83L432.38 5.71L430.07 4.69L427.72 3.78L425.31 2.97L422.87 2.28L420.40 1.69L417.91 1.22L414.55 0.76L412.02 0.55L409.48 0.46L406.93 0.48L404.39 0.61L401.86 0.86L399.34 1.22L396.84 1.69L394.38 2.28L391.94 2.97L389.54 3.78L386.41 5.01L384.11 6.06L381.87 7.22L379.69 8.47L377.57 9.82L375.53 11.26L373.55 12.79L371.66 14.41L369.26 16.70L367.57 18.50L365.96 20.39L364.45 22.34L363.03 24.36L361.72 26.44L360.51 28.57L359.41 30.76L358.11 33.75L357.27 36.03L356.54 38.36L355.93 40.71L355.43 43.10L355.05 45.50L354.79 47.91L354.63 51.14L354.65 53.57L354.79 55.99L355.05 58.41L355.43 60.81L355.92 63.19L356.77 66.32L357.53 68.63L358.41 70.91L359.41 73.14L360.51 75.33L361.72 77.47L363.03 79.55L364.44 81.57L366.48 84.15L368.12 86.01L369.84 87.79L371.66 89.49L373.55 91.11L375.53 92.65L377.57 94.09L379.69 95.44L382.61 97.08L384.86 98.20L387.17 99.22L389.53 100.13L391.94 100.93L394.38 101.63L396.84 102.21L399.34 102.69L402.69 103.14L405.23 103.35L407.77 103.45L410.32 103.43L412.86 103.29L415.39 103.05L417.90 102.69L420.40 102.21L422.87 101.63L425.31 100.93L427.71 100.13L430.84 98.89L433.14 97.84L435.38 96.69L437.56 95.44L439.67 94.09L441.72 92.65L443.69 91.11L445.59 89.49L447.99 87.21L449.68 85.40L451.29 83.52L452.80 81.57L454.22 79.55L455.53 77.47L456.74 75.33L457.84 73.15L459.14 70.16L459.98 67.87L460.71 65.55L461.32 63.19L461.82 60.81L462.20 58.41L462.52 55.19L462.62 52.77ZM443.99 33.26L445.02 35.25L445.98 37.28L446.84 39.34L447.86 42.13L448.53 44.25L449.11 46.38L449.59 48.53L449.99 50.69L450.29 52.85L450.51 55.01L450.63 57.16L450.64 60.00L450.54 62.12L450.35 64.21L450.06 66.28L449.54 68.98L449.04 70.96L448.45 72.91L447.78 74.81L446.74 77.25L445.87 79.02L444.91 80.73L443.87 82.38L442.75 83.97L441.56 85.48L440.29 86.91L438.95 88.27L437.07 89.94L435.58 91.11L434.03 92.19L432.42 93.18L430.76 94.07L428.48 95.12L426.72 95.80L424.90 96.38L423.06 96.86L420.56 97.34L418.65 97.58L416.71 97.73L414.76 97.77L412.79 97.71L410.81 97.55L408.83 97.29L406.85 96.93L404.23 96.29L402.26 95.70L400.31 95.00L398.38 94.22L395.84 93.02L393.97 92.02L392.13 90.93L390.32 89.75L387.99 88.05L386.29 86.68L384.63 85.23L383.04 83.71L381.49 82.12L380.01 80.46L378.59 78.74L377.24 76.96L375.55 74.50L374.36 72.60L373.25 70.65L372.22 68.66L371.27 66.63L370.41 64.57L369.63 62.48L368.93 60.36L368.32 58.23L367.81 56.09L367.38 53.93L366.95 51.06L366.74 48.90L366.62 46.75L366.60 44.62L366.67 42.49L366.83 40.39L367.08 38.32L367.43 36.27L367.86 34.25L368.39 32.28L369.01 30.36L369.71 28.48L370.51 26.65L371.38 24.88L372.34 23.17L373.38 21.52L374.88 19.43L376.10 17.95L377.39 16.54L378.75 15.21L380.18 13.96L381.67 12.80L383.22 11.72L384.82 10.73L386.49 9.83L388.77 8.79L390.53 8.11L392.34 7.53L394.18 7.05L396.07 6.67L397.97 6.39L399.90 6.21L401.84 6.14L404.45 6.19L406.43 6.35L408.41 6.62L410.39 6.98L412.36 7.44L414.33 8.00L416.29 8.66L418.23 9.42L420.15 10.27L422.04 11.21L423.90 12.24L425.73 13.36L427.52 14.57L429.26 15.86L430.97 17.23L432.62 18.67L434.73 20.71L436.26 22.33L437.72 24.01L439.11 25.75L440.44 27.55L441.70 29.40L442.89 31.31ZM277.93 1.95L277.80 1.99L277.71 2.08L277.68 2.20L277.70 2.37L278.78 3.89L280.27 6.19L281.79 8.69L283.34 11.37L284.81 14.05L286.34 16.99L287.54 19.42L288.70 21.91L323.61 103.18L323.70 103.28L323.84 103.32L329.38 103.30L329.50 103.17L351.13 53.62L351.15 50.23L351.30 47.63L351.70 44.21L352.14 41.64L352.93 38.28L353.67 35.78L354.84 32.51L355.85 30.11L356.99 27.75L358.24 25.45L359.60 23.21L361.07 21.04L362.64 18.93L364.90 16.23L367.33 13.68L369.89 11.30L371.18 8.93L372.73 6.32L374.29 3.98L375.58 2.39L375.62 2.26L375.60 2.09L375.50 1.99L375.37 1.95L358.30 1.95L358.17 1.99L358.08 2.08L358.05 2.32L358.23 2.75L358.40 3.33L358.59 4.45L358.63 5.95L358.55 7.47L358.38 8.99L358.10 10.51L357.62 12.38L357.11 13.89L353.85 22.17L330.45 76.41L330.35 76.52L330.22 76.56L330.08 76.52L329.99 76.41L306.88 21.39L305.33 17.38L304.53 15.02L303.91 12.91L303.47 11.00L303.11 8.90L302.93 7.19L302.87 5.36L303.00 3.49L303.11 2.86L303.26 2.32L303.22 2.06L303.01 1.95ZM207.51 101.70L207.58 101.88L207.76 101.95L229.82 101.95L229.97 101.90L230.06 101.77L230.06 101.55L229.53 99.38L229.08 97.00L228.74 94.81L228.43 92.26L228.11 88.97L227.89 86.07L227.54 78.81L227.40 73.10L227.34 66.59L227.33 31.54L227.39 27.95L227.51 25.64L227.56 25.37L230.94 22.60L234.76 19.74L238.03 17.54L241.30 15.61L242.78 14.83L244.25 14.14L245.71 13.52L247.17 12.99L248.61 12.53L250.01 12.18L251.13 11.96L252.49 11.79L253.82 11.72L255.04 11.74L256.39 11.84L257.67 12.03L258.87 12.31L259.99 12.68L261.03 13.13L261.69 13.49L262.59 14.08L263.43 14.77L264.42 15.77L265.09 16.60L265.86 17.77L266.37 18.73L266.80 19.75L267.29 21.15L267.42 21.23L268.69 21.53L268.87 21.50L268.99 21.34L273.66 3.14L273.65 2.98L273.56 2.87L270.60 1.63L268.58 0.97L266.40 0.47L264.05 0.15L262.50 0.05L260.79 0.00L259.59 0.01L258.10 0.09L256.98 0.21L255.50 0.44L254.02 0.75L252.90 1.03L251.43 1.49L249.96 2.00L247.04 3.19L244.16 4.60L241.32 6.20L238.87 7.74L236.12 9.65L232.10 12.72L228.35 15.75L228.20 15.80L228.01 15.71L227.95 15.53L228.18 12.42L228.48 9.62L228.79 7.54L229.15 5.69L229.55 4.02L230.06 2.35L230.06 2.14L229.95 2.00L229.82 1.95L207.76 1.95L207.55 2.06L207.51 2.36L208.11 4.75L208.63 7.42L209.14 10.98L209.60 16.14L209.98 23.02L210.21 29.01L210.32 35.95L210.34 63.77L210.29 70.59L210.15 76.62L209.89 82.86L209.54 88.57L209.21 92.26L208.81 95.39L208.25 98.47L207.51 101.55ZM149.98 54.19L150.10 54.11L150.20 53.93L150.31 53.86L199.11 38.94L199.23 38.86L199.28 38.71L198.76 36.81L198.00 34.51L197.43 32.99L196.49 30.76L195.81 29.30L194.71 27.15L193.50 25.05L192.64 23.68L191.27 21.69L190.31 20.39L188.79 18.51L187.73 17.29L186.08 15.54L184.92 14.41L183.14 12.79L181.27 11.26L179.99 10.29L178.02 8.91L175.98 7.63L174.58 6.82L172.45 5.71L171.00 5.02L168.79 4.07L166.54 3.23L165.01 2.73L162.70 2.07L161.14 1.69L158.78 1.22L157.20 0.97L154.82 0.68L152.42 0.51L150.81 0.46L147.61 0.51L145.22 0.68L142.83 0.97L140.46 1.36L138.11 1.88L135.78 2.50L133.49 3.23L131.24 4.07L128.30 5.35L126.15 6.44L124.05 7.62L122.01 8.91L120.03 10.29L118.12 11.76L116.28 13.32L114.52 14.97L112.29 17.29L110.72 19.12L109.23 21.03L107.83 23.00L106.53 25.04L105.32 27.14L104.21 29.30L103.21 31.50L102.03 34.50L101.27 36.81L100.61 39.14L100.07 41.51L99.64 43.90L99.32 46.30L99.11 48.72L99.02 51.14L99.04 53.57L99.11 55.19L99.32 57.60L99.64 60.01L99.92 61.60L100.42 63.97L101.04 66.32L101.51 67.87L102.30 70.15L102.89 71.66L103.86 73.88L104.94 76.05L105.71 77.47L106.95 79.54L108.28 81.56L109.23 82.87L110.71 84.78L111.76 86.01L113.38 87.79L115.10 89.49L116.28 90.58L118.12 92.14L120.03 93.62L121.35 94.55L123.36 95.86L124.74 96.69L126.85 97.84L129.02 98.89L131.23 99.84L132.74 100.41L135.01 101.18L137.32 101.83L139.67 102.38L141.24 102.69L143.62 103.05L146.01 103.29L148.41 103.43L150.01 103.45L152.41 103.40L154.01 103.29L156.40 103.05L158.78 102.69L160.35 102.38L162.69 101.84L164.24 101.41L166.53 100.68L168.78 99.84L170.27 99.22L172.45 98.20L174.58 97.08L175.97 96.28L178.01 95.00L179.34 94.09L181.27 92.65L183.13 91.12L184.34 90.04L186.07 88.37L187.73 86.62L188.79 85.40L190.31 83.52L191.27 82.22L192.64 80.23L193.91 78.17L194.98 76.24L195.00 76.11L194.96 75.99L194.84 75.90L194.72 75.89L187.35 77.57L187.27 77.67L186.60 79.20L185.76 80.88L184.85 82.50L183.85 84.05L182.78 85.53L181.64 86.93L180.42 88.26L179.57 89.11L178.25 90.29L176.86 91.40L175.42 92.42L173.91 93.35L172.88 93.92L171.29 94.69L169.65 95.37L167.97 95.96L166.25 96.44L164.50 96.83L163.30 97.03L161.49 97.25L159.66 97.37L157.81 97.39L156.56 97.35L154.68 97.20L152.79 96.95L150.89 96.60L149.62 96.31L147.72 95.80L145.83 95.19L143.95 94.48L142.70 93.96L140.84 93.10L139.00 92.14L137.18 91.09L134.81 89.57L133.06 88.33L130.80 86.55L129.15 85.12L127.03 83.10L125.49 81.51L124.01 79.85L122.59 78.13L120.79 75.75L119.51 73.89L117.92 71.35L116.80 69.39L115.43 66.72L114.75 65.26L114.73 65.10L114.79 64.98L114.91 64.91ZM184.96 37.97L184.97 38.18L184.81 38.31L112.99 60.27L112.83 60.24L112.72 60.12L111.94 57.70L111.18 54.86L110.71 52.72L110.33 50.58L110.04 48.44L109.75 44.89L109.69 42.79L109.72 40.71L109.85 38.64L110.06 36.61L110.36 34.61L110.61 33.30L111.05 31.37L111.59 29.49L112.20 27.65L112.91 25.87L113.69 24.15L114.26 23.02L115.18 21.41L116.17 19.86L117.24 18.38L118.00 17.43L119.19 16.08L120.45 14.81L121.77 13.61L123.16 12.51L124.61 11.49L126.11 10.56L127.15 9.99L128.74 9.21L130.37 8.53L132.05 7.95L133.78 7.46L135.52 7.08L136.72 6.87L138.53 6.65L140.36 6.53L142.22 6.51L144.09 6.60L145.97 6.78L147.24 6.96L149.13 7.30L151.03 7.75L152.93 8.30L154.82 8.94L156.70 9.68L157.95 10.23L159.80 11.12L161.63 12.11L163.44 13.18L165.22 14.34L166.96 15.58L168.66 16.90L170.32 18.30L173.00 20.81L174.53 22.40L176.01 24.06L178.35 26.96L179.67 28.78L180.92 30.64L182.11 32.56L183.22 34.51L184.26 36.51ZM0.00 101.70L0.07 101.88L0.25 101.95L22.31 101.95L22.43 101.92L22.53 101.83L22.55 101.55L22.02 99.38L21.57 97.00L21.24 94.81L20.93 92.26L20.61 88.97L20.39 86.07L20.04 78.81L19.88 71.86L19.82 63.77L19.82 40.14L20.03 27.38L20.10 27.27L21.29 26.20L23.59 24.26L25.63 22.65L27.74 21.09L29.88 19.61L32.02 18.24L34.16 16.96L36.29 15.78L38.42 14.71L40.51 13.76L42.58 12.94L44.62 12.23L46.25 11.77L47.81 11.43L49.30 11.22L50.97 11.13L52.47 11.18L54.58 11.42L55.95 11.70L57.86 12.27L59.10 12.78L60.81 13.70L61.91 14.45L63.43 15.71L64.84 17.18L65.70 18.29L66.49 19.51L67.19 20.82L68.10 22.97L68.61 24.54L69.04 26.21L69.39 27.99L69.78 30.86L69.93 32.89L70.01 35.03L70.02 65.90L69.87 75.48L69.71 79.86L69.47 84.74L69.19 88.96L68.93 91.91L68.66 94.20L68.36 96.22L67.79 99.16L67.19 101.55L67.21 101.80L67.30 101.91L67.44 101.95L89.50 101.95L89.69 101.86L89.74 101.74L89.74 101.55L89.21 99.38L88.71 96.75L88.15 92.59L87.63 86.93L87.28 80.38L87.11 74.30L87.02 67.28L87.01 30.08L86.91 27.62L86.67 25.18L86.37 23.24L86.09 21.79L85.36 18.91L84.58 16.59L84.03 15.26L83.42 13.96L82.74 12.71L81.99 11.50L80.62 9.57L79.70 8.48L78.73 7.44L76.95 5.84L75.39 4.67L74.15 3.86L72.83 3.11L71.46 2.41L70.49 1.99L68.99 1.44L67.40 0.98L65.75 0.60L64.01 0.32L62.19 0.12L60.30 0.02L58.55 0.00L57.25 0.05L55.50 0.19L53.73 0.44L51.96 0.78L50.18 1.22L48.38 1.75L46.59 2.36L44.37 3.20L40.85 4.73L39.11 5.59L36.95 6.73L34.83 7.95L33.15 8.97L29.86 11.15L25.90 14.03L23.27 16.05L20.87 17.98L20.70 18.04L20.52 17.95L20.46 17.77L21.22 9.57L21.50 7.28L21.78 5.52L22.12 3.95L22.55 2.35L22.55 2.14L22.46 2.00L22.31 1.95L1.21 1.95L1.02 2.06L0.89 2.40L0.73 2.64L0.27 2.96L0.22 3.16L0.74 5.43L1.22 7.96L1.51 10.01L1.74 11.99L2.20 17.83L2.57 25.10L2.74 30.81L2.82 36.63L2.83 65.20L2.78 71.23L2.63 77.18L2.36 83.34L2.00 88.96L1.67 92.59L1.26 95.67L0.70 98.70L0.01 101.55Z", TAPAS = {};
+  var NERVO_PNG = (location.hostname === "localhost" ? location.origin + "/" : "https://nervodesign.github.io/tablero-nervo/") + "img/nervo-mail.png";
+  function menuDe(b, canal){ return b.menu || (canal === "min" ? [["Novedades", TIENDA + "/novedades/"], ["Lámparas", TIENDA + "/iluminacion/lamparas/"], ["Veladores", TIENDA + "/iluminacion/veladores/"]] : [["Catálogo", WEB], ["Tienda", TIENDA], ["WhatsApp", WA]]); }
+  function conMenu(B){ for (var i = 0; i < B.length; i++){ if (B[i].t === "logo") continue; return B[i].t === "banner" && B[i].foto && B[i].lg === "menu" ? i : -1; } return -1; }
+  function claveTapa(b){ return (b.foto || "") + "|" + (b.lg || "no") + "|1"; }
+  function tapaDe(B){ /* solo si la foto va arriba de todo y de borde a borde */
+    for (var i = 0; i < B.length; i++){ var b = B[i]; if (b.t === "logo") continue; return b.t === "banner" && b.foto && b.lg && b.lg !== "no" && b.lg !== "menu" && (+b.ancho || 100) >= 100 && b.lgFoto && b.lgDe === claveTapa(b) ? i : -1; }
+    return -1;
+  }
+  function armarTapa(b){
+    var k = claveTapa(b), modo = b.lg;
+    if (TAPAS[k]) return TAPAS[k];
+    TAPAS[k] = new Promise(function(ok, mal){
+      var img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = function(){
+        try {
+          var W = 1200, H = Math.round(img.naturalHeight * W / img.naturalWidth), cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+          var cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); cx.drawImage(img, 0, 0, W, H);
+          var x = 68, y = 60, w = 156, e = w / 462.6, col = modo === "claro" ? "#FFFFFF" : "#35261E";
+          if (modo === "auto"){ var q = cx.getImageData(x, y, w, Math.min(56, H - y)).data, t = 0, n = 0; for (var i = 0; i < q.length; i += 16){ t += .299 * q[i] + .587 * q[i + 1] + .114 * q[i + 2]; n++; } if (t / n < 140) col = "#FFFFFF"; }
+          cx.save(); cx.translate(x, y); cx.scale(e, e); cx.fillStyle = col; cx.fill(new Path2D(NERVO_D), "evenodd"); cx.restore();
+          cv.toBlob(function(bl){
+            var path = "tapas/" + hoy().slice(0, 7) + "-" + Date.now().toString(36) + ".jpg";
+            SB().storage.from("mails").upload(path, bl, { contentType: "image/jpeg", upsert: false }).then(function(r){ if (r.error) return mal(r.error); ok(SB().storage.from("mails").getPublicUrl(path).data.publicUrl); }, mal);
+          }, "image/jpeg", 0.88);
+        } catch(err){ mal(err); }
+      };
+      img.onerror = function(){ mal(new Error("No pude leer la foto")); };
+      img.src = b.foto + (/^https?:/.test(b.foto) ? (b.foto.indexOf("?") < 0 ? "?" : "&") + "tapa=1" : "");
+    });
+    TAPAS[k].catch(function(){ delete TAPAS[k]; });
+    return TAPAS[k];
+  }
+
   /* ---------- subir fotos (se achican antes de subir) ---------- */
   function subirFoto(file){
     return new Promise(function(ok, mal){
@@ -1295,7 +1404,7 @@
     var revisar = function(){}, cambio0 = cambio; cambio = function(){ cambio0(); revisar(); };
     editorBloques(ef, d, cambio, sec);
     // antes de enviar: que no caiga en spam
-    var sx = sec("5 · Antes de enviar"), chk = h("div", "q-chk"); sx.append(chk);
+    var sx = sec("6 · Antes de enviar"), chk = h("div", "q-chk"); sx.append(chk);
     revisar = function(){
       var a = String(d.asunto || ""), B = d.bloques || [], L = [];
       var ex = (a.match(/!/g) || []).length, may = a.replace(/[^A-ZÁÉÍÓÚÑ]/g, "").length, let2 = a.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, "").length;
@@ -1304,7 +1413,7 @@
       L.push([!!String(d.preheader || "").trim(), d.preheader ? "Tiene texto de vista previa" : "Falta el texto de vista previa"]);
       L.push([B.some(function(b){ return b.t === "texto" && String(b.txt || "").trim().length > 40; }), "Tiene texto además de fotos (los mails de solo fotos van a spam)"]);
       L.push([B.some(function(b){ return b.t === "pie"; }), "Tiene el link para darse de baja"]);
-      var malos = 0; B.forEach(function(b){ [b.link, b.l1, b.l2].concat((b.items || []).map(function(p){ return p && p.link; })).forEach(function(u){ if (u && !/^(https?:|mailto:)/.test(u)) malos++; }); });
+      var malos = 0; B.forEach(function(b){ [b.link, b.l1, b.l2].concat(b.lg === "menu" ? (b.menu || []).filter(function(x){ return x[0]; }).map(function(x){ return x[1]; }) : []).concat((b.items || []).map(function(p){ return p && p.link; })).forEach(function(u){ if (u && !/^(https?:|mailto:)/.test(u)) malos++; }); });
       L.push([!malos, malos ? malos + " link" + (malos > 1 ? "s" : "") + " sin https://" : "Todos los links andan"]);
       L.push([!ES_MIN || puedeEnviar(), ES_MIN ? (puedeEnviar() ? "Sale desde hola@nervodesign.com" : textoEstado()) : "Sale desde nervodesignmayorista@gmail.com"]);
       chk.innerHTML = "";
