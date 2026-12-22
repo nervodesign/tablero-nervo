@@ -1460,6 +1460,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
     if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true;
     if (document.querySelector("#sheetHost .scrim, .scrim .sheet, .nvcfg")) return true;
+    var bh = document.querySelector(".bz-host"); if (bh && bh.shadowRoot && bh.shadowRoot.querySelector(".ov, .pop, td.editing")) return true;
     return false;
   }
   function aplicar(){
@@ -1467,18 +1468,23 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     if (editando()){ PEND = true; return; }
     PEND = false; ULT = "";
     var y = window.scrollY;
-    nv.S.bzData = null;
-    try { nv.render(); } catch(e){}
-    var n = 0, t = setInterval(function(){ if (nv.S.bzData || ++n > 60){ clearInterval(t); setTimeout(function(){ window.scrollTo(0, y); }, 60); } }, 250);
+    var antes = nv.S.bzAt || 0;
+    if (window.__nvBzLoad) window.__nvBzLoad(); else { nv.S.bzData = null; antes = -1; try { nv.render(); } catch(e){} }
+    var n = 0, t = setInterval(function(){ var ya = nv.S.bzData && (nv.S.bzAt || 0) > antes; if (!ya && ++n <= 60) return; clearInterval(t); if (!ya) return;
+      if (nv.S.tab === "hoy" && antes >= 0){ try { nv.render(); } catch(e){} }
+      setTimeout(function(){ if (!(window.__nvBzForm && window.__nvBzForm())) window.scrollTo(0, y); }, 60); }, 250);
   }
   /* aviso liviano: cada vez que alguien guarda algo de la Base, queda la hora en "cambios" */
-  window.__nvBaseCambio = function(){ var ahora = new Date().toISOString(); VISTO = ahora; SB.from("cambios").upsert({ id: "base", cuando: ahora }).then(function(){}, function(){}); };
+  window.__nvBaseCambio = function(){ var ahora = new Date().toISOString(); MIOS[Date.parse(ahora)] = 1; SB.from("cambios").upsert({ id: "base", cuando: ahora }).then(function(){}, function(){}); };
+  /* la otra persona guardó algo: se actualiza la pantalla enseguida (si no se está escribiendo) */
+  var MIOS = {}, tNueva = null;
+  window.__nvBaseNueva = function(){ clearTimeout(tNueva); tNueva = setTimeout(function(){ if (document.hidden){ PEND = true; return; } aplicar(); }, 1200); };
   function mirar(){
     if (document.hidden) return;
     SB.from("cambios").select("cuando").eq("id", "base").maybeSingle().then(function(r){
       var c = r && r.data && r.data.cuando; if (!c) return;
       if (VISTO === null){ VISTO = c; return; }
-      if (Date.parse(c) > Date.parse(VISTO)){ VISTO = c; aplicar(); }
+      if (Date.parse(c) > Date.parse(VISTO)){ VISTO = c; if (!MIOS[Date.parse(c)]) aplicar(); }
     }, function(){});
   }
   /* al volver a la app: revisión completa (por si entró algo solo, como una venta de Tienda Nube) */
@@ -1859,7 +1865,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
       res = res || {}; var T = ["venta","mayorista","sena","pago","sueldo","envio","otro"];
       return SB().from("movimientos").insert({ msg_id: m.id, msg_at: new Date(m.creado).toISOString(), autor: m.por, texto: m.texto || "", adj: m.adj || [], estado: "pendiente",
         tipo: T.indexOf(res.tipo) >= 0 ? res.tipo : "otro", cat: res.cat || null, signo: /^(ingreso|egreso)$/.test(res.signo) ? res.signo : null, monto: Number(res.monto) || null,
-        fecha: /^\d{4}-\d{2}-\d{2}$/.test(res.fecha || "") ? res.fecha : new Date(Number(m.creado)).toISOString().slice(0, 10),
+        fecha: /^\d{4}-\d{2}-\d{2}$/.test(res.fecha || "") ? res.fecha : new Date(Number(m.creado) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10),
         por: /^(euge|pau)$/.test(res.por) ? res.por : null, cuenta: /^(euge|pau)$/.test(res.cuenta) ? res.cuenta : null,
         contraparte: res.contraparte || null, concepto: res.concepto || null, medio: res.medio || null, falta: res.falta || [], ia: { lector: res.leido || null, aMano: true } });
     }).then(function(r){

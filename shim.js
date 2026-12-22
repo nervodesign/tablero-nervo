@@ -476,7 +476,45 @@ window.__nvCambios = async function(tablas, hasta){
   function gls(){ try { localStorage.setItem(LS, JSON.stringify({ d: MEM, on: ON, t: Date.now(), h: HASTA, f: FULL })); } catch(e){} }
   function ord(A){ A.sort(function(a, b){ return (Number(a._n) || 0) - (Number(b._n) || 0); }); }
   function limpio(d){ var o = {}; Object.keys(d || {}).forEach(function(k){ if (k !== "_n") o[k] = s(d[k]); }); return o; }
-  function salida(){ var o = {}; BT.forEach(function(t){ o[t] = ((MEM && MEM[t]) || []).map(limpio); }); o.on = ON; return o; }
+  function salida(){ var o = {}; BT.forEach(function(t){ o[t] = ((MEM && MEM[t]) || []).map(limpio); }); o.on = ON;
+    /* lo que todavía no se pudo subir se sigue viendo, aunque se recargue la página */
+    COLA.forEach(function(c){ var A = o[c.t], x; if (!A) return; for (var i = 0; i < A.length; i++) if (String(A[i].id) === String(c.item.id)) { x = A[i]; break; } if (!x){ x = {}; A.push(x); } Object.keys(c.item).forEach(function(k){ x[k] = s(c.item[k]); }); });
+    return o; }
+
+  /* ---------- lo que no se pudo guardar (sin internet) queda anotado en este equipo y se sube solo ---------- */
+  var CK = "nv-cola-v1", COLA = [], DREN = false;
+  try { COLA = JSON.parse(localStorage.getItem(CK) || "[]") || []; } catch(e){ COLA = []; }
+  function colaLS(){ try { localStorage.setItem(CK, JSON.stringify(COLA)); } catch(e){} colaPintar(); }
+  function colaDe(t, id){ for (var i = 0; i < COLA.length; i++) if (COLA[i].t === t && String(COLA[i].item.id) === String(id)) return COLA[i]; return null; }
+  function colaSacar(t, id, v){ COLA = COLA.filter(function(c){ return !(c.t === t && String(c.item.id) === String(id) && (v == null || c.v === v)); }); }
+  function colaPintar(){
+    var b = document.getElementById("nv-cola"); if (!COLA.length){ if (b) b.remove(); return; } if (!document.body) return;
+    if (!b){ b = document.createElement("div"); b.id = "nv-cola"; b.setAttribute("role", "status"); b.style.cssText = "position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:100006;display:flex;gap:10px;align-items:center;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;background:#FFF6E5;color:#5F4C47;border:1px solid #E5C98F;border-radius:6px;padding:8px 8px 8px 14px;font:14px/1.35 Outfit,system-ui,sans-serif;box-shadow:0 6px 20px rgba(60,40,30,.16)";
+      var tx = document.createElement("span"), bt = document.createElement("button"); bt.type = "button"; bt.textContent = "Reintentar"; bt.style.cssText = "border:0;border-radius:6px;background:#5F4C47;color:#fff;min-height:40px;padding:0 14px;font:inherit;font-weight:500;cursor:pointer"; bt.onclick = function(){ colaSubir(); }; b.append(tx, bt); document.body.appendChild(b); }
+    b.firstChild.textContent = (COLA.length === 1 ? "1 cambio sin subir." : COLA.length + " cambios sin subir.") + " Quedó en este equipo y se sube solo cuando vuelva internet.";
+  }
+  function colaSubir(){
+    if (DREN || !COLA.length) return Promise.resolve(); DREN = true;
+    var p = Promise.resolve(), mal = false;
+    BT.forEach(function(t){ p = p.then(function(){ if (mal) return; var I = COLA.filter(function(c){ return c.t === t; }).map(function(c){ return { id: c.item.id }; }); return I.length ? L.baseGuardarVarios([t, I]) : null; }).catch(function(){ mal = true; }); });
+    return p.then(function(){ DREN = false; colaPintar(); });
+  }
+  window.__nvCola = { agregar: function(t, items){ (items || []).forEach(function(it){ if (!it || it.id == null) return; var c = colaDe(t, it.id); if (c){ Object.assign(c.item, it); c.v++; } else COLA.push({ t: t, item: Object.assign({}, it), v: 1 }); }); colaLS(); }, subir: colaSubir, _ver: function(){ return COLA; } };
+  window.addEventListener("online", function(){ setTimeout(colaSubir, 800); });
+  setInterval(function(){ if (COLA.length && navigator.onLine !== false) colaSubir(); }, 15000);
+  setTimeout(function(){ colaPintar(); colaSubir(); }, 6000);
+
+  /* ---------- antes de guardar se lee la venta como está ahora en la base: lo que cargó la otra persona se respeta ---------- */
+  function frescos(t, ids){
+    var p = Promise.resolve(); for (var i = 0; i < ids.length; i += 100) (function(G){ p = p.then(function(){ return SB().from("registros").select("id,data,borrado").eq("tabla", t).in("id", G); }).then(function(q){
+      if (q.error) throw new Error("No se pudo guardar: " + q.error.message);
+      (q.data || []).forEach(function(r){ if (r.borrado) return; var d = r.data || {}; if (d.id == null || d.id === "") d.id = r.id; var j = idx(t, r.id); if (j >= 0) MEM[t][j] = d; else MEM[t].push(d); });
+    }); })(ids.slice(i, i + 100)); return p;
+  }
+  var CADENA = Promise.resolve();
+  function enFila(f){ var p = CADENA.then(f); CADENA = p.then(function(){}, function(){}); return p; }
+  function conTope(p){ return new Promise(function(ok, no){ var t = setTimeout(function(){ no(new Error("La conexión no responde")); }, 20000); p.then(function(r){ clearTimeout(t); ok(r); }, function(e){ clearTimeout(t); no(e); }); }); }
+  function avisarOtras(){ try { if (window.__nvBaseCambio) window.__nvBaseCambio(); } catch(e){} }
   function traer(){
     if (CARG) return CARG;
     CARG = (async function(){
@@ -532,17 +570,21 @@ window.__nvCambios = async function(tablas, hasta){
   L.baseGuardarVarios = function(a){
     var t = a[0], items = (a[1] || []).filter(function(x){ return x && x.id != null && x.id !== ""; });
     if (BT.indexOf(t) < 0) return g("baseGuardarVarios", a);
-    return tok().then(aseg).then(function(){ var F = items.map(function(it){ return mezclar(t, it); }); return F.length ? subir(t, F) : null; })
-      .then(function(){ gls(); copia("baseGuardarVarios", a); return true; });
+    if (!items.length) return Promise.resolve(true);
+    var V = {}, E = [];
+    return enFila(function(){ return conTope(tok().then(aseg).then(function(){ return frescos(t, items.map(function(it){ return String(it.id); })); }).then(function(){
+        E = items.map(function(it){ var c = colaDe(t, it.id); if (c) V[it.id] = c.v; return c ? Object.assign({}, c.item, it) : it; });
+        return subir(t, E.map(function(it){ return mezclar(t, it); }));
+      })); })
+      .then(function(){ var h = COLA.length; Object.keys(V).forEach(function(id){ colaSacar(t, id, V[id]); }); if (COLA.length !== h) colaLS(); gls(); avisarOtras(); copia("baseGuardarVarios", [t, E]); return true; });
   };
   L.baseGuardar = function(a){ return L.baseGuardarVarios([a[0], [a[1]]]); };
   L.baseBorrar = function(a){
     var t = a[0], id = String(a[1]);
     if (BT.indexOf(t) < 0) return g("baseBorrar", a);
-    return tok().then(aseg).then(function(){
-      var i = idx(t, id); if (i >= 0) MEM[t].splice(i, 1);
+    return enFila(function(){ return conTope(tok().then(aseg).then(function(){
       return SB().from("registros").update({ borrado: true, actualizado: new Date().toISOString(), por: quien() }).eq("tabla", t).eq("id", id).then(function(r){ if (r.error) throw new Error("No se pudo borrar: " + r.error.message); });
-    }).then(function(){ gls(); copia("baseBorrar", a); return true; });
+    })); }).then(function(){ var i = idx(t, id); if (i >= 0) MEM[t].splice(i, 1); if (colaDe(t, id)){ colaSacar(t, id); colaLS(); } gls(); avisarOtras(); copia("baseBorrar", a); return true; });
   };
 
   /* ---------- lo que calcula Google (ventas, envíos, clima…): se muestra lo último al instante y se actualiza atrás ---------- */
@@ -611,10 +653,11 @@ window.__nvCambios = async function(tablas, hasta){
     try {
       SB().channel("nervo-base").on("postgres_changes", { event: "*", schema: "public", table: "registros" }, function(p){
         var r = p.new || {}; if (!MEM || BT.indexOf(r.tabla) < 0) return;
-        var i = idx(r.tabla, r.id);
+        var i = idx(r.tabla, r.id), otro = r.borrado ? i >= 0 : true;
         if (r.borrado){ if (i >= 0) MEM[r.tabla].splice(i, 1); }
-        else { var d = r.data || {}; if (i >= 0) MEM[r.tabla][i] = d; else { MEM[r.tabla].push(d); ord(MEM[r.tabla]); } }
+        else { var d = r.data || {}; if (i >= 0){ var v = MEM[r.tabla][i]; otro = Object.keys(d).some(function(k){ return s(d[k]) !== s(v[k]); }); MEM[r.tabla][i] = d; } else { MEM[r.tabla].push(d); ord(MEM[r.tabla]); } }
         ULT = Date.now(); gls(); ventasLocalOtraVez();
+        if (otro && window.__nvBaseNueva) { try { window.__nvBaseNueva(); } catch(e){} }
       }).subscribe();
     } catch(e){}
   }, 3500);

@@ -42,7 +42,7 @@
   function est(r){ var e = String(A(r.estado)[0] || "").trim().toUpperCase(); return e || "PARA HACER"; }
   function grupo(r){ var e = est(r); if (e === "RETIRADO") return "ENTREGADA"; return ORD.some(function(o){ return o[0] === e; }) ? e : "OTROS"; }
   function envSuma(r){ return r.envTipo === "suma" ? num(r.envio) : 0; }
-  function totalProd(r){ return num(r.total) || (num(r.sena) + num(r.saldo) - envSuma(r)); }
+  function totalProd(r){ return num(r.total) || (num(r.sena) + num(r.saldo) - (num(r.sena) > 0 || /COMPLETO/i.test(A(r.pago).join(" ")) ? envSuma(r) : 0)); } /* sin seña todavía, el saldo cargado son solo los productos */
   function totalPed(r){ return totalProd(r) + envSuma(r); }
   function pagado(r){
     var P = A(r.pago).join(" ").toUpperCase();
@@ -65,13 +65,13 @@
   /* ---------- guardar ---------- */
   function guardarParcial(r, campos){
     var S = ST(); Object.keys(campos).forEach(function(k){ r[k] = campos[k]; });
-    r.cambiado = Date.now(); r.por = soy();
+    r.cambiado = Date.now(); r.por = soy(); if (window.__nvFoto) window.__nvFoto(r, Object.keys(campos).concat(["cambiado", "por"]));
     var env = { id: r.id, cambiado: r.cambiado, por: r.por };
     Object.keys(campos).forEach(function(k){ var v = campos[k]; env[k] = Array.isArray(v) ? JSON.stringify(v) : (v && typeof v === "object" ? v : v); });
     try { S.ven = null; S.envios = null; S.evF1 = true; } catch(e){}
     var L = window.__nvLocal;
     var p = L && L.baseGuardarVarios ? L.baseGuardarVarios(["base_may", [env]]) : new Promise(function(ok, mal){ google.script.run.withSuccessHandler(ok).withFailureHandler(mal).baseGuardarVarios("base_may", [env]); });
-    return Promise.resolve(p).then(function(){ syncWeb(r); }, function(e){ toast("No se pudo guardar: " + (e && e.message || e)); throw e; });
+    return Promise.resolve(p).then(function(){ syncWeb(r); }, function(e){ if (window.__nvCola){ window.__nvCola.agregar("base_may", [env]); return; } toast("No se pudo guardar: " + (e && e.message || e)); throw e; });
   }
   function repintar(){ try { if (window.__nvBzRender) window.__nvBzRender(); } catch(e){} }
 
@@ -407,7 +407,7 @@
     var n = Object.assign({ envTipo: r.envTipo || "", envVia: r.envVia || "", envio: r.envio || "" }, c);
     if (n.envTipo !== "suma") n.envio = "";
     var tmp = Object.assign({}, r, n);
-    if (num(r.sena) > 0 && !/COMPLETO/.test(A(r.pago).join(" ").toUpperCase())) n.saldo = String(Math.max(0, totalPed(tmp) - num(r.sena)));
+    if (num(r.sena) > 0 && !/COMPLETO/.test(A(r.pago).join(" ").toUpperCase())) n.saldo = String(Math.max(0, totalProd(r) + envSuma(tmp) - num(r.sena)));
     guardarParcial(r, n).then(repintar);
   }
 

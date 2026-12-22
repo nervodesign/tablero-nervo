@@ -147,7 +147,7 @@
     if (0) p.append(h("p", "nvf-nota", "Cargá acá las facturas que hiciste directo en ARCA. Suman a lo facturado del mes y se restan del tope."));
     function fl(lab, inp){ var w = h("label", "nvf-fl"); w.append(h("span", null, lab), inp); w.style.cssText = "display:grid;gap:6px;margin:0"; inp.style.width = "100%"; inp.style.boxSizing = "border-box"; bd.append(w); return inp; }
     var im = h("input", "nvf-in"); im.inputMode = "decimal"; im.placeholder = "$ 0"; fl("Monto", im);
-    var fe = h("input", "nvf-in"); fe.type = "date"; var hoyD = new Date().toISOString().slice(0, 10); fe.value = hoyD.slice(0, 7) === MES ? hoyD : MES + "-01"; fl("Fecha de la factura", fe);
+    var fe = h("input", "nvf-in"); fe.type = "date"; var hoyD = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10); fe.value = hoyD.slice(0, 7) === MES ? hoyD : MES + "-01"; fl("Fecha de la factura", fe);
     var de = h("input", "nvf-in"); de.placeholder = "Ej: Factura C 0004-00000123 · Cliente"; fl("Detalle (opcional)", de);
     var lis = h("div"); lis.style.cssText = "margin-top:14px;font-size:13px";
     function pintarLis(){
