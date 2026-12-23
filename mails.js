@@ -669,15 +669,17 @@
     oferta: { ic: "🏷", nombre: "Oferta / fecha especial", desc: "Precios tachados y un cupón", d: { tipo: "oferta", asunto: "{nombre}, hay precios especiales en Nervo", preheader: "Solo por pocos días" } },
     carrito: { ic: "🛒", nombre: "Carrito abandonado", desc: "Para quien dejó la compra sin terminar", d: { tipo: "carrito", auto: "carrito", asunto: "{nombre}, ¡estos productos te siguen esperando! 🛒", preheader: "¡No te los pierdas!" } },
     primera: { ic: "✨", nombre: "Primera compra", desc: "Gracias, cómo llega el pedido y su historia", d: { tipo: "primera", auto: "primera", asunto: "{nombre}, ¡gracias por confiar en nosotras! ✨", preheader: "¡Estamos felices de poder ser parte!" } },
+    seguimiento: { ic: "📦", nombre: "Pedido en camino", desc: "El código para seguir el envío", d: { tipo: "seguimiento", auto: "seguimiento", asunto: "{nombre}, ¡tu pedido está en camino! 📦", preheader: "Acá tenés el código para seguirlo" } },
     opinion: { ic: "💬", nombre: "Pedido de opinión", desc: "Cómo le fue, cuando ya recibió la compra", d: { tipo: "opinion", auto: "opinion", asunto: "{nombre}, tu experiencia nos importa (de verdad) 🤎", preheader: "Nos ayuda a mejorar 💫" } },
     extranamos: { ic: "🌿", nombre: "Te extrañamos", desc: "Para quien hace meses que no compra", d: { tipo: "extranamos", auto: "inactivo", autoDias: 120, asunto: "Hace rato que no nos vemos, {nombre}", preheader: "Te mostramos lo nuevo de la tienda" } },
     blanco: { ic: "📝", nombre: "En blanco", desc: "Arrancar de cero", d: { tipo: "otro", asunto: "", preheader: "" } }
   };
-  var TIPO = { novedades: "Novedades", catalogo: "Catálogo", reposicion: "Reposición", reactivar: "Reactivar", oferta: "Oferta", gracias: "Gracias", extranamos: "Te extrañamos", carrito: "Carrito", primera: "Primera compra", opinion: "Opinión", otro: "Otro" };
+  var TIPO = { novedades: "Novedades", catalogo: "Catálogo", reposicion: "Reposición", reactivar: "Reactivar", oferta: "Oferta", gracias: "Gracias", extranamos: "Te extrañamos", carrito: "Carrito", primera: "Primera compra", opinion: "Opinión", seguimiento: "Seguimiento", otro: "Otro" };
   /* cuándo sale cada automático (hoy están todos apagados) */
   var REGLAS = {
     carrito: ["Sale entre 3 y 6 horas después de que alguien deja la compra sin terminar.", "Si compra antes, no sale.", "Como mucho uno cada 2 días por persona."],
     primera: ["Sale 15 minutos después de que se paga la compra.", "Solo si es la primera compra de esa persona."],
+    seguimiento: ["Sale media hora después de que la venta web queda ENVIADA en el tablero y tiene cargado el código de seguimiento.", "Uno solo por venta, entre las 8 y las 21 h.", "Si el nombre de la guía no coincide con el de la venta, no sale: a esa persona avisale por WhatsApp."],
     opinion: ["Sale cuando pasaron 15 días del pago y hace una semana o más que la venta está ENVIADA en el tablero.", "No le llega a quien marcaste “Reclamó” en Pedir reseñas, ni a quien ya le pediste o ya respondió.", "Entre las 10 y las 20 h, y como mucho uno cada 2 meses por persona."],
     compra: ["Sale después de una compra."], inactivo: ["Sale cuando pasan 4 meses sin comprar."]
   };
@@ -747,9 +749,9 @@
   }
   function mailTexto(d, c){
     var B = visibles(bloquesDe(d)), tx = [];
-    B.forEach(function(b){ if (b.t === "titulo") tx.push(fechaTxt(reemplazar((b.a || "") + " " + (b.b || ""), c))); else if (b.t === "texto" || b.t === "frase") tx.push(reemplazar(b.txt, c)); else if (b.t === "pedido") tx.push((b.tit || "") + (d.tipo === "primera" && c && c.pedido ? " (N° " + c.pedido + ")" : "") + ":\n" + (c && c.lista || (b.ej || []).map(function(p){ return "- " + (+p.cant || 1) + " x " + p.nombre; }).join("\n"))); else if (b.t === "botones" && b.b1) tx.push(reemplazar(b.b1, c) + ": " + (b.l1 || WEB)); });
+    B.forEach(function(b){ if (b.t === "titulo") tx.push(fechaTxt(reemplazar((b.a || "") + " " + (b.b || ""), c))); else if (b.t === "texto" || b.t === "frase") tx.push(reemplazar(b.txt, c)); else if (b.t === "pedido") tx.push((b.tit || "") + (d.tipo === "primera" && c && c.pedido ? " (N° " + c.pedido + ")" : "") + ":\n" + (c && c.lista || (b.ej || []).map(function(p){ return "- " + (+p.cant || 1) + " x " + p.nombre; }).join("\n"))); else if (b.t === "guia") tx.push((b.tit || "Código de seguimiento") + ": " + (c && c.guia || "999012345678") + " (" + (c && c.transporte || "Vía Cargo") + ")"); else if (b.t === "botones" && b.b1) tx.push(reemplazar(b.b1, c) + ": " + (b.l1 || WEB)); });
     tx.push(d.bajaLink ? "No querés recibir más mails? Entrá acá: " + d.bajaLink : "No querés recibir más mails? Respondé este mail y te damos de baja.");
-    return tx.filter(Boolean).join("\n\n").split("{carrito}").join(c && c.carrito || TIENDA);
+    return tx.filter(Boolean).join("\n\n").split("{carrito}").join(c && c.carrito || TIENDA).split("{seguir}").join(c && c.seguir || "https://viacargo.com.ar/seguimiento-de-envio/");
   }
   function mailTextoViejo(d, c){ return [reemplazar(d.titulo, c), reemplazar(d.texto, c), (d.boton1 ? reemplazar(d.boton1, c) + ": " + (d.link1 || WEB) : ""), "No querés recibir más mails? Respondé este mail y te damos de baja."].filter(Boolean).join("\n\n"); }
   function ejemplo(d){ var L = destinatarios(d); return L[0] || { nombre: "Ejemplo (Lucía)", cont: "Lucía" }; }
@@ -783,6 +785,16 @@
       { t: "texto", txt: "Si algo no fue como esperabas, escribinos también. Queremos ayudarte.", al: "centro", tam: 14 },
       { t: "productos", tit: "Para seguir creando tu refugio", items: [], auto: true, num: false },
       { t: "pie" }];
+    if (d.tipo === "seguimiento") return [L,
+      { t: "banner", foto: fotoAuto("seguimiento"), lg: "menu", ancho: 100, al: "centro", pie: "", link: "{seguir}", auto: false, tc: "claro", tt: "Ya está en camino", ds: "Falta poco para verlo en tu casa." },
+      { t: "texto", txt: "Hola {nombre}! Ya despachamos tu pedido. Con este código podés ver por dónde va.", al: "izq", tam: 15 },
+      { t: "guia", tit: "Código de seguimiento" },
+      { t: "botones", b1: "Seguir mi envío", l1: "{seguir}", b2: "", l2: "", al: "centro", bs: "redondo" },
+      { t: "texto", txt: "Si recién sale, puede tardar unas horas en aparecer.", al: "centro", tam: 14 },
+      { t: "pedido", tit: "Tu pedido" },
+      { t: "texto", txt: "Gracias por elegirnos! Cualquier cosa, estamos para ayudarte.", al: "centro", tam: 14 },
+      { t: "botones", b1: "Escribinos por WhatsApp", l1: WA, b2: "", l2: "", al: "centro", bs: "linea" },
+      { t: "pie" }];
     if (d.tipo === "carrito") return [L,
       { t: "banner", foto: fotoAuto("carrito"), lg: "menu", ancho: 100, al: "centro", pie: "", link: "{carrito}", auto: false, tc: "claro", tt: "Tus productos te están esperando", ds: "Guardamos tu carrito para que termines de darle vida a tu refugio." },
       { t: "pedido", tit: "Tu carrito" },
@@ -805,7 +817,7 @@
       { t: "pie" }];
   }
   function predetMin(d){
-    if (d.tipo === "carrito" || d.tipo === "primera" || d.tipo === "opinion") return predetAuto(d);
+    if (d.tipo === "carrito" || d.tipo === "primera" || d.tipo === "opinion" || d.tipo === "seguimiento") return predetAuto(d);
     var m = MIN0[d.tipo] || MIN0.otro, B = [
       { t: "logo", al: "izq", sub: "Tienda online\n{Mes} {año}" },
       { t: "banner", foto: "", ancho: 64, al: "centro", pie: "", link: TIENDA },
@@ -822,7 +834,7 @@
   }
   var BQ = {
     logo: ["▦", "Logo"], banner: ["▭", "Banner"], titulo: ["T", "Título"], texto: ["¶", "Texto"], productos: ["▤", "Lámparas"],
-    frase: ["❝", "Frase"], cupon: ["✂", "Cupón"], botones: ["⬚", "Botones"], condiciones: ["☰", "Condiciones"], espacio: ["↕", "Espacio"], linea: ["—", "Línea"], pie: ["▁", "Pie"], pedido: ["▣", "Lo que eligió"]
+    frase: ["❝", "Frase"], cupon: ["✂", "Cupón"], botones: ["⬚", "Botones"], condiciones: ["☰", "Condiciones"], espacio: ["↕", "Espacio"], linea: ["—", "Línea"], pie: ["▁", "Pie"], pedido: ["▣", "Lo que eligió"], guia: ["📦", "Código de seguimiento"]
   };
   function clon(o){ return JSON.parse(JSON.stringify(o)); }
   function hex(v, def){ v = String(v || "").trim(); if (/^[0-9a-f]{6}$/i.test(v)) v = "#" + v; return /^#[0-9a-f]{6}$/i.test(v) ? v : def; }
@@ -927,7 +939,7 @@
       } else if (b.t === "pedido"){ /* los productos de esa persona; en la vista previa van de ejemplo */
         var PD = ((c && c.items && c.items.length ? c.items : b.ej) || []).filter(function(p){ return p && p.nombre; }); if (!PD.length) return;
         o.push('<!--PEDIDO--><tr><td class="px" style="padding:26px ' + PX + 'px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td colspan="2" align="left" style="border-bottom:1px solid ' + E.tinta + ';padding:0 0 9px;' + F + 'font-size:10px;letter-spacing:2.2px;text-transform:uppercase;font-weight:600;color:' + E.tinta + '">' + T(b.tit) + '</td><td align="right" style="border-bottom:1px solid ' + E.tinta + ';padding:0 0 9px;' + F + 'font-size:10px;letter-spacing:1.6px;color:' + E.texto + ';white-space:nowrap">' + (d.tipo === "primera" ? "N° " + esc(c && c.pedido || "1234") : "") + '</td></tr>');
-        PD.forEach(function(p){ if (d.tipo === "opinion") p = Object.assign({}, p, { precio: "" });
+        PD.forEach(function(p){ if (d.tipo === "opinion" || d.tipo === "seguimiento") p = Object.assign({}, p, { precio: "" });
           o.push('<!--ITEM--><tr><td width="92" valign="middle" style="width:92px;padding:14px 0;border-bottom:1px solid ' + E.linea + '"><img src="' + esc(p.foto) + '" width="76" height="92" alt="' + esc(p.nombre) + '" style="width:76px;height:92px;object-fit:cover;display:block;background:' + E.linea + '"></td><td valign="middle" style="padding:14px 8px 14px 0;border-bottom:1px solid ' + E.linea + ';' + F + 'font-size:15px;line-height:1.35;font-weight:400;color:' + E.tinta + '">' + esc(p.nombre) + '<br><span style="font-size:12.5px;color:' + E.texto + '">' + (p.cantTxt || (+p.cant || 1) + ((+p.cant || 1) === 1 ? ' unidad' : ' unidades')) + '</span></td><td align="right" valign="middle" style="padding:14px 0;border-bottom:1px solid ' + E.linea + ';' + F + 'font-size:14px;color:' + E.tinta + ';white-space:nowrap">' + esc(p.precio || "") + (p.precio && +p.cant > 1 ? ' <span style="font-size:11.5px;color:' + E.texto + '">c/u</span>' : '') + '</td></tr><!--/ITEM-->');
         });
         o.push('</table></td></tr><!--/PEDIDO-->');
@@ -935,6 +947,11 @@
         var fs = +b.tam || 20;
         mq.push("." + k + "{font-size:" + Math.round(fs * .8) + "px!important}");
         o.push('<tr><td class="px" style="padding:22px ' + PX + 'px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="' + k + '" align="' + al(b) + '" style="border-top:1px solid ' + E.linea + ';border-bottom:1px solid ' + E.linea + ';padding:16px 0;' + F + 'font-size:' + fs + 'px;line-height:1.3;font-weight:300;letter-spacing:-.2px;color:' + hex(b.col, E.acento) + ';text-align:' + al(b) + '">' + T(b.txt) + '</td></tr></table></td></tr>');
+      } else if (b.t === "guia"){ /* el código de cada persona; en la vista previa va de ejemplo */
+        o.push('<tr><td class="px" align="center" style="padding:24px ' + PX + 'px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ' + E.linea + '"><tr><td align="center" style="padding:18px 8px;' + F + 'color:' + E.texto + '">' +
+          '<p style="margin:0 0 9px;font-size:10px;letter-spacing:2.2px;text-transform:uppercase;font-weight:600">' + T(b.tit) + '</p>' +
+          '<p style="margin:0;font-size:21px;line-height:1.2;font-weight:500;letter-spacing:1.5px;color:' + E.tinta + '">' + esc(c && c.guia || "999012345678") + '</p>' +
+          '<p style="margin:8px 0 0;font-size:13.5px">' + esc(c && c.transporte || "Vía Cargo") + '</p></td></tr></table></td></tr>');
       } else if (b.t === "cupon"){
         if (!b.cod && !b.txt) return;
         o.push('<tr><td class="px" align="center" style="padding:24px ' + PX + 'px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px dashed ' + E.acento + '"><tr><td align="center" style="padding:18px 16px;' + F + 'color:' + E.texto + '">' +
@@ -986,7 +1003,7 @@
     if (d.preheader) h0.push('<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:' + E.afuera + '">' + T(d.preheader) + '&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>');
     h0.push('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + E.afuera + '"><tr><td align="center" style="padding:20px 0">');
     h0.push('<table role="presentation" class="w" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:' + E.fondo + '">');
-    return (h0.join("") + o.join("") + '</table></td></tr></table></body></html>').split("{carrito}").join(esc(c && c.carrito || TIENDA));
+    return (h0.join("") + o.join("") + '</table></td></tr></table></body></html>').split("{carrito}").join(esc(c && c.carrito || TIENDA)).split("{seguir}").join(esc(c && c.seguir || "https://viacargo.com.ar/seguimiento-de-envio/"));
   }
 
   /* catálogo completo del tablero (con todas las fotos de cada lámpara) */
@@ -1190,6 +1207,7 @@
       if (b.t === "banner") return b.foto ? (b.pie || "Con foto") + " · " + (b.ancho || 100) + "%" : "Sin foto";
       if (b.t === "productos") return (b.items || []).length + (ED_CANAL === "min" ? " productos" : " lámparas");
       if (b.t === "pedido") return "Se completa solo con lo de cada persona";
+      if (b.t === "guia") return "Se completa solo con el envío de cada persona";
       if (b.t === "cupon") return [b.cod, b.txt].filter(Boolean).join(" · ");
       if (b.t === "botones") return [b.b1, b.b2].filter(Boolean).join(" · ");
       if (b.t === "condiciones") return (b.items || []).map(function(x){ return x[0]; }).join(" · ");
@@ -1296,6 +1314,8 @@
           catMin().then(function(L){ var n = 0; b.items.forEach(function(p){ var q = L.filter(function(x){ return x.id === p.id; })[0]; if (!q) return; p.precio = q.precio; p.antes = q.antes; p.pm = q.antes ? "o" : (q.precio ? "p" : p.pm); p.link = p.link || q.link; n++; }); pp2(); cambio(); toast(n ? "Precios actualizados" : "No encontré estos productos en la tienda"); });
         }));
         bd.append(r2, sw, h("p", "q-hint", ED_CANAL === "min" ? "Cada producto lleva a su página en la tienda. Tocá la foto para elegir otra. Precio: elegí sin precio, precio o tachado." : "Tocá la foto para elegir otra de esa lámpara. En la compu salen 4 por fila y en el celu 2."));
+      } else if (b.t === "guia"){
+        bd.append(txt("Título", b, "tit", false), h("p", "q-hint", "El código y el transporte se completan solos con los de cada persona. Lo que ves ahora es un ejemplo."));
       } else if (b.t === "pedido"){
         bd.append(txt("Título", b, "tit", false), h("p", "q-hint", "Acá van la foto, el nombre, la cantidad y el precio de lo que eligió cada persona. Lo que ves ahora es un ejemplo."));
       } else if (b.t === "espacio"){
@@ -1647,7 +1667,7 @@
   function plantillaAuto(d){
     var x = clon(d); x.bajaLink = "{{BAJA}}";
     x.bloques.forEach(function(b){ if (b.t === "productos") (b.items || []).forEach(function(p){ if (p.tag === "Oferta") p.tag = ""; if (p.pm && /^\d+$/.test(p.id || "")){ p.pm = "p"; p.antes = ""; p.precio = "ZZP" + p.id + "ZZ"; } }); });
-    var base = { items: [{ nombre: "ZZPRODZZ", foto: "ZZFOTOZZ", precio: "ZZPRECIOZZ", cantTxt: "ZZCANTZZ" }], pedido: "ZZPEDIDOZZ", carrito: "ZZCARRITOZZ", lista: "ZZLISTAZZ" };
+    var base = { items: [{ nombre: "ZZPRODZZ", foto: "ZZFOTOZZ", precio: "ZZPRECIOZZ", cantTxt: "ZZCANTZZ" }], pedido: "ZZPEDIDOZZ", carrito: "ZZCARRITOZZ", lista: "ZZLISTAZZ", guia: "ZZGUIAZZ", transporte: "ZZTRANSPORTEZZ", seguir: "ZZSEGUIRZZ" };
     function una(n){ var c = Object.assign({ nombre: "", cont: n }, base), z = function(s){ return s.split("Zznombrezz").join("ZZNOMBREZZ"); }; return { asunto: z(mayus(reemplazar(x.asunto, c))), html: z(mailHTML(x, c)), texto: z(mailTexto(x, c)) }; }
     function mayus(s){ return s.replace(/^([¡¿]?)([a-záéíóúñ])/, function(_, a, l){ return a + l.toUpperCase(); }); }
     MESFIJO = "ZZMESZZ"; try { return { con: una("Zznombrezz"), sin: una("") }; } finally { MESFIJO = ""; }
@@ -1667,6 +1687,7 @@
     if (!B.some(function(b){ return b.t === "pie"; })) return "Falta el pie con el link de baja";
     if (B.some(function(b){ return b.t === "banner" && b.foto && (logoEnFoto(b) || conTexto(b)) && b.lgDe !== claveTapa(b); })) return "La foto se está terminando de preparar. Probá en unos segundos";
     if (d.auto === "carrito" && mailHTML(d, { carrito: "ZZCARRITOZZ" }).indexOf("ZZCARRITOZZ") < 0) return "Falta el botón que lleva al carrito";
+    if (d.auto === "seguimiento"){ var hs = mailHTML(d, { guia: "ZZGUIAZZ", seguir: "ZZSEGUIRZZ" }); if (hs.indexOf("ZZGUIAZZ") < 0 || hs.indexOf("ZZSEGUIRZZ") < 0) return "Falta el código o el botón para seguir el envío"; }
     return "";
   }
   function subirAuto(row, campos){
@@ -1681,7 +1702,7 @@
     if (!AUT || !AUT[d.auto]){ toast("Este automático todavía no se puede encender"); return Promise.resolve(false); }
     var f = faltaAuto(d) || (puedeEnviar() ? "" : textoEstado()); if (f){ toast(f); return Promise.resolve(false); }
     var otro = AUT[d.auto].encendido;
-    return preguntar("¿Lo encendemos?", (REGLAS[d.auto] || []).concat([d.auto === "opinion" ? "Empieza por las compras que cumplen 15 días de ahora en adelante." : "Empieza a contar desde ahora: a los carritos y compras de antes no les llega nada.", "Antes apagá el mismo automático en Perfit, así nadie lo recibe dos veces.", otro ? "Reemplaza al que está encendido hoy." : "", ESTMAIL.modo === "prueba" ? "Tablero de prueba: no sale ningún mail de verdad." : "Sale solo desde hola@nervodesign.com."]).filter(Boolean), [["Sí, encender", 1, "q-pri"], ["Todavía no", null]]).then(function(si){
+    return preguntar("¿Lo encendemos?", (REGLAS[d.auto] || []).concat([d.auto === "seguimiento" ? "Empieza a contar desde ahora: a los pedidos que ya salieron no les llega nada." : d.auto === "opinion" ? "Empieza por las compras que cumplen 15 días de ahora en adelante." : "Empieza a contar desde ahora: a los carritos y compras de antes no les llega nada.", d.auto === "seguimiento" ? "Tienda Nube también manda su “Confirmación de envío” cuando se marca despachado: pueden recibir los dos." : "Antes apagá el mismo automático en Perfit, así nadie lo recibe dos veces.", otro ? "Reemplaza al que está encendido hoy." : "", ESTMAIL.modo === "prueba" ? "Tablero de prueba: no sale ningún mail de verdad." : "Sale solo desde hola@nervodesign.com."]).filter(Boolean), [["Sí, encender", 1, "q-pri"], ["Todavía no", null]]).then(function(si){
       if (!si) return false;
       return guardar(row).then(function(){ return subirAuto(row, { encendido: true }); }).then(function(){ toast("Encendido"); return true; });
     });
