@@ -37,8 +37,9 @@
     if (!r.tipo && /v[ií]a\s*cargo|andreani|etiqueta/i.test(s)) r.tipo = "envio";
     var por = s.match(/\b(?:por|pag[oó]|cobr[oó]|entr[oó]\s+a|a\s+cuenta\s+de)\s+(euge|eugenia|pau|paula|pali)\b/i);
     if (por) r.por = quien(por[1]);
+    if (np && !r.por){ por = s.match(/\btransf\w*\s+(?:a\s+)?(euge|eugenia|pau|paula|pali)\b/i); if (por) r.por = quien(por[1]); }
     var sn = s.replace(/#\s*\d{2,6}\b/g, " "); /* "#1611" es un número de venta, no plata */
-    var m = sn.match(/\$\s*([\d.,]+)/) || sn.match(/\b(\d{1,3}(?:\.\d{3})+(?:,\d+)?)\b/) || sn.match(/\b(\d{4,9})\b/);
+    var m = sn.match(/\$\s*([\d.,]+)/) || (np ? sn = sn.split(/\n/)[0].replace(/\b(?:whats\w*|web)\s*\d+/i, " ") : sn).match(/\b(\d{1,3}(?:\.\d{3})+(?:,\d+)?)\b/) || sn.match(/\b(\d{4,9})\b/);
     if (m) r.monto = numAR(m[1]);
     if (/efectivo|eftvo/i.test(s)) r.medio = "efectivo"; else if (/tarjeta|cr[eé]dito|d[eé]bito/i.test(s)) r.medio = "tarjeta";
     else if (/transf/i.test(s)) r.medio = "transferencia"; else if (/mercado\s*pago|\bmp\b/i.test(s)) r.medio = "mercado pago";
@@ -104,7 +105,7 @@
   }
 
   /* ---------- 3b. presupuestos por número: buscar el guardado y armar la venta para revisar ---------- */
-  var RX_PRE = /\bpresu(?:puesto)?s?\b\s*(?:n[°º.]?|nro\.?|n[uú]mero)?\s*[:#]?\s*(\d{3,6})(?![\d]|[.,]\d)/i, RX_SOLO = /^\s*#?\s*(\d{4,6})\s*(?:confirm\w*|aprob\w*|acept\w*)?\s*[.!]*\s*$/i;
+  var RX_PRE = /\b(?:p(?:re|er)[a-z]{0,4}p[a-z]{0,3}sto|presu|ppto)s?\b\s*(?:(?:minorista|mayorista)\s*)?(?:n[°º.]?|nro\.?|n[uú]mero)?\s*[:#]?\s*(\d{3,6})(?![\d]|[.,]\d)/i, RX_SOLO = /^\s*#?\s*(\d{4,6})\s*(?:confirm\w*|aprob\w*|acept\w*)?\s*[.!]*\s*$/i;
   function J(v, d){ if (v && typeof v === "object") return v; try { return JSON.parse(v) || d; } catch(e){ return d; } }
   function listaPre(){ return (root.__nv && root.__nv.S && root.__nv.S.presupuestos) || []; }
   function mismoNum(x, n){ return String(x.num || "").replace(/\D/g, "") === String(n); }
@@ -131,20 +132,24 @@
     return { total: tot, dt: dt, transf: Math.round(sub * (1 - (Number(c.dg) || 0) / 100) * (1 - dt / 100)), sena: p.tipo === "minorista" ? 0 : Math.round(Number(c.senia) || 0), dg: Number(c.dg) || 0 };
   }
   /* o: { monto, medio, por, envio } = lo que se sabe del pago. Lo que no se sabe queda vacío para completar, nunca se inventa */
+  function sinCargo(i){ return /^\s*env[ií]o/i.test(i.n || "") && !Number(i.p); } /* "Envío sin cargo" es una nota, no un producto */
+  function solo(x){ return String(x || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9@]/g, ""); }
   function armarPre(p, o){
-    o = o || {}; var c = p.cliente || {}, k = cuentas(p), its = (p.items || []).filter(function(i){ return String(i.n || "").trim() && Number(i.c) > 0; }), may = p.tipo !== "minorista";
+    o = o || {}; var c = p.cliente || {}, k = cuentas(p), its = (p.items || []).filter(function(i){ return String(i.n || "").trim() && Number(i.c) > 0 && !(sinCargo(i)); }), gratis = (p.items || []).filter(sinCargo).map(function(i){ return String(i.n).trim(); }), may = p.tipo !== "minorista";
     var tr = /transf/i.test(o.medio || ""), monto = Number(o.monto) || 0, cob = monto || (tr ? k.transf : /tarjeta|mercado/i.test(o.medio || "") || !k.dt ? k.total : 0);
     var nom = String(c.nombre || "").trim(), env = String(c.envio || "").trim(), ent = String((p.conds || {}).entrega || "").trim(), q = /^(euge|pau)$/.test(o.por || "") ? o.por : "";
-    var datos = [nom, c.cuit && "DNI: " + c.cuit, c.email && "Mail: " + c.email, c.tel && "Celular: " + c.tel, c.dir && "Dirección: " + c.dir].filter(Boolean).join("\n");
+    var datos = [nom, c.cuit && "DNI: " + c.cuit, c.email && "Mail: " + c.email, c.tel && "Celular: " + String(c.tel).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/\u2011/g, "-").trim(), c.dir && "Dirección: " + c.dir].filter(Boolean).join("\n");
+    /* lo que agregaron en el mensaje y no está en el presupuesto (localidad, código postal…) */
+    String(o.datos || "").split(/\n/).forEach(function(l){ l = l.trim(); if (l && solo(l) && solo(datos).indexOf(solo(l)) < 0) datos += "\n" + l; });
     var menv = /v[ií]a\s*cargo/i.test(env) ? "Vía Cargo" : /andreani/i.test(env) ? "Andreani" : /buspack/i.test(env) ? "BUSPACK" : /sendbox/i.test(env) ? "Sendbox" : /retir/i.test(env) ? "Retira en Nervo" : "";
-    var ped = its.map(function(i){ return Number(i.c) + " " + String(i.n).trim(); }).join("\n"), obs = [env && "Envío: " + env, ent && "Entrega: " + ent].filter(Boolean).join("\n");
+    var ped = its.map(function(i){ return Number(i.c) + " " + String(i.n).trim(); }).join("\n"), obs = [gratis.join(" · "), env && "Envío: " + env, ent && "Entrega: " + ent].filter(Boolean).join("\n");
     var sena = Math.min(monto, k.total);
     return { tipo: "venta", signo: "ingreso", contraparte: nom, monto: may ? k.total : cob, presupuesto: String(p.num), cliente: { tipoV: may ? "may" : "min",
       presu: { id: String(p.id), num: String(p.num), fecha: p.fecha || "", por: p.por || "", may: may, total: k.total, transf: k.transf, dt: k.dt, dg: k.dg, sena: k.sena, items: its.map(function(i){ return [Number(i.c), String(i.n).trim(), Math.round((Number(i.p) || 0) * Number(i.c) * (1 - (Number(i.d) || 0) / 100))]; }) },
       may: { cliente: nom, pedido: ped, total: k.total, sena: may && sena ? sena : "", cobra: q },
-      venta: { num: "", fecha: "", cliente: nom, datos: datos, prods: JSON.stringify(its.map(function(i){ return String(i.n).trim(); })), cant: its.map(function(i){ return "[ ] " + Number(i.c); }).join("\n"), obs: obs,
+      venta: { num: o.num || "", fecha: "", cliente: nom, datos: datos, prods: JSON.stringify(its.map(function(i){ return String(i.n).trim(); })), cant: its.map(function(i){ return "[ ] " + Number(i.c); }).join("\n"), obs: obs,
         cobrado: cob ? String(cob) : "", facturar: cob ? String(cob) : "", metodo: JSON.stringify(tr ? ["Transferencia / Depósito"] : /efect/i.test(o.medio || "") ? ["Efectivo"] : /mercado/i.test(o.medio || "") ? ["MERCADO PAGO"] : []),
-        cobro: JSON.stringify(q === "pau" ? ["PAU"] : q ? ["EUGE "] : []), pago: monto ? "Finalizado" : "", menv: menv, tipo: /sucursal/i.test(env) ? "Sucursal" : /domicilio/i.test(env) ? "Domicilio" : "", suc: "", fact: "" } } };
+        cobro: JSON.stringify(q === "pau" ? ["PAU"] : q ? ["EUGE "] : []), pago: monto ? "Finalizado" : "", menv: menv, tipo: /sucursal|entrega\s+(?:en\s+)?agencia/i.test(env) ? "Sucursal" : /domicilio/i.test(env) ? "Domicilio" : "", suc: "", fact: "" } } };
   }
   function resumenPre(p){
     var k = cuentas(p), a = armarPre(p).cliente.presu;
@@ -269,7 +274,7 @@
       if (dicho.tipo === "sena" && p.tipo === "minorista") return r;
       return usadoPre(p, m.id).then(function(u){
         if (u){ if (!/^(venta|mayorista|sena)$/.test(r.tipo)) r.tipo = p.tipo === "minorista" ? "venta" : "mayorista"; if (r.tipo === "venta") r.tipo = "otro"; r.concepto = "Presupuesto " + p.num + " (la venta ya estaba armada)"; return r; }
-        var a = armarPre(p, { monto: dicho.monto || cb.monto, medio: r.medio || (cb.monto ? "transferencia" : ""), por: por });
+        var a = armarPre(p, { monto: dicho.monto || cb.monto, medio: r.medio || (cb.monto ? "transferencia" : ""), por: por, datos: r.datos, num: ((/\bwhats\w*\s*#?\s*(\d{1,5})\b/i.exec(m.texto || "") || [])[1] || "").replace(/^(.+)$/, "WHATS $1") });
         ["tipo", "contraparte", "monto", "cliente", "presupuesto"].forEach(function(k){ r[k] = a[k]; }); r.concepto = ""; r.falta = []; r.cat = catDe(r); return r;
       });
     }).catch(function(e){ r.falta.unshift("no pude leer el presupuesto " + r.presupuesto); return r; });
