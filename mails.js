@@ -669,14 +669,16 @@
     oferta: { ic: "🏷", nombre: "Oferta / fecha especial", desc: "Precios tachados y un cupón", d: { tipo: "oferta", asunto: "{nombre}, hay precios especiales en Nervo", preheader: "Solo por pocos días" } },
     carrito: { ic: "🛒", nombre: "Carrito abandonado", desc: "Para quien dejó la compra sin terminar", d: { tipo: "carrito", auto: "carrito", asunto: "{nombre}, ¡estos productos te siguen esperando! 🛒", preheader: "¡No te los pierdas!" } },
     primera: { ic: "✨", nombre: "Primera compra", desc: "Gracias, cómo llega el pedido y su historia", d: { tipo: "primera", auto: "primera", asunto: "{nombre}, ¡gracias por confiar en nosotras! ✨", preheader: "¡Estamos felices de poder ser parte!" } },
+    opinion: { ic: "💬", nombre: "Pedido de opinión", desc: "Cómo le fue, cuando ya recibió la compra", d: { tipo: "opinion", auto: "opinion", asunto: "{nombre}, tu experiencia nos importa (de verdad) 🤎", preheader: "Nos ayuda a mejorar 💫" } },
     extranamos: { ic: "🌿", nombre: "Te extrañamos", desc: "Para quien hace meses que no compra", d: { tipo: "extranamos", auto: "inactivo", autoDias: 120, asunto: "Hace rato que no nos vemos, {nombre}", preheader: "Te mostramos lo nuevo de la tienda" } },
     blanco: { ic: "📝", nombre: "En blanco", desc: "Arrancar de cero", d: { tipo: "otro", asunto: "", preheader: "" } }
   };
-  var TIPO = { novedades: "Novedades", catalogo: "Catálogo", reposicion: "Reposición", reactivar: "Reactivar", oferta: "Oferta", gracias: "Gracias", extranamos: "Te extrañamos", carrito: "Carrito", primera: "Primera compra", otro: "Otro" };
+  var TIPO = { novedades: "Novedades", catalogo: "Catálogo", reposicion: "Reposición", reactivar: "Reactivar", oferta: "Oferta", gracias: "Gracias", extranamos: "Te extrañamos", carrito: "Carrito", primera: "Primera compra", opinion: "Opinión", otro: "Otro" };
   /* cuándo sale cada automático (hoy están todos apagados) */
   var REGLAS = {
     carrito: ["Sale entre 3 y 6 horas después de que alguien deja la compra sin terminar.", "Si compra antes, no sale.", "Como mucho uno cada 2 días por persona."],
     primera: ["Sale 15 minutos después de que se paga la compra.", "Solo si es la primera compra de esa persona."],
+    opinion: ["Sale cuando pasaron 15 días del pago y hace una semana o más que la venta está ENVIADA en el tablero.", "No le llega a quien marcaste “Reclamó” en Pedir reseñas, ni a quien ya le pediste o ya respondió.", "Entre las 10 y las 20 h, y como mucho uno cada 2 meses por persona."],
     compra: ["Sale después de una compra."], inactivo: ["Sale cuando pasan 4 meses sin comprar."]
   };
   function tipoDe(row){ var d = row.datos || {}; if (d.tipo) return d.tipo; var id = String(row.id); return /catalogo/.test(id) ? "catalogo" : /novedad/.test(id) ? "novedades" : /repos/.test(id) ? "reposicion" : "otro"; }
@@ -770,8 +772,17 @@
     otro: { et: "", a: "Nervo Design", b: "", txt: "Hola {nombre}!", tit: "Selección" }
   };
   function fotoAuto(k){ return (location.hostname === "localhost" ? location.origin + "/" : "https://nervodesign.github.io/tablero-nervo/") + "img/auto-" + k + ".jpg"; }
+  var OPINA = WA + "?text=" + encodeURIComponent("Hola! Quiero contarles cómo fue mi experiencia con Nervo");
   function predetAuto(d){
     var L = { t: "logo", al: "izq", sub: "Tienda online", oculto: true };
+    if (d.tipo === "opinion") return [L,
+      { t: "banner", foto: fotoAuto("opinion"), lg: "menu", ancho: 100, al: "centro", pie: "", link: OPINA, auto: false, tc: "claro", tt: "Cada detalle cuenta", ds: "Y tu experiencia también." },
+      { t: "texto", txt: "Hola {nombre}! Gracias por elegirnos y confiar en nosotras. Nos encantaría saber cómo fue tu experiencia y ver cómo quedó en tu casa. Tu opinión nos ayuda a seguir creciendo y mejorando cada día.", al: "izq", tam: 15 },
+      { t: "pedido", tit: "Lo que elegiste" },
+      { t: "botones", b1: "Quiero dejar mi reseña", l1: OPINA, b2: "", l2: "", al: "centro", bs: "redondo" },
+      { t: "texto", txt: "Si algo no fue como esperabas, escribinos también. Queremos ayudarte.", al: "centro", tam: 14 },
+      { t: "productos", tit: "Para seguir creando tu refugio", items: [], auto: true, num: false },
+      { t: "pie" }];
     if (d.tipo === "carrito") return [L,
       { t: "banner", foto: fotoAuto("carrito"), lg: "menu", ancho: 100, al: "centro", pie: "", link: "{carrito}", auto: false, tc: "claro", tt: "Tus productos te están esperando", ds: "Guardamos tu carrito para que termines de darle vida a tu refugio." },
       { t: "pedido", tit: "Tu carrito" },
@@ -794,7 +805,7 @@
       { t: "pie" }];
   }
   function predetMin(d){
-    if (d.tipo === "carrito" || d.tipo === "primera") return predetAuto(d);
+    if (d.tipo === "carrito" || d.tipo === "primera" || d.tipo === "opinion") return predetAuto(d);
     var m = MIN0[d.tipo] || MIN0.otro, B = [
       { t: "logo", al: "izq", sub: "Tienda online\n{Mes} {año}" },
       { t: "banner", foto: "", ancho: 64, al: "centro", pie: "", link: TIENDA },
@@ -916,7 +927,7 @@
       } else if (b.t === "pedido"){ /* los productos de esa persona; en la vista previa van de ejemplo */
         var PD = ((c && c.items && c.items.length ? c.items : b.ej) || []).filter(function(p){ return p && p.nombre; }); if (!PD.length) return;
         o.push('<!--PEDIDO--><tr><td class="px" style="padding:26px ' + PX + 'px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td colspan="2" align="left" style="border-bottom:1px solid ' + E.tinta + ';padding:0 0 9px;' + F + 'font-size:10px;letter-spacing:2.2px;text-transform:uppercase;font-weight:600;color:' + E.tinta + '">' + T(b.tit) + '</td><td align="right" style="border-bottom:1px solid ' + E.tinta + ';padding:0 0 9px;' + F + 'font-size:10px;letter-spacing:1.6px;color:' + E.texto + ';white-space:nowrap">' + (d.tipo === "primera" ? "N° " + esc(c && c.pedido || "1234") : "") + '</td></tr>');
-        PD.forEach(function(p){
+        PD.forEach(function(p){ if (d.tipo === "opinion") p = Object.assign({}, p, { precio: "" });
           o.push('<!--ITEM--><tr><td width="92" valign="middle" style="width:92px;padding:14px 0;border-bottom:1px solid ' + E.linea + '"><img src="' + esc(p.foto) + '" width="76" height="92" alt="' + esc(p.nombre) + '" style="width:76px;height:92px;object-fit:cover;display:block;background:' + E.linea + '"></td><td valign="middle" style="padding:14px 8px 14px 0;border-bottom:1px solid ' + E.linea + ';' + F + 'font-size:15px;line-height:1.35;font-weight:400;color:' + E.tinta + '">' + esc(p.nombre) + '<br><span style="font-size:12.5px;color:' + E.texto + '">' + (p.cantTxt || (+p.cant || 1) + ((+p.cant || 1) === 1 ? ' unidad' : ' unidades')) + '</span></td><td align="right" valign="middle" style="padding:14px 0;border-bottom:1px solid ' + E.linea + ';' + F + 'font-size:14px;color:' + E.tinta + ';white-space:nowrap">' + esc(p.precio || "") + (p.precio && +p.cant > 1 ? ' <span style="font-size:11.5px;color:' + E.texto + '">c/u</span>' : '') + '</td></tr><!--/ITEM-->');
         });
         o.push('</table></td></tr><!--/PEDIDO-->');
@@ -1670,7 +1681,7 @@
     if (!AUT || !AUT[d.auto]){ toast("Este automático todavía no se puede encender"); return Promise.resolve(false); }
     var f = faltaAuto(d) || (puedeEnviar() ? "" : textoEstado()); if (f){ toast(f); return Promise.resolve(false); }
     var otro = AUT[d.auto].encendido;
-    return preguntar("¿Lo encendemos?", (REGLAS[d.auto] || []).concat(["Empieza a contar desde ahora: a los carritos y compras de antes no les llega nada.", "Antes apagá el mismo automático en Perfit, así nadie lo recibe dos veces.", otro ? "Reemplaza al que está encendido hoy." : "", ESTMAIL.modo === "prueba" ? "Tablero de prueba: no sale ningún mail de verdad." : "Sale solo desde hola@nervodesign.com."]).filter(Boolean), [["Sí, encender", 1, "q-pri"], ["Todavía no", null]]).then(function(si){
+    return preguntar("¿Lo encendemos?", (REGLAS[d.auto] || []).concat([d.auto === "opinion" ? "Empieza por las compras que cumplen 15 días de ahora en adelante." : "Empieza a contar desde ahora: a los carritos y compras de antes no les llega nada.", "Antes apagá el mismo automático en Perfit, así nadie lo recibe dos veces.", otro ? "Reemplaza al que está encendido hoy." : "", ESTMAIL.modo === "prueba" ? "Tablero de prueba: no sale ningún mail de verdad." : "Sale solo desde hola@nervodesign.com."]).filter(Boolean), [["Sí, encender", 1, "q-pri"], ["Todavía no", null]]).then(function(si){
       if (!si) return false;
       return guardar(row).then(function(){ return subirAuto(row, { encendido: true }); }).then(function(){ toast("Encendido"); return true; });
     });
