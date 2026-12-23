@@ -26,7 +26,7 @@
     C + " .q-mes{display:flex;align-items:center;gap:14px;background:#FDF3F6;border:1px solid #F6DEE6;border-radius:var(--qca,16px);padding:15px 18px;margin-bottom:14px}" + C + " .q-mes>div:first-child{flex:1;min-width:0}" + C + " .q-mes b{display:block;font-size:16.5px;font-weight:500;color:#2A211C}" + C + " .q-mes small{font-size:13.5px;color:#6E625B}",
     C + " .q-tm{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}" + C + " .q-tm button," + C + " .q-fil button{border:1px solid #E8E1DB;background:#fff;color:#2A211C;border-radius:999px;padding:7px 13px;font-size:13.5px;white-space:nowrap;flex:none}" + C + " .q-tm button.q-on," + C + " .q-fil button.q-on{background:#5F4C47;border-color:#5F4C47;color:#fff}" + C + " .q-fil button i{font-style:normal;opacity:.65;margin-left:5px}",
     C + " .q-bus{width:100%;box-sizing:border-box;border:1px solid #E8E1DB;background:#fff;border-radius:var(--qcb,12px);padding:11px 15px;font:inherit;font-size:16px;color:#2A211C;margin-bottom:12px;outline-offset:2px}" + C + " .q-fil{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}",
-    C + " .q-pe{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.5fr) minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 18px;border-top:1px solid #F3EEE9;font-size:13.5px;color:#6E625B}" + C + " .q-pe:first-child{border-top:0}" + C + " .q-pe b{display:block;font-size:15px;font-weight:500;color:#2A211C}" + C + " .q-pe>div{min-width:0;overflow-wrap:anywhere}" + C + " .q-pe .q-si{color:#3F6B47}" + C + " .q-pe .q-nop{color:#8A4F65}",
+    C + " .q-pe{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.5fr) minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 18px;border-top:1px solid #F3EEE9;font-size:13.5px;color:#6E625B}" + C + " .q-pe:first-child{border-top:0}" + C + " .q-pe b{display:block;font-size:15px;font-weight:500;color:#2A211C}" + C + " .q-pe>div{min-width:0;overflow-wrap:anywhere}" + C + " .q-pe .q-si{color:#3F6B47}" + C + " .q-pe .q-nom{display:inline-block;margin-top:3px;padding:3px 9px;border-radius:999px;background:#F9E3E3;color:#9B2C2C;font-size:12px;font-weight:500;line-height:1.3}" + C + " .q-pe .q-nop{color:#8A4F65}",
     C + " .q-pd{grid-column:1/-1;background:#FBF8F5;border-radius:var(--qcb,12px);padding:10px 14px;color:#2A211C}" + C + " .q-pl{display:flex;justify-content:space-between;gap:14px;padding:5px 0}" + C + " .q-pl span:last-child{color:#6E625B;white-space:nowrap}" + C + " .q-pa{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #EFE9E3;margin-top:8px;padding-top:10px;color:#6E625B}",
     "@media(max-width:760px){" + C + " .q-canal{display:flex}" + C + " .q-canal button{flex:1}" + C + " .q-mes{flex-wrap:wrap}" + C + " .q-mes>div:first-child{flex-basis:100%}" + C + " .q-fil{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}" + C + " .q-fil::-webkit-scrollbar{display:none}" + C + " .q-pe{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 14px}" + C + " .q-pe>div:not(.q-pd){grid-column:1}" + C + " .q-pe>button{grid-column:2;grid-row:1/4}" + C + " .q-pe .q-pd{margin-top:8px}}",
     C + " .q-box h4{margin:0 0 6px;font-size:16px;font-weight:600;color:#3B2418}",
@@ -317,11 +317,11 @@
     else { v.email = c.email; v.nombre = c.nombre; v.origen = c.origen; q = SB().from("mail_contactos").insert(v); }
     return guardado(q, "Listo: recibe mails");
   }
-  function bajaMin(c){ var ya = new Date().toISOString(); return guardado(SB().from("mail_contactos").update({ baja_en: ya, baja_motivo: "la dimos de baja", cambiado: ya, por: SOY }).eq("email", c.email).is("baja_en", null), "Listo: no recibe más mails"); }
+  function bajaMin(c){ var ya = new Date().toISOString(); return guardado(SB().from("mail_contactos").update({ baja_en: ya, baja_motivo: "la dimos de baja", cambiado: ya, por: SOY }).eq("email", c.email).is("baja_en", null), "Listo: pasó a Bloqueados"); }
   function guardado(q, bien){ return q.select("email").then(function(r){ if (r.error || !(r.data || []).length) throw r.error || new Error("cambió"); return cargarCont(); }).then(function(){ toast(bien); pintar(); }, function(){ toast("No se pudo guardar. Probá de nuevo."); return cargarCont().then(pintar, function(){}); }); }
   function tocarMin(c){
     if (c.motivo === "rebote" || c.motivo === "queja") return toast(c.motivo === "rebote" ? "Ese mail no existe o está lleno: Amazon lo frenó" : "Lo marcó como spam: no se le puede mandar más");
-    if (recibeMin(c)) return preguntar("¿Dar de baja?", [(c.nombre || c.email) + " no va a recibir más campañas."], [["Sí, dar de baja", 1, "q-pri"], ["Cancelar", null]]).then(function(x){ if (x) bajaMin(c); });
+    if (recibeMin(c)) return preguntar("¿No quiere más mails?", [(c.nombre || c.email) + " pasa a Bloqueados: no aparece más para enviar y no le llega ninguna campaña."], [["Sí, bloquear", 1, "q-pri"], ["Cancelar", null]]).then(function(x){ if (x) bajaMin(c); });
     preguntar(c.baja ? "¿Vuelve a recibir mails?" : "¿Cómo aceptó recibir mails?", [c.baja ? (c.nombre || c.email) + " estaba de baja (" + c.motivo + "). Activala solo si te lo pidió." : "Marcala solo si te dijo que sí. Haber comprado no alcanza."],
       [["Me lo pidió por WhatsApp o Instagram", "Lo pidió por mensaje"], ["Me lo dijo en persona", "Lo dijo en persona"], ["Se suscribió en la web", "Suscripción en la web"], ["Cancelar", null]]).then(function(x){ if (x) aceptoMin(c, x, !!c.baja); });
   }
@@ -337,27 +337,27 @@
   function pesos(n){ return "$ " + Math.round(+n || 0).toLocaleString("es-AR"); }
   function pintarDestMin(box){
     var T = contactosMin(), inp = h("input", "q-bus"); inp.type = "search"; inp.placeholder = "Buscar por nombre, mail o producto"; inp.setAttribute("aria-label", "Buscar persona"); inp.value = BUS;
-    var F = { todos: ["Todos", function(){ return true; }], c90: ["Compraron hace poco", function(c){ return enGrupoMin(c, "c90"); }], c180: ["Hace más de 6 meses", function(c){ return enGrupoMin(c, "c180"); }], si: ["Reciben mails", recibeMin], sin: ["Falta permiso", function(c){ return !c.acepta && !c.baja; }], baja: ["Bajas", function(c){ return !!c.baja; }] };
+    var F = { todos: ["Todos", function(c){ return !c.baja; }], c90: ["Compraron hace poco", function(c){ return !c.baja && enGrupoMin(c, "c90"); }], c180: ["Hace más de 6 meses", function(c){ return !c.baja && enGrupoMin(c, "c180"); }], si: ["Reciben mails", recibeMin], sin: ["Falta permiso", function(c){ return !c.acepta && !c.baja; }], baja: ["Bloqueados", function(c){ return !!c.baja; }] };
     var sg = h("div", "q-fil"); Object.keys(F).forEach(function(k){ var b = btn(FILMIN === k ? "q-on" : "", F[k][0], function(){ FILMIN = k; VERMAS = 40; pintar(); }); b.append(h("i", null, String(T.filter(F[k][1]).length))); sg.append(b); });
     var lista = h("div", "q-box"); box.append(inp, sg, lista);
     function una(c){
       var r = h("div", "q-pe"), a = h("div"), p = h("div"), u = h("div"), on = recibeMin(c), x = c.cs[0], ab = !!ABRE[c.id];
       a.append(h("b", null, c.nombre || "Sin nombre"), c.email);
       var P = x ? x.p : []; p.textContent = x ? (P.slice(0, 2).join(", ") || "Sin productos cargados") + (P.length > 2 ? " y " + (P.length - 2) + " más" : "") : "Todavía no compró";
-      u.append(h("div", null, x ? fc(x.f) + " · " + pesos(x.t) : c.origen || ""), h("span", on ? "q-si" : "q-nop", on ? "Recibe mails" : c.baja ? (c.motivo === "rebote" ? "Ese mail rebota" : c.motivo === "queja" ? "Lo marcó como spam" : "Se dio de baja") : "Falta su permiso"));
+      u.append(h("div", null, x ? fc(x.f) + " · " + pesos(x.t) : c.origen || ""), h("span", on ? "q-si" : c.baja ? "q-nom" : "q-nop", on ? "Recibe mails" : c.baja ? "No mandar · " + (c.motivo === "rebote" ? "ese mail rebota" : c.motivo === "queja" ? "lo marcó como spam" : /perfit/i.test(c.motivo || "") ? "baja en Perfit" : "se dio de baja") : "Falta su permiso"));
       var b = btn("q-sec", ab ? "Cerrar" : "Ver", function(){ ABRE[c.id] = !ab; r.replaceWith(una(c)); }); b.setAttribute("aria-expanded", ab); r.append(a, p, u, b);
       if (ab){
         var d = h("div", "q-pd");
         if (!c.cs.length) d.append(h("div", "q-pl", "Sin compras cargadas en 2026."));
         c.cs.forEach(function(y){ var l = h("div", "q-pl"); l.append(h("span", null, y.p.join(", ") || "Sin productos cargados"), h("span", null, fc(y.f) + " · " + pesos(y.t))); d.append(l); });
         if (c.cs.length > 1){ var tt = h("div", "q-pl"); tt.append(h("span", null, "Total · " + c.cs.length + " compras"), h("span", null, pesos(c.tot))); d.append(tt); }
-        var ac = h("div", "q-pa"); ac.append(h("span", null, on ? "Aceptó recibir mails" + (c.fuente ? ": " + c.fuente : "") + "." : c.baja ? "No se le manda nada." : "Compró, pero no sabemos si aceptó recibir mails."), btn("q-sec", on ? "Dar de baja" : c.baja ? "Vuelve a recibir" : "Me dijo que sí", function(){ tocarMin(c); })); d.append(ac); r.append(d);
+        var ac = h("div", "q-pa"); ac.append(h("span", null, on ? "Aceptó recibir mails" + (c.fuente ? ": " + c.fuente : "") + "." : c.baja ? "No se le manda nada." : "Compró, pero no sabemos si aceptó recibir mails."), btn("q-sec", on ? "No quiere más mails" : c.baja ? "Vuelve a recibir" : "Me dijo que sí", function(){ tocarMin(c); })); d.append(ac); r.append(d);
       }
       return r;
     }
     function lleno(){
       lista.innerHTML = ""; var q = N(BUS);
-      var L = T.filter(function(c){ return F[FILMIN][1](c) && (!q || N(c.nombre + " " + c.email + " " + c.cs.map(function(y){ return y.p.join(" "); }).join(" ")).indexOf(q) >= 0); }).sort(function(a, c){ return c.ult - a.ult || a.email.localeCompare(c.email); });
+      var L = T.filter(function(c){ return (F[FILMIN][1](c) || (q && FILMIN === "todos")) && (!q || N(c.nombre + " " + c.email + " " + c.cs.map(function(y){ return y.p.join(" "); }).join(" ")).indexOf(q) >= 0); }).sort(function(a, c){ return c.ult - a.ult || a.email.localeCompare(c.email); });
       if (!L.length) lista.append(h("p", "q-note", !T.length && !S().bzData ? "Cargando personas…" : "No hay nadie con ese filtro."));
       L.slice(0, VERMAS).forEach(function(c){ lista.append(una(c)); });
       if (L.length > VERMAS){ var p = h("p", "q-note"); p.style.padding = "0 16px"; p.append(btn("q-sec", "Ver más (quedan " + (L.length - VERMAS) + ")", function(){ VERMAS += 80; lleno(); })); lista.append(p); }
@@ -1186,7 +1186,7 @@
     solapas(box);
     var T = todos(), sus = suscriptos().length, bajas = T.filter(function(c){ return conMail(c) && c.mailbaja; }).length, sin = T.filter(function(c){ return !conMail(c); }).length;
     if (VISTA === "camp") tarjetaMes(box);
-    box.append(h("p", "q-note", sus + " reciben mails · " + bajas + (bajas === 1 ? " baja" : " bajas") + " · " + sin + " sin mail cargado"));
+    box.append(h("p", "q-note", sus + " reciben mails · " + bajas + (bajas === 1 ? " bloqueado" : " bloqueados") + " · " + sin + " sin mail cargado"));
     if (VISTA === "camp") pintarCamp(box); else if (VISTA === "dest") pintarDest(box); else pintarHist(box);
   }
   function pintarCamp(box){
@@ -1230,14 +1230,14 @@
     if (!CONT){ box.append(h("p", "q-note", "Cargando contactos…")); return; }
     var T = contactosMin(), re = T.filter(recibeMin).length, ba = T.filter(function(c){ return c.baja; }).length;
     if (VISTA === "camp") tarjetaMes(box);
-    box.append(h("p", "q-note q-est", re + " reciben mails · " + (T.length - re - ba) + " sin permiso · " + ba + (ba === 1 ? " baja" : " bajas") + ". " + textoEstado()));
+    box.append(h("p", "q-note q-est", re + " reciben mails · " + (T.length - re - ba) + " sin permiso · " + ba + (ba === 1 ? " bloqueado" : " bloqueados") + ". " + textoEstado()));
     if (VISTA === "camp") pintarCamp(box); else if (VISTA === "dest") pintarDestMin(box); else pintarHist(box);
   }
   var FIL = "todos", BUS = "";
   function pintarDest(box){
     var b = h("div", "q-box"), inp = h("input", "q-bus"); inp.type = "search"; inp.placeholder = "Buscar por nombre o mail"; inp.setAttribute("aria-label", "Buscar cliente"); inp.value = BUS;
     var sg = h("div", "q-fil");
-    [["todos", "Todos"], ["act", "Activos"], ["con", "En contacto"], ["dor", "Para activar"], ["baja", "Bajas"], ["sin", "Sin mail"]].forEach(function(x){ sg.append(btn(FIL === x[0] ? "q-on" : "", x[1], function(){ FIL = x[0]; pintar(); })); });
+    [["todos", "Todos"], ["act", "Activos"], ["con", "En contacto"], ["dor", "Para activar"], ["baja", "Bloqueados"], ["sin", "Sin mail"]].forEach(function(x){ sg.append(btn(FIL === x[0] ? "q-on" : "", x[1], function(){ FIL = x[0]; pintar(); })); });
     box.append(inp, sg);
     var lista = h("div"); b.append(lista); box.append(b);
     function fila(c){
@@ -1247,10 +1247,10 @@
       else { var m = h("input"); m.type = "email"; m.placeholder = "Cargar mail…"; m.onchange = function(){ var v = m.value.trim(); if (!v) return; if (!conMail({ email: v })){ toast("Ese mail no parece válido"); return; } guardarCli(c, { email: v }); toast("Mail guardado"); pintar(); }; var w = h("span", "q-ml"); w.append(m); r.append(w); }
       r.append(h("span", "q-chip q-gq " + (g === "act" ? "q-ok" : g === "con" ? "q-am" : ""), GR[g]));
       if (conMail(c)){
-        var s = h("span", "q-sw" + (c.mailbaja ? "" : " q-on")); s.append(h("i"), h("span", null, c.mailbaja ? "Dado de baja" : "Recibe mails"));
+        var s = h("span", "q-sw" + (c.mailbaja ? "" : " q-on")); s.append(h("i"), h("span", null, c.mailbaja ? "No mandar" : "Recibe mails"));
         s.onclick = function(){
           var baja = !c.mailbaja;
-          if (baja && !confirm(c.nombre + " no va a recibir más mails de campañas. ¿Seguimos?")) return;
+          if (baja && !confirm(c.nombre + " pasa a Bloqueados: no aparece más para enviar. ¿Seguimos?")) return;
           guardarCli(c, { mailbaja: baja ? hoy() : "" }); logCli(c, baja ? "Se dio de baja de los mails" : "Volvió a recibir mails"); pintar();
         };
         r.append(s);
@@ -1263,6 +1263,7 @@
         if (q && N(c.nombre + " " + (c.email || "")).indexOf(q) < 0) return false;
         if (FIL === "sin") return !conMail(c);
         if (FIL === "baja") return conMail(c) && c.mailbaja;
+        if (conMail(c) && c.mailbaja) return FIL === "todos" && !!q;
         if (FIL === "todos") return true;
         return grupoDe(c) === FIL;
       }).sort(function(a, b){ return conMail(b) - conMail(a) || String(a.nombre).localeCompare(String(b.nombre)); });
@@ -1270,7 +1271,7 @@
     }
     inp.oninput = function(){ BUS = inp.value; lleno(); };
     lleno();
-    box.append(h("p", "q-note", "Si alguien pide no recibir más mails, apagalo acá y no le llega nada más. Cada mail que se manda queda anotado en la ficha del cliente."));
+    box.append(h("p", "q-note", "Si alguien pide no recibir más mails, apagalo acá: pasa a Bloqueados y no le llega nada más. Cada mail que se manda queda anotado en la ficha del cliente."));
   }
   function pintarHist(box){
     var b = h("div", "q-box"), H = historialTodo();
@@ -1308,7 +1309,7 @@
   var NERVO_PNG = (location.hostname === "localhost" ? location.origin + "/" : "https://nervodesign.github.io/tablero-nervo/") + "img/nervo-mail.png";
   function menuDe(b, canal){ return b.menu || (canal === "min" ? [["Novedades", TIENDA + "/novedades/"], ["Lámparas", TIENDA + "/iluminacion/lamparas/"], ["Veladores", TIENDA + "/iluminacion/veladores/"]] : [["Catálogo", WEB], ["Tienda", TIENDA], ["WhatsApp", WA]]); }
   function conMenu(B){ for (var i = 0; i < B.length; i++){ if (B[i].t === "logo") continue; return B[i].t === "banner" && B[i].foto && B[i].lg === "menu" ? i : -1; } return -1; }
-  var LOC = {}, VISTA = false, FOTOS = {};
+  var LOC = {}, ENPV = false, FOTOS = {};
   function txTapa(v){ return fechaTxt(String(v || "").replace(/,?\s*\{nombre\}/g, "").replace(/\{mes\}/g, MES[new Date().getMonth()])).trim(); }
   var TIPOSB = [["lleno", "Lleno"], ["redondo", "Redondeado"], ["borde", "Con borde"], ["linea", "Subrayado"], ["discreto", "Discreto"]];
   function vt(b, k){ return b.ot && b.ot[k] ? "" : txTapa(b[k]); }
@@ -1317,7 +1318,7 @@
   function claveTapa(b){ return (b.foto || "") + "|" + (logoEnFoto(b) ? b.lg : "no") + "|2" + (conTexto(b) ? "|" + JSON.stringify([vt(b, "tt"), vt(b, "ds"), vt(b, "bt"), b.tp || "abajo", b.tc || "auto", b.bs || "lleno", 3]) : ""); }
   function fotoTapa(b){ /* la foto ya armada con logo y/o texto; "" si todavía no está */
     if (!b.foto || !(logoEnFoto(b) || conTexto(b))) return "";
-    var k = claveTapa(b); return VISTA && LOC[k] ? LOC[k].url : b.lgFoto && b.lgDe === k ? b.lgFoto : "";
+    var k = claveTapa(b); return ENPV && LOC[k] ? LOC[k].url : b.lgFoto && b.lgDe === k ? b.lgFoto : "";
   }
   function tapaDe(B){ /* solo si la foto va arriba de todo y de borde a borde */
     for (var i = 0; i < B.length; i++){ var b = B[i]; if (b.t === "logo") continue; return b.t === "banner" && b.foto && logoEnFoto(b) && (+b.ancho || 100) >= 100 && fotoTapa(b) ? i : -1; }
@@ -1445,7 +1446,7 @@
     if (innerWidth < 900){ MODOPV = "q-celu"; pv.className = "q-pv q-celu"; bM.className = "q-on"; bC.className = ""; }
 
     var tR = null, tG = null;
-    function refrescar(ya){ clearTimeout(tR); tR = setTimeout(function(){ var y = pv.contentWindow ? pv.contentWindow.scrollY : 0; var c = ejemplo(d); VISTA = true; try { pv.srcdoc = _nvBlank(mailHTML(canalDe(d) === "min" ? Object.assign({}, d, { bajaLink: location.origin + location.pathname.replace(/[^\/]*$/, "") + "baja.html?t=ejemplo" }) : d, c)); } finally { VISTA = false; } pv.onload = function(){ try { pv.contentWindow.scrollTo(0, y); } catch(e){} }; quien.textContent = "Ejemplo con: " + (c.nombre || ""); }, ya ? 0 : 250); }
+    function refrescar(ya){ clearTimeout(tR); tR = setTimeout(function(){ var y = pv.contentWindow ? pv.contentWindow.scrollY : 0; var c = ejemplo(d); ENPV = true; try { pv.srcdoc = _nvBlank(mailHTML(canalDe(d) === "min" ? Object.assign({}, d, { bajaLink: location.origin + location.pathname.replace(/[^\/]*$/, "") + "baja.html?t=ejemplo" }) : d, c)); } finally { ENPV = false; } pv.onload = function(){ try { pv.contentWindow.scrollTo(0, y); } catch(e){} }; quien.textContent = "Ejemplo con: " + (c.nombre || ""); }, ya ? 0 : 250); }
     function cambio(){ est.textContent = "Guardando…"; refrescar(); clearTimeout(tG); tG = setTimeout(guardarYa, 900); }
     function guardarYa(){ clearTimeout(tG); return guardar(row).then(function(){ est.textContent = "Todo guardado ✓"; }, function(){ est.textContent = "No se pudo guardar"; }); }
     nm.oninput = function(){ d.nombre = nm.value; cambio(); };
