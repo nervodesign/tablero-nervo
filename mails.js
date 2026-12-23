@@ -260,7 +260,24 @@
   function cargarMin(){
     if (!(S().bzData) && window.__nvBzLoad) try { window.__nvBzLoad(); } catch(e){}
     return servicio({ accion: "estado" }).then(function(e){ ESTMAIL = e; }, function(){ ESTMAIL = { modo: "sinred" }; })
-      .then(cargarCont).catch(function(){ CONT = CONT || []; toast("No se pudieron leer los contactos. Probá de nuevo en un rato."); });
+      .then(cargarCont).then(function(){ pasarSolos(); }, function(){ CONT = CONT || []; toast("No se pudieron leer los contactos. Probá de nuevo en un rato."); });
+  }
+  /* quien compra o se anota en el pop-up de la tienda pasa solo a "Recibe mails". A los bloqueados no los toca, y no manda nada */
+  var PASE_T = 0;
+  function pasarSolos(){
+    if (Date.now() - PASE_T < 10 * 60000) return; PASE_T = Date.now();
+    (function espera(n){
+      if (!S().bzData && n < 20) return setTimeout(function(){ espera(n + 1); }, 1000);
+      CACHE = null;
+      var C = contactosMin().filter(function(c){ return !c.guardado && c.n > 0; }).map(function(c){ return { email: c.email, nombre: c.nombre }; });
+      servicio({ accion: "sumar", compradores: C }).then(function(r){
+        if (!(r.sumados || r.bajas)) return;
+        return cargarCont().then(function(){
+          if (r.sumados) toast(r.sumados === 1 ? "Se sumó 1 persona nueva a Recibe mails" : "Se sumaron " + r.sumados + " personas a Recibe mails");
+          if (document.querySelector("#nvml .q-est")) pintar();
+        });
+      }).catch(function(e){ PASE_T = 0; console.warn("pase de contactos:", e && e.message); });
+    })(0);
   }
   function mailDe(t){ var m = String(t || "").replace(/\\/g, "").match(/[a-z0-9._%+\-]+@[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,}/i); return m ? m[0].toLowerCase() : ""; }
   function prodsMin(v){
@@ -268,7 +285,7 @@
     return J(v.prods).map(function(p, i){ var n = String(p).replace(/[*\\_]+/g, "").trim().toLowerCase().replace(/(^|\s)\S/g, function(x){ return x.toUpperCase(); }); return n + (Q[i] > 1 ? " x" + Q[i] : ""); }).filter(Boolean);
   }
   function ventasMin(){ return ((S().bzData || {}).min) || []; }
-  /* junta los contactos guardados con quienes compraron. Comprar NO alcanza para mandarle: tiene que haber aceptado */
+  /* junta los contactos guardados con quienes compraron. Solo se le manda a quien figura como que acepta */
   function contactosMin(){
     if (CACHE && Date.now() - CACHE_T < 4000) return CACHE;
     var M = {};
@@ -322,7 +339,7 @@
   function tocarMin(c){
     if (c.motivo === "rebote" || c.motivo === "queja") return toast(c.motivo === "rebote" ? "Ese mail no existe o está lleno: Amazon lo frenó" : "Lo marcó como spam: no se le puede mandar más");
     if (recibeMin(c)) return preguntar("¿No quiere más mails?", [(c.nombre || c.email) + " pasa a Bloqueados: no aparece más para enviar y no le llega ninguna campaña."], [["Sí, bloquear", 1, "q-pri"], ["Cancelar", null]]).then(function(x){ if (x) bajaMin(c); });
-    preguntar(c.baja ? "¿Vuelve a recibir mails?" : "¿Cómo aceptó recibir mails?", [c.baja ? (c.nombre || c.email) + " estaba de baja (" + c.motivo + "). Activala solo si te lo pidió." : "Marcala solo si te dijo que sí. Haber comprado no alcanza."],
+    preguntar(c.baja ? "¿Vuelve a recibir mails?" : "¿Cómo aceptó recibir mails?", [c.baja ? (c.nombre || c.email) + " estaba de baja (" + c.motivo + "). Activala solo si te lo pidió." : "Marcala solo si te dijo que sí."],
       [["Me lo pidió por WhatsApp o Instagram", "Lo pidió por mensaje"], ["Me lo dijo en persona", "Lo dijo en persona"], ["Se suscribió en la web", "Suscripción en la web"], ["Cancelar", null]]).then(function(x){ if (x) aceptoMin(c, x, !!c.baja); });
   }
   function textoEstado(){
@@ -351,7 +368,7 @@
         if (!c.cs.length) d.append(h("div", "q-pl", "Sin compras cargadas en 2026."));
         c.cs.forEach(function(y){ var l = h("div", "q-pl"); l.append(h("span", null, y.p.join(", ") || "Sin productos cargados"), h("span", null, fc(y.f) + " · " + pesos(y.t))); d.append(l); });
         if (c.cs.length > 1){ var tt = h("div", "q-pl"); tt.append(h("span", null, "Total · " + c.cs.length + " compras"), h("span", null, pesos(c.tot))); d.append(tt); }
-        var ac = h("div", "q-pa"); ac.append(h("span", null, on ? "Aceptó recibir mails" + (c.fuente ? ": " + c.fuente : "") + "." : c.baja ? "No se le manda nada." : "Compró, pero no sabemos si aceptó recibir mails."), btn("q-sec", on ? "No quiere más mails" : c.baja ? "Vuelve a recibir" : "Me dijo que sí", function(){ tocarMin(c); })); d.append(ac); r.append(d);
+        var ac = h("div", "q-pa"); ac.append(h("span", null, on ? "Aceptó recibir mails" + (c.fuente ? ": " + c.fuente : "") + "." : c.baja ? "No se le manda nada." : "En la tienda marcó que no quiere novedades, o todavía no sabemos."), btn("q-sec", on ? "No quiere más mails" : c.baja ? "Vuelve a recibir" : "Me dijo que sí", function(){ tocarMin(c); })); d.append(ac); r.append(d);
       }
       return r;
     }
@@ -364,7 +381,7 @@
     }
     inp.oninput = function(){ BUS = inp.value; VERMAS = 40; lleno(); };
     lleno();
-    var pie = h("p", "q-note", "Solo les llega a quienes dicen “Recibe mails”. Haber comprado no alcanza: tienen que haber aceptado. "); pie.append(btn("q-sec", "Cargar lista de Tienda Nube o Perfit", importarMin)); box.append(pie);
+    var pie = h("p", "q-note", "Solo les llega a quienes dicen “Recibe mails”. Quien compra o se anota en la tienda se suma solo; a los bloqueados no les llega nada. "); pie.append(btn("q-sec", "Cargar lista de Tienda Nube o Perfit", importarMin)); box.append(pie);
   }
 
   /* cargar la lista que se baja de Tienda Nube o Perfit (.csv) */
