@@ -150,7 +150,9 @@
     });
     /* producción propia */
     var prod = [];
-    (b.tejedoras || []).forEach(function(t){
+    /* cuentas archivadas al empezar un conteo nuevo: siguen en el historial */
+    var tejs = []; (b.tejedoras || []).forEach(function(t){ tejs.push(t); J(t.antes).forEach(function(a){ if (a && typeof a === "object") tejs.push(Object.assign({ nombre: t.nombre, alias: t.alias }, a)); }); });
+    tejs.forEach(function(t){
       var nom = String(t.nombre || t.alias || "").trim();
       J(t.encargos).forEach(function(e){ if (!e || typeof e !== "object") return; var ret = J(e.retiros).reduce(function(a, r){ return a + num(r.cant); }, 0); prod.push({ f: fecha(e.fecha), quien: nom, tipo: "Encargo", det: md(e.que) + (e.nota ? " · " + md(e.nota) : ""), cant: num(e.cant) || "", extra: ret ? ret + " retirado" + (ret > 1 ? "s" : "") : cap(e.estado), t: 0 }); });
       J(t.horas).forEach(function(e){ if (!e || typeof e !== "object") return; var tt = num(e.horas) * num(e.valor) + num(e.cole); prod.push({ f: fecha(e.fecha), quien: nom, tipo: "Horas", det: (e.nota ? md(e.nota) : "Jornada") , cant: num(e.horas) + " h", extra: Number(e.pagado) ? "Pagado" : "", t: tt }); });

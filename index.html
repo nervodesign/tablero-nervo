@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1798045270847"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1798046215589"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -3249,12 +3249,12 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
       else { st=el("span","tc-st s-pag","💰 A pagar"+(it.falta<it.monto-0.009?" · faltan "+money(it.falta):"")); }
       r.append(st);
       if(it.tipo==="ret"&&it.x){ r.append(tcXbtn("Borrar este retiro",()=>{ const patch={encargos:t.encargos.map(z=>z.id===it.x.e.id?Object.assign({},z,{retiros:(z.retiros||[]).filter((_,j)=>j!==it.x.ri)}):z)}; if(it.ci>=0) patch.cargos=t.cargos.filter((_,j)=>j!==it.ci); saveTej(t,patch).then(ok=>{ if(ok) toast("Retiro borrado: vuelve a «tejiendo»."); }); })); }
-      else if(it.ci>=0){ const x=el("button","tc-x","×"); x.type="button"; x.title="Borrar este monto a pagar"; let arm=false; x.onclick=async()=>{ if(!arm){ arm=true; x.textContent="¿Borrar?"; setTimeout(()=>{ arm=false; x.textContent="×"; },3000); return; } if(!(await ensureMe())) return; saveTej(t,{cargos:t.cargos.filter((_,j)=>j!==it.ci)}); }; r.append(x); }
+      else if(it.ci>=0){ const x=el("button","tc-x","×"); x.type="button"; x.title="Borrar este monto a pagar"; let arm=false; x.onclick=async()=>{ if(!arm){ arm=true; x.textContent="¿Borrar?"; setTimeout(()=>{ arm=false; x.textContent="×"; },6000); return; } if(!(await ensureMe())) return; saveTej(t,{cargos:t.cargos.filter((_,j)=>j!==it.ci)}); }; r.append(x); }
       box.append(r); });
     if(items.length>lim){ const more=el("button","btn-link","Ver todo ("+items.length+")"); more.type="button"; more.onclick=()=>{ S.tejAll.add("c"+t.id); render(); }; box.append(more); }
     if(t.pagos.length){ sec("PAGOS HECHOS");
       t.pagos.map((p,i)=>({p,i})).sort((a,b)=>(b.p.fecha||"").localeCompare(a.p.fecha||"")).slice(0,S.tejAll.has("q"+t.id)?999:6).forEach(({p,i})=>{ const r=el("div","tc-r pg"); r.append(el("small",null,p.fecha?fmtShort(p.fecha):""), el("span","tc-t","💵 Pago"+(p.nota?" · "+p.nota:"")), el("span","tc-m",money(p.monto)), el("span","tc-st s-ok","Pagado"));
-        const x=el("button","tc-x","×"); x.type="button"; x.title="Borrar este pago"; let arm=false; x.onclick=async()=>{ if(!arm){ arm=true; x.textContent="¿Borrar?"; setTimeout(()=>{ arm=false; x.textContent="×"; },3000); return; } if(!(await ensureMe())) return; saveTej(t,{pagos:t.pagos.filter((_,j)=>j!==i)}); }; r.append(x); box.append(r); });
+        const x=el("button","tc-x","×"); x.type="button"; x.title="Borrar este pago"; let arm=false; x.onclick=async()=>{ if(!arm){ arm=true; x.textContent="¿Borrar?"; setTimeout(()=>{ arm=false; x.textContent="×"; },6000); return; } if(!(await ensureMe())) return; saveTej(t,{pagos:t.pagos.filter((_,j)=>j!==i)}); }; r.append(x); box.append(r); });
       if(t.pagos.length>6&&!S.tejAll.has("q"+t.id)){ const more=el("button","btn-link","Ver todos los pagos ("+t.pagos.length+")"); more.type="button"; more.onclick=()=>{ S.tejAll.add("q"+t.id); render(); }; box.append(more); } }
     const ac=el("div","tc-ac"); const B=(cls,l,fn)=>{ const b=el("button",cls,l); b.type="button"; b.onclick=fn; ac.append(b); };
     B("btn primary","+ Nuevo encargo",()=>openEnc(t,null)); B("btn-pay","💵 Registrar pago",()=>openTejMov(t,"p")); B("btn ghost","+ Cargar a pagar",()=>openTejMov(t,"c")); B("btn-link","Editar "+t.nombre,()=>openTejSheet(t));
@@ -3273,7 +3273,7 @@ button.stk-sin{all:unset;display:block;cursor:pointer;font-size:11.5px;color:#8A
   function tcColGet(){ try{ return JSON.parse(localStorage.getItem("tc_col")||"{}"); }catch(e){ return {}; } }
   function tcColSet(s){ try{ localStorage.setItem("tc_col",JSON.stringify(s)); }catch(e){} }
   function tcXbtn(title,fn){ const x=el("button","tc-x","×"); x.type="button"; x.title=title; let arm=false;
-    x.onclick=async ev=>{ ev.stopPropagation(); if(!arm){ arm=true; x.textContent="¿Borrar?"; x.classList.add("arm"); setTimeout(()=>{ arm=false; x.textContent="×"; x.classList.remove("arm"); },3000); return; } if(!(await ensureMe())) return; fn(); };
+    x.onclick=async ev=>{ ev.stopPropagation(); if(!arm){ arm=true; x.textContent="¿Borrar?"; x.classList.add("arm"); setTimeout(()=>{ arm=false; x.textContent="×"; x.classList.remove("arm"); },6000); return; } if(!(await ensureMe())) return; fn(); };
     return x; }
   function tcDelEnc(t,e){ return tcXbtn("Borrar este encargo",()=>{ saveTej(t,{encargos:t.encargos.filter(z=>z.id!==e.id)}).then(ok=>{ if(ok) toast("Encargo borrado."); }); }); }
   const _tcCard0=tcCard;

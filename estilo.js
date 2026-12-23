@@ -674,6 +674,7 @@
     X + ".ob2-r .ob2-chip{white-space:nowrap!important;max-width:none!important;overflow:visible!important}" +
     X + ".tc-x.nvt-tacho{display:inline-flex!important;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;color:#B3A79F!important;background:transparent!important;border:0!important;font-size:0!important;cursor:pointer}" +
     X + ".tc-x.nvt-tacho svg{pointer-events:none}" +
+    X + ".tc-x.nvt-seguro{display:inline-flex!important;align-items:center;justify-content:center;justify-self:end!important;flex:none!important;position:relative;z-index:2;width:max-content!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:36px!important;padding:4px 12px!important;border-radius:999px!important;border:0!important;background:#B4533F!important;color:#fff!important;font-size:13px!important;font-weight:600!important;white-space:nowrap!important;cursor:pointer}" +
     X + ".tc-x.nvt-tacho:hover{color:#B53389!important;background:#F8E6F0!important}" +
     X + ".ob2-esel.nvt-e-pendiente{background:#F6E3E9!important;color:#8A4A5C!important;border:0!important}" +
     X + ".ob2-esel.nvt-e-haciendo{background:#F3E6D3!important;color:#7A5A2E!important;border:0!important}" +
@@ -688,7 +689,8 @@
   function revisar(){
     if (!document.getElementById("nvt27-css")){ var s = document.createElement("style"); s.id = "nvt27-css"; s.textContent = CSS; document.head.appendChild(s); }
     document.querySelectorAll(".ob2-dha .ob2-b1:not(.nvt-off)").forEach(function(b){ if (/^\+\s*Tarea$/i.test(b.textContent.trim())) b.classList.add("nvt-off"); });
-    document.querySelectorAll(".tc-x:not(.nvt-tacho)").forEach(function(b){ if (b.textContent.trim() === "×" || b.textContent.trim() === "✕"){ b.innerHTML = TACHO; b.classList.add("nvt-tacho"); } });
+    document.querySelectorAll(".tc-x:not(.nvt-tacho)").forEach(function(b){ if (b.textContent.trim() === "×" || b.textContent.trim() === "✕"){ b.innerHTML = TACHO; b.classList.remove("nvt-seguro"); b.classList.add("nvt-tacho"); } });
+    document.querySelectorAll(".tc-x.nvt-tacho").forEach(function(b){ if (/borrar/i.test(b.textContent)){ b.classList.remove("nvt-tacho"); b.classList.add("nvt-seguro"); } });
     document.querySelectorAll(".ob2-esel").forEach(function(s){ var k = "nvt-e-" + s.value; if (!s.classList.contains(k)){ [].slice.call(s.classList).forEach(function(c){ if (c.indexOf("nvt-e-") === 0) s.classList.remove(c); }); s.classList.add(k); } });
     document.querySelectorAll(".ob2-chip").forEach(function(c){ var v = /venci/i.test(c.textContent); if (v !== c.classList.contains("nvt-venc")) c.classList.toggle("nvt-venc", v); });
     document.querySelectorAll(".ob2-gh, .ob2-gh > span, .ob2-r > span:not([class])").forEach(function(e){
