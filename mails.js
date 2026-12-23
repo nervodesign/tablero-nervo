@@ -115,6 +115,12 @@
     ".nvme .q-fa{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}",
     ".nvme .q-fa button{flex:1 1 130px;min-height:44px}",
     ".nvme .q-ll{grid-column:1/-1;margin:0;font-size:13px;color:#6E625B}",
+    ".nvme .q-tz input,.nvme .q-tz textarea{flex:1;min-width:0;box-sizing:border-box;display:block}",
+    ".nvme .q-tzc{display:flex;align-items:center;justify-content:space-between;gap:10px}.nvme .q-todo{border:0;background:none;padding:8px 0;color:#5F4C47;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}",
+    ".nvme .q-tf{display:flex;align-items:center;gap:6px;margin-top:8px}.nvme .q-tf .q-ojo{border:0;background:none;width:40px;height:40px;flex:none;display:grid;place-items:center;color:#5F4C47;padding:0}",
+    ".nvme .q-ojo svg{display:block;margin:auto}.nvme .q-ojo.q-no{color:#B3A599}.nvme .q-tf.q-no input,.nvme .q-tf.q-no textarea{opacity:.45}.nvme .q-oc .q-bn{opacity:.45}","@media(max-width:350px){.nvme .q-bn i{display:none}}",
+    ".nvme .q-tb{margin:8px 0 0}.nvme .q-tb button{min-height:38px}.nvme .q-tbl{font-size:13px;color:#6E625B;margin-bottom:12px}.nvme .q-ll[hidden]{display:none}",
+    ".nvme .q-oz{grid-column:1/-1;display:grid;gap:12px}.nvme .q-oz[hidden]{display:none}",
     ".nvme .q-lk input{width:100%;box-sizing:border-box;margin-top:6px}",
     ".nvme .q-lk .q-pc{margin:8px 0 6px}",
     ".nvme .q-lk .q-pc button{min-height:36px}",
@@ -200,6 +206,11 @@
   function hoy(){ return new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
   function fc(s){ if (!s) return "—"; var p = String(s).slice(0, 10).split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0].slice(2) : s; }
   function toast(t){ var d = h("div", null, t); d.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#3B2418;color:#fff;padding:11px 18px;border-radius:999px;font:400 14px Outfit,system-ui,sans-serif;z-index:9999;box-shadow:0 6px 20px rgba(0,0,0,.2)"; document.body.appendChild(d); setTimeout(function(){ d.remove(); }, 2800); }
+  function ojito(ver, que, f){
+    var b = h("button", "q-ojo" + (ver ? "" : " q-no")); b.type = "button"; b.onclick = f; b.title = (ver ? "Ocultar " : "Mostrar ") + que; b.setAttribute("aria-label", b.title);
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>' + (ver ? "" : '<path d="M4 20 20 4"/>') + '</svg>';
+    return b;
+  }
   function btn(c, t, f){ var b = h("button", c, t); b.type = "button"; if (f) b.onclick = f; return b; }
 
   /* ---------- catálogo (fotos de nervomayorista.com) ---------- */
@@ -573,7 +584,7 @@
     return o.join("");
   }
   function mailTexto(d, c){
-    var B = bloquesDe(d), tx = [];
+    var B = visibles(bloquesDe(d)), tx = [];
     B.forEach(function(b){ if (b.t === "titulo") tx.push(fechaTxt(reemplazar((b.a || "") + " " + (b.b || ""), c))); else if (b.t === "texto" || b.t === "frase") tx.push(reemplazar(b.txt, c)); else if (b.t === "botones" && b.b1) tx.push(reemplazar(b.b1, c) + ": " + (b.l1 || WEB)); });
     tx.push(d.bajaLink ? "No querés recibir más mails? Entrá acá: " + d.bajaLink : "No querés recibir más mails? Respondé este mail y te damos de baja.");
     return tx.filter(Boolean).join("\n\n");
@@ -650,6 +661,7 @@
     };
     return clon(M[t]);
   }
+  function visibles(B){ return B.filter(function(b){ return !b.oculto || b.t === "pie"; }); }
   function bloquesDe(d){ return (d.bloques && d.bloques.length) ? d.bloques : predet(d); }
   function fechaTxt(s){ var f = new Date(), M = MES[f.getMonth()]; return String(s || "").replace(/\{Mes\}/g, M.charAt(0).toUpperCase() + M.slice(1)).replace(/\{año\}/g, f.getFullYear()); }
 
@@ -657,15 +669,16 @@
     var E = estilo(d), F = "font-family:'Outfit','Helvetica Neue',Helvetica,Arial,sans-serif;";
     var T = function(s){ return esc(fechaTxt(reemplazar(s, c))); };
     var AL = { izq: "left", centro: "center", der: "right" }, al = function(b){ return AL[b.al] || "left"; };
-    var B = bloquesDe(d), o = [], mq = [], PX = 34;
+    var B = visibles(bloquesDe(d)), o = [], mq = [], PX = 34;
     var logo = E.logo || "https://nervodesign.github.io/tablero-nervo/img/n-logo.png";
+    B = B.map(function(b){ return b.t === "banner" && /^En tapa · /.test(b.pie || "") ? Object.assign({}, b, { pie: "" }) : b; });
     var TP = tapaDe(B), MP = conMenu(B);
     B.forEach(function(b, i){
       var k = "b" + i;
       if (b.t === "logo" && (i < TP || i < MP)) return; /* el logo ya va sobre la foto o con el menú */
       if (i === MP){
         var mn = menuDe(b, canalDe(d)).filter(function(x){ return x && x[0] && x[1]; });
-        o.push('<tr><td class="px" style="padding:15px ' + PX + 'px 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="left" valign="middle" width="68"><a href="' + (canalDe(d) === "min" ? TIENDA : WEB) + '"><img src="' + esc(NERVO_PNG) + '" width="62" alt="Nervo" style="width:62px;height:auto;display:block"></a></td><td align="right" valign="middle" style="text-align:right;' + F + 'font-size:12px;line-height:1.5;color:' + E.tinta + '">' +
+        o.push('<tr><td class="px" style="padding:15px ' + PX + 'px 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="left" valign="middle" width="56"><a href="' + (canalDe(d) === "min" ? TIENDA : WEB) + '"><img src="' + esc(NERVO_PNG) + '" width="50" alt="Nervo" style="width:50px;height:auto;display:block"></a></td><td align="right" valign="middle" style="text-align:right;' + F + 'font-size:12px;line-height:1.5;color:' + E.tinta + '">' +
           mn.map(function(x, j){ return '<a href="' + esc(x[1]) + '" style="color:' + E.tinta + ';white-space:nowrap;' + (j ? 'margin-left:14px' : '') + '">' + T(x[0]) + '</a>'; }).join(" ") + '</td></tr></table></td></tr>');
       }
       if (b.t === "logo"){
@@ -680,9 +693,12 @@
       } else if (b.t === "banner"){
         if (!b.foto) return;
         var an = Math.max(20, Math.min(100, +b.ancho || 100)), w = Math.round(600 * an / 100), pad = an < 100 ? "18px " + PX + "px 0" : "0";
-        var img = '<img src="' + esc(i === TP ? b.lgFoto : b.foto) + '" width="' + w + '" alt="' + T(b.pie || "Nervo Design") + '" style="width:' + w + 'px;max-width:100%;height:auto;display:inline-block">';
+        var img = '<img src="' + esc(fotoTapa(b) && (i === TP || conTexto(b)) ? fotoTapa(b) : b.foto) + '" width="' + w + '" alt="' + esc([vt(b, "tt"), vt(b, "ds"), vt(b, "bt")].filter(Boolean).map(function(x){ return x.replace(/[.\s]+$/, ""); }).join(". ") || fechaTxt(reemplazar(b.pie || "Nervo Design", c))) + '" style="width:' + w + 'px;max-width:100%;height:auto;display:inline-block">';
         if (b.link) img = '<a href="' + esc(b.link) + '">' + img + '</a>';
         o.push('<tr><td align="' + al(b) + '" style="padding:' + pad + ';font-size:0;line-height:0">' + img + '</td></tr>');
+        if (conTexto(b) && !fotoTapa(b)) o.push('<tr><td class="px" style="padding:22px ' + PX + 'px 4px;' + F + 'color:' + E.tinta + '">' + /* si la foto con texto todavía no está lista, el texto va abajo: nunca se pierde */
+          (vt(b, "tt") ? '<div style="font-size:30px;line-height:1.15;font-weight:300">' + esc(vt(b, "tt")) + '</div>' : '') + (vt(b, "ds") ? '<div style="font-size:15px;line-height:1.5;padding-top:8px">' + esc(vt(b, "ds")) + '</div>' : '') +
+          (vt(b, "bt") ? '<div style="padding-top:14px"><a href="' + esc(b.link || (canalDe(d) === "min" ? TIENDA : WEB)) + '" style="display:inline-block;background:' + E.tinta + ';color:' + E.fondo + ';padding:13px 22px;font-size:14px">' + esc(vt(b, "bt")) + '</a></div>' : '') + '</td></tr>');
         if (b.pie) o.push('<tr><td class="px" align="' + al(b) + '" style="padding:8px ' + PX + 'px 0;' + F + 'font-size:9.5px;letter-spacing:2.2px;text-transform:uppercase;color:' + E.acento + '">' + T(b.pie) + '</td></tr>');
       } else if (b.t === "titulo"){
         var tam = +b.tam || 40;
@@ -725,8 +741,17 @@
           (b.hasta ? '<p style="margin:4px 0 0;font-size:11.5px;color:' + E.texto + ';opacity:.8">' + T(b.hasta) + '</p>' : '') + '</td></tr></table></td></tr>');
       } else if (b.t === "botones"){
         var bt = [];
-        if (b.b1) bt.push('<a href="' + esc(b.l1 || WEB) + '" style="display:block;background:' + E.tinta + ';color:' + E.fondo + ';' + F + 'font-size:11px;font-weight:600;letter-spacing:2.6px;text-transform:uppercase;padding:16px 14px;text-align:center">' + T(b.b1) + ' &rarr;</a>');
-        if (b.b2) bt.push('<a href="' + esc(b.l2 || WA) + '" style="display:block;border:1px solid ' + E.tinta + ';color:' + E.tinta + ';' + F + 'font-size:11px;font-weight:500;letter-spacing:2.6px;text-transform:uppercase;padding:15px 14px;text-align:center">' + T(b.b2) + '</a>');
+        var bs = b.bs || "clasico";
+        if (bs === "clasico"){
+          if (b.b1) bt.push('<a href="' + esc(b.l1 || WEB) + '" style="display:block;background:' + E.tinta + ';color:' + E.fondo + ';' + F + 'font-size:11px;font-weight:600;letter-spacing:2.6px;text-transform:uppercase;padding:16px 14px;text-align:center">' + T(b.b1) + ' &rarr;</a>');
+          if (b.b2) bt.push('<a href="' + esc(b.l2 || WA) + '" style="display:block;border:1px solid ' + E.tinta + ';color:' + E.tinta + ';' + F + 'font-size:11px;font-weight:500;letter-spacing:2.6px;text-transform:uppercase;padding:15px 14px;text-align:center">' + T(b.b2) + '</a>');
+        } else {
+          [[b.b1, b.l1 || WEB], [b.b2, b.l2 || WA]].forEach(function(x, j){
+            if (!x[0]) return;
+            var ll = (bs === "lleno" || bs === "redondo") && !j, rd = bs === "redondo" ? 26 : bs === "discreto" ? 20 : 0;
+            bt.push('<div style="text-align:center"><a href="' + esc(x[1]) + '" style="display:inline-block;' + F + 'font-weight:400;' + (bs === "linea" ? 'font-size:15px;padding:12px 2px 3px;border-bottom:1px solid ' + E.tinta + ';color:' + E.tinta : (bs === "discreto" ? 'font-size:13px;padding:9px 20px;' : 'font-size:15px;padding:14px 28px;') + 'border:1px solid ' + E.tinta + ';border-radius:' + rd + 'px;' + (ll ? 'background:' + E.tinta + ';color:' + E.fondo : 'color:' + E.tinta)) + '">' + T(x[0]) + '</a></div>');
+          });
+        }
         if (!bt.length) return;
         var tw = bt.length === 1 ? "60%" : "100%";
         o.push('<tr><td class="px" align="' + al(b) + '" style="padding:22px ' + PX + 'px 4px"><table role="presentation" class="bw" width="' + tw + '" cellpadding="0" cellspacing="0" style="width:' + tw + '"><tr>' +
@@ -740,18 +765,14 @@
         o.push('<tr><td style="height:' + ha + 'px;line-height:' + ha + 'px;font-size:0">&nbsp;</td></tr>');
       } else if (b.t === "linea"){
         o.push('<tr><td class="px" style="padding:12px ' + PX + 'px"><div style="height:1px;line-height:1px;font-size:0;background:' + E.linea + '">&nbsp;</div></td></tr>');
-      } else if (b.t === "pie" && canalDe(d) === "min"){
-        o.push('<tr><td align="center" style="padding:30px ' + PX + 'px 28px;' + F + 'font-size:11px;line-height:1.8;color:' + E.texto + '">' +
-          '<img src="' + esc(logo) + '" height="24" alt="Nervo Design" style="height:24px;width:auto;display:inline-block;opacity:.85"><br>' +
-          '<a href="' + TIENDA + '" style="color:' + E.tinta + '">Tienda online</a> &nbsp;·&nbsp; <a href="' + WA + '" style="color:' + E.tinta + '">WhatsApp</a><br>' +
-          'Nervo Design · Tu casa, tu refugio · Córdoba, Argentina<br>' +
-          '<span style="opacity:.8">Te llega este mail porque aceptaste recibir novedades de Nervo. <a href="' + esc(d.bajaLink || BAJA) + '" style="color:' + E.texto + ';text-decoration:underline">No quiero recibir más mails</a></span></td></tr>');
       } else if (b.t === "pie"){
-        o.push('<tr><td align="center" style="padding:30px ' + PX + 'px 28px;' + F + 'font-size:11px;line-height:1.8;color:' + E.texto + '">' +
-          '<img src="' + esc(logo) + '" height="24" alt="Nervo Design" style="height:24px;width:auto;display:inline-block;opacity:.85"><br>' +
-          '<a href="' + WEB + '" style="color:' + E.tinta + '">Catálogo mayorista</a> &nbsp;·&nbsp; <a href="' + WA + '" style="color:' + E.tinta + '">WhatsApp</a> &nbsp;·&nbsp; <a href="' + TIENDA + '" style="color:' + E.tinta + '">Tienda online</a><br>' +
-          'Nervo Design · Tu casa, tu refugio · Córdoba, Argentina<br>' +
-          '<span style="opacity:.8">Te llega este mail porque sos cliente mayorista de Nervo. <a href="' + esc(d.bajaLink || BAJA) + '" style="color:' + E.texto + ';text-decoration:underline">No quiero recibir más mails</a></span></td></tr>');
+        var pieMail = canalDe(d) === "min", li = function(u, t){ return '<a href="' + esc(u) + '" style="color:' + E.tinta + ';white-space:nowrap">' + t + '</a>'; };
+        o.push('<tr><td class="gp" align="center" style="padding:32px 20px 30px;' + F + 'font-size:12px;line-height:1.9;color:' + E.texto + '">' +
+          '<img src="' + esc(NERVO_PNG) + '" width="50" alt="Nervo" style="width:50px;height:auto;display:inline-block;margin-bottom:10px"><br>' +
+          (pieMail ? li(TIENDA, "www.nervodesign.com") : li(WEB, "Catálogo mayorista")) + ' &nbsp;·&nbsp; ' + li(WA, "WhatsApp") + (pieMail ? '' : '<br>' + li(TIENDA, "www.nervodesign.com")) + '<br>' +
+          'Tu casa, tu refugio · Córdoba, Argentina<br>' +
+          '<span style="font-size:11px">' + (pieMail ? 'Te escribimos porque sos cliente o te suscribiste.' : 'Te escribimos porque sos cliente mayorista.') + '</span><br>' +
+          '<a href="' + esc(d.bajaLink || BAJA) + '" style="display:inline-block;padding:8px 6px;font-size:11px;color:' + E.texto + ';text-decoration:underline;white-space:nowrap">No quiero recibir más mails</a></td></tr>');
       }
     });
     var h0 = [];
@@ -866,14 +887,32 @@
       return b;
     }
     function fotoPropia(b, u){ b.foto = u; b.auto = false; b.ancho = 100; if (/^En tapa · /.test(b.pie || "")) b.pie = ""; }
+    var tSub = null, tTxt = null;
     function pintarFoto(){
       var b = bFoto(), hay = !!(b && b.foto), mi = h("div", "q-fm"), tx = h("div", "q-ft"), ac = h("div", "q-fa"); fb.innerHTML = "";
       if (hay){ var im = h("img"); im.src = b.foto; im.alt = ""; mi.append(im); } else mi.append(h("span", null, "Sin foto"));
       ac.append(btn("q-pri", "Subir mi foto", function(){ subir(function(u){ fotoPropia(bFoto(true), u); pintarB(); cambio(); }); }),
-        btn("q-sec", "Elegir del catálogo", function(){ elegirFoto(function(u, p){ var x = bFoto(true); if (!p) fotoPropia(x, u); else { x.foto = u; x.auto = false; if (!x.pie || /^En tapa · /.test(x.pie)) x.pie = "En tapa · " + p.nombre; } pintarB(); cambio(); }); }));
+        btn("q-sec", "Elegir del catálogo", function(){ elegirFoto(function(u, p){ var x = bFoto(true); if (!p) fotoPropia(x, u); else { x.foto = u; x.auto = false; } pintarB(); cambio(); }); }));
       tx.append(h("p", null, "Tu diseño en JPG o PNG:"), h("p", null, "Vertical: 1200 × 1500 px"), h("p", null, "Apaisada: 1200 × 800 px"));
       fb.append(mi, tx, ac);
       if (!hay) return;
+      var tz = h("div", "q-ll q-tz"); var tcb = h("div", "q-tzc"), ot = b.ot || {}, todoNo = !!(ot.tt && ot.ds && ot.bt); tcb.append(h("span", null, "Texto sobre la foto (opcional)"), btn("q-todo", todoNo ? "Mostrar todo" : "Ocultar todo", function(){ b.ot = todoNo ? {} : { tt: 1, ds: 1, bt: 1 }; pintarB(); cambio(); })); tz.append(tcb);
+      [["tt", "Título", 60], ["ds", "Descripción", 140], ["bt", "Texto del botón", 28]].forEach(function(x){
+        var i = x[0] === "ds" ? h("textarea") : h("input"); if (x[0] !== "ds") i.type = "text"; else i.rows = 2;
+        i.value = b[x[0]] || ""; i.placeholder = x[1]; i.maxLength = x[2]; i.setAttribute("aria-label", x[1]);
+        i.oninput = function(){ b[x[0]] = i.value; clearTimeout(tTxt); tTxt = setTimeout(function(){ asegurarTapa(); cambio(); verTz(); }, 350); };
+        var fl = h("div", "q-tf" + (ot[x[0]] ? " q-no" : "")); fl.append(i, ojito(!ot[x[0]], x[1].toLowerCase(), function(){ var n = Object.assign({}, b.ot || {}); if (n[x[0]]) delete n[x[0]]; else n[x[0]] = 1; b.ot = n; pintarB(); cambio(); })); tz.append(fl);
+      });
+      fb.append(tz);
+      var oz = h("div", "q-oz"); fb.append(oz);
+      function verTz(){ oz.hidden = !conTexto(b); }
+      function opz(t, k, L, def){
+        var sg = h("div", "q-seg q-lg"), ll = h("div", "q-ll");
+        L.forEach(function(x){ sg.append(btn((b[k] || def) === x[0] ? "q-on" : "", x[1], function(){ b[k] = x[0]; pintarB(); cambio(); })); });
+        ll.append(h("span", null, t), sg); oz.append(ll);
+      }
+      opz("Lugar del texto", "tp", [["arriba", "Arriba"], ["centro", "Centro"], ["abajo", "Abajo"]], "abajo");
+      opz("Color del texto", "tc", [["auto", "Auto"], ["claro", "Blanco"], ["oscuro", "Oscuro"]], "auto"); verTz();
       var lk = h("div", "q-ll q-lk"), li = h("input"), la = h("label", null, "Al tocar la foto, lleva a"), lc = h("div", "q-pc");
       li.type = "text"; li.inputMode = "url"; li.value = b.link || ""; li.placeholder = "https://";
       li.oninput = function(){ b.link = li.value.trim(); cambio(); };
@@ -881,7 +920,10 @@
       (ED_CANAL === "min" ? [["Tienda", TIENDA], ["Novedades", TIENDA + "/novedades/"], ["WhatsApp", WA]] : [["Catálogo", WEB], ["Tienda", TIENDA], ["WhatsApp", WA]]).forEach(function(x){
         lc.append(btn(b.link === x[1] ? "q-on" : "", x[0], function(){ b.link = x[1]; pintarB(); cambio(); }));
       });
-      la.append(li); lk.append(la, lc, h("p", "q-hint", "Se puede tocar toda la foto: si tu diseño tiene un botón dibujado, funciona.")); fb.append(lk);
+      la.append(li); lk.append(la, lc, h("p", "q-hint", "Se puede tocar toda la foto, también el botón.")); fb.append(lk);
+      var tb = h("div", "q-ll"), tbl = h("div", "q-pc q-tb"); TIPOSB.forEach(function(x){ tbl.append(btn((b.bs || "lleno") === x[0] ? "q-on" : "", x[1], function(){ b.bs = x[0]; pintarB(); cambio(); })); });
+      tb.append(h("span", null, "Tipo de botón"), tbl); oz.append(tb);
+      var verTz0 = verTz; verTz = function(){ verTz0(); tb.hidden = !vt(b, "bt"); }; verTz();
       function opc(t, L, es){
         var sg = h("div", "q-seg q-lg"), ll = h("div", "q-ll");
         L.forEach(function(x){ sg.append(btn(es(x[0]) ? "q-on" : "", x[1], function(){ b.lg = x[0]; if (x[0] !== "no") b.ancho = 100; pintarB(); cambio(); })); });
@@ -903,11 +945,16 @@
       if (b.lg && b.lg !== "no" && d.bloques.filter(function(x){ return x.t !== "logo"; })[0] !== b) fb.append(h("p", "q-hint q-ll", "Para que salga así, la foto tiene que ser la primera parte del mail."));
     }
     function asegurarTapa(){
+      d.bloques.forEach(function(x){ if (x.t === "banner" && /^En tapa · /.test(x.pie || "")) x.pie = ""; });
       var b = bFoto(); if (!b || !b.foto) return;
       if (b.lg == null && !(d.historial || []).some(function(x){ return !x.prueba; })){ b.lg = "menu"; b.ancho = 100; }
-      if (!b.lg || b.lg === "no" || b.lg === "menu" || b.lgDe === claveTapa(b)) return;
+      if (!(logoEnFoto(b) || conTexto(b)) || b.lgDe === claveTapa(b)) return;
       var k = claveTapa(b);
-      armarTapa(b).then(function(u){ if (claveTapa(b) !== k || b.lgDe === k) return; b.lgFoto = u; b.lgDe = k; cambio(); }, function(){ toast("No se pudo poner el logo sobre la foto. El mail sale con el logo arriba."); });
+      armarTapa(b).then(function(){ if (claveTapa(b) === k) cambio(); }, function(){});
+      clearTimeout(tSub); tSub = setTimeout(function(){
+        if (claveTapa(b) !== k) return;
+        subirTapa(b).then(function(u){ if (claveTapa(b) !== k || b.lgDe === k) return; b.lgFoto = u; b.lgDe = k; cambio(); }, function(){ toast("No se pudo preparar la foto. Fijate la conexión y volvé a abrir el mail."); });
+      }, 1200);
     }
 
     // estilo general
@@ -958,6 +1005,8 @@
           btn("", "⧉", function(){ d.bloques.splice(i + 1, 0, clon(b)); ABIERTO = i + 1; pintarB(); cambio(); toast("Parte duplicada"); }),
           btn("", "✕", function(){ if (!confirm("¿Sacar esta parte del mail?")) return; d.bloques.splice(i, 1); ABIERTO = -1; pintarB(); cambio(); }));
         ac.children[0].title = "Subir"; ac.children[1].title = "Bajar"; ac.children[2].title = "Duplicar"; ac.children[3].title = "Sacar";
+        if (b.t !== "pie") ac.insertBefore(ojito(!b.oculto, "esta parte", function(){ if (b.oculto) delete b.oculto; else b.oculto = true; pintarB(); cambio(); }), ac.firstChild);
+        if (b.oculto && b.t !== "pie") cd.className += " q-oc";
         hd.append(nm, ac); cd.append(hd);
         if (ABIERTO === i){ var bd = h("div", "q-bb"); campos(b, bd); cd.append(bd); }
         lb.append(cd);
@@ -971,12 +1020,12 @@
         function pp(){ pv.innerHTML = ""; if (b.foto){ var im = h("img"); im.src = b.foto; im.style.width = (b.ancho || 100) + "%"; im.style.margin = "0 auto 8px"; pv.append(im); } else pv.append(h("span", null, "Todavía no tiene foto")); }
         pp();
         var r1 = h("div", "q-pc");
-        r1.append(btn("", "Elegir del catálogo", function(){ elegirFoto(function(u, p){ b.foto = u; if (p && !b.pie) b.pie = "En tapa · " + p.nombre; pp(); pintarB(); cambio(); }); }),
+        r1.append(btn("", "Elegir del catálogo", function(){ elegirFoto(function(u, p){ b.foto = u; pp(); pintarB(); cambio(); }); }),
           btn("", "Subir una foto", function(){ subir(function(u){ fotoPropia(b, u); pp(); pintarB(); cambio(); }); }));
         bd.append(r1);
         var l = h("label", null, "Ancho del banner: " + (b.ancho || 100) + "%"), rg = h("input"); rg.type = "range"; rg.min = 30; rg.max = 100; rg.step = 5; rg.value = b.ancho || 100;
         rg.oninput = function(){ b.ancho = +rg.value; l.firstChild.textContent = "Ancho del banner: " + rg.value + "%"; pp(); cambio(); }; l.append(rg); bd.append(l);
-        bd.append(alin(b), txt("Texto chiquito abajo de la foto (opcional)", b, "pie", false, "En tapa · Colgante Ravenna"), txt("Al tocar la foto va a… (opcional)", b, "link", false, WEB));
+        bd.append(alin(b), txt("Texto chiquito abajo de la foto (opcional)", b, "pie", false, "Ej: Colgante Ravenna"), txt("Al tocar la foto va a… (opcional)", b, "link", false, WEB));
       } else if (b.t === "titulo"){
         bd.append(txt("Etiqueta chiquita de arriba", b, "et", false, "Catálogo del mes"), txt("Título (letra gruesa)", b, "a", false, "Ya está el catálogo"), txt("Sigue en letra fina (opcional)", b, "b", false, "de {mes}"),
           alin(b), tama(b, 40));
@@ -990,6 +1039,7 @@
       } else if (b.t === "frase"){
         bd.append(txt("Frase", b, "txt", false), alin(b), tama(b, 20), colorIn("Color", b, "col", estilo(d).acento));
       } else if (b.t === "botones"){
+        var tpb, tpl = h("div", "q-pc q-tb"); [["clasico", "Clásico"]].concat(TIPOSB).forEach(function(x){ tpl.append(btn((b.bs || "clasico") === x[0] ? "q-on" : "", x[1], function(){ b.bs = x[0]; pintarB(); cambio(); })); }); tpb = h("div", "q-tbl"); tpb.append(h("span", null, "Tipo de botón"), tpl); bd.append(tpb);
         var g1 = h("div", "q-two"); g1.append(txt("Botón oscuro", b, "b1"), txt("Lleva a", b, "l1", false, WEB));
         var g2 = h("div", "q-two"); g2.append(txt("Botón claro (opcional)", b, "b2"), txt("Lleva a", b, "l2", false, WA));
         var at = h("div", "q-pc"); at.append(h("span", "q-hint", "Atajos:"));
@@ -1092,7 +1142,7 @@
       });
     }
     function llenarAuto(){
-      var pend = d.bloques.filter(function(b){ return (b.t === "productos" && b.auto && !(b.items || []).length) || (b.t === "banner" && !b.foto && b.auto !== false); });
+      var pend = visibles(d.bloques).filter(function(b){ return (b.t === "productos" && b.auto && !(b.items || []).length) || (b.t === "banner" && !b.foto && b.auto !== false); });
       if (!pend.length) return;
       catalogo2().then(function(L){
         if (!L.length) return;
@@ -1101,7 +1151,7 @@
           if (b.t === "productos" && b.auto && !(b.items || []).length){ b.items = clon(def); b.auto = false; cambiado = true; if (b._pintar) b._pintar(); }
           else if (b.t === "banner" && !b.foto && b.auto !== false){
             var p = L.filter(function(x){ return x.id === (def[0] || {}).id; })[0] || L[0];
-            b.foto = p.fotos[0]; b.pie = b.pie || "En tapa · " + p.nombre; b.auto = false; cambiado = true;
+            b.foto = p.fotos[0]; b.auto = false; cambiado = true;
           }
         });
         if (cambiado){ pintarB(); cambio(); }
@@ -1258,31 +1308,92 @@
   var NERVO_PNG = (location.hostname === "localhost" ? location.origin + "/" : "https://nervodesign.github.io/tablero-nervo/") + "img/nervo-mail.png";
   function menuDe(b, canal){ return b.menu || (canal === "min" ? [["Novedades", TIENDA + "/novedades/"], ["Lámparas", TIENDA + "/iluminacion/lamparas/"], ["Veladores", TIENDA + "/iluminacion/veladores/"]] : [["Catálogo", WEB], ["Tienda", TIENDA], ["WhatsApp", WA]]); }
   function conMenu(B){ for (var i = 0; i < B.length; i++){ if (B[i].t === "logo") continue; return B[i].t === "banner" && B[i].foto && B[i].lg === "menu" ? i : -1; } return -1; }
-  function claveTapa(b){ return (b.foto || "") + "|" + (b.lg || "no") + "|1"; }
+  var LOC = {}, VISTA = false, FOTOS = {};
+  function txTapa(v){ return fechaTxt(String(v || "").replace(/,?\s*\{nombre\}/g, "").replace(/\{mes\}/g, MES[new Date().getMonth()])).trim(); }
+  var TIPOSB = [["lleno", "Lleno"], ["redondo", "Redondeado"], ["borde", "Con borde"], ["linea", "Subrayado"], ["discreto", "Discreto"]];
+  function vt(b, k){ return b.ot && b.ot[k] ? "" : txTapa(b[k]); }
+  function conTexto(b){ return !!(vt(b, "tt") || vt(b, "ds") || vt(b, "bt")); }
+  function logoEnFoto(b){ return !!b.lg && b.lg !== "no" && b.lg !== "menu"; }
+  function claveTapa(b){ return (b.foto || "") + "|" + (logoEnFoto(b) ? b.lg : "no") + "|2" + (conTexto(b) ? "|" + JSON.stringify([vt(b, "tt"), vt(b, "ds"), vt(b, "bt"), b.tp || "abajo", b.tc || "auto", b.bs || "lleno", 3]) : ""); }
+  function fotoTapa(b){ /* la foto ya armada con logo y/o texto; "" si todavía no está */
+    if (!b.foto || !(logoEnFoto(b) || conTexto(b))) return "";
+    var k = claveTapa(b); return VISTA && LOC[k] ? LOC[k].url : b.lgFoto && b.lgDe === k ? b.lgFoto : "";
+  }
   function tapaDe(B){ /* solo si la foto va arriba de todo y de borde a borde */
-    for (var i = 0; i < B.length; i++){ var b = B[i]; if (b.t === "logo") continue; return b.t === "banner" && b.foto && b.lg && b.lg !== "no" && b.lg !== "menu" && (+b.ancho || 100) >= 100 && b.lgFoto && b.lgDe === claveTapa(b) ? i : -1; }
+    for (var i = 0; i < B.length; i++){ var b = B[i]; if (b.t === "logo") continue; return b.t === "banner" && b.foto && logoEnFoto(b) && (+b.ancho || 100) >= 100 && fotoTapa(b) ? i : -1; }
     return -1;
   }
-  function armarTapa(b){
-    var k = claveTapa(b), modo = b.lg;
+  function leerFoto(u){
+    if (!FOTOS[u]){
+      FOTOS[u] = new Promise(function(ok, mal){ var img = new Image(); img.crossOrigin = "anonymous"; img.onload = function(){ ok(img); }; img.onerror = function(){ mal(new Error("No pude leer la foto")); }; img.src = u + (/^https?:/.test(u) ? (u.indexOf("?") < 0 ? "?" : "&") + "tapa=1" : ""); });
+      FOTOS[u].catch(function(){ delete FOTOS[u]; });
+    }
+    return FOTOS[u];
+  }
+  function claridad(cx, x, y, w, h){ var q = cx.getImageData(x, y, Math.max(1, w), Math.max(1, h)).data, t = 0, t2 = 0, n = 0; for (var i = 0; i < q.length; i += 64){ var l = .299 * q[i] + .587 * q[i + 1] + .114 * q[i + 2]; t += l; t2 += l * l; n++; } var m = t / n; return { m: m, d: Math.sqrt(Math.max(0, t2 / n - m * m)) }; }
+  function velo(cx, x, y, w, h){ /* cuánto filtro hace falta para letra blanca (n) y para letra oscura (c) */
+    var q = cx.getImageData(x, y, Math.max(1, w), Math.max(1, h)).data, L = [], t = 0, t2 = 0;
+    for (var i = 0; i < q.length; i += 52){ var l = .299 * q[i] + .587 * q[i + 1] + .114 * q[i + 2]; L.push(l); t += l; t2 += l * l; }
+    L.sort(function(a, b){ return a - b; });
+    var N = L.length, m = t / N, d = Math.sqrt(Math.max(0, t2 / N - m * m)), hi = L[Math.floor(N * .96)], lo = L[Math.floor(N * .04)], tx = d > 26 ? 1 - 26 / d : 0;
+    var n = hi > 108 ? (hi - 108) / (hi - 28) : 0, c = lo < 172 ? (172 - lo) / (240 - lo) : 0;
+    return { n: Math.min(.9, Math.max(n, tx)), c: Math.min(.92, Math.max(c, tx)), m: m };
+  }
+  function renglones(cx, t, max){ var L = [], r = ""; String(t).split(/\s+/).forEach(function(p){ var x = r ? r + " " + p : p; if (r && cx.measureText(x).width > max){ L.push(r); r = p; } else r = x; }); if (r) L.push(r); return L; }
+  function armarTapa(b){ /* dibuja y devuelve { url, bl } */
+    var k = claveTapa(b), modo = logoEnFoto(b) ? b.lg : "", tt = vt(b, "tt"), ds = vt(b, "ds"), bt = vt(b, "bt"), pos = b.tp || "abajo", tc = b.tc || "auto";
+    if (LOC[k]) return Promise.resolve(LOC[k]);
+    var letra = document.fonts && document.fonts.load ? Promise.all(["300 90px Outfit", "300 46px Outfit", "400 44px Outfit"].map(function(f){ return document.fonts.load(f); })).catch(function(){}) : Promise.resolve();
+    return Promise.all([leerFoto(b.foto), letra]).then(function(R){
+      var img = R[0], W = 1200, H = Math.round(img.naturalHeight * W / img.naturalWidth), cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      var cx = cv.getContext("2d"), M = 68, FF = 'Outfit, "Helvetica Neue", Arial, sans-serif'; cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); cx.drawImage(img, 0, 0, W, H);
+      if (tt || ds || bt){
+        var e = 1, A, D, alto, tope = modo ? 170 : M, lugar = H - tope - M;
+        for (;;){
+          cx.font = "300 " + Math.round(96 * e) + "px " + FF; A = tt ? renglones(cx, tt, W - 2 * M) : [];
+          cx.font = "300 " + Math.round(46 * e) + "px " + FF; D = ds ? renglones(cx, ds, Math.min(900, W - 2 * M)) : [];
+          alto = A.length * 104 * e + (A.length && D.length ? 22 * e : 0) + D.length * 62 * e + (bt ? (A.length || D.length ? 42 * e : 0) + 116 * e : 0);
+          if (alto <= lugar || e < .5) break; e -= .05;
+        }
+        var y = pos === "arriba" ? tope : pos === "centro" ? Math.max(tope, (H - alto) / 2) : H - M - alto, an = bt ? 420 : 0;
+        cx.font = "300 " + Math.round(96 * e) + "px " + FF; A.forEach(function(t){ an = Math.max(an, cx.measureText(t).width); });
+        cx.font = "300 " + Math.round(46 * e) + "px " + FF; D.forEach(function(t){ an = Math.max(an, cx.measureText(t).width); });
+        var c = velo(cx, M - 10, Math.max(0, Math.round(y)), Math.min(W - M, Math.round(an) + 20), Math.min(H, Math.round(alto)));
+        var oscuro = tc === "oscuro" || (tc === "auto" && c.m > 135 && c.c <= c.n + .12), col = oscuro ? "#35261E" : "#FFFFFF", f = oscuro ? c.c : c.n, tono = oscuro ? "rgba(245,240,233," : "rgba(38,26,20,";
+        if (f > .02){ /* parejo detrás del texto y se va de a poco hacia el resto de la foto */
+          var g = cx.createLinearGradient(0, 0, 0, H), RP = 240;
+          for (var q = 0; q <= 60; q++){ var yy = H * q / 60, su = Math.max(0, Math.min(1, (yy - (y - RP - 10)) / RP)), ba = Math.max(0, Math.min(1, (y + alto + 10 + RP - yy) / RP)); su = su * su * (3 - 2 * su); ba = ba * ba * (3 - 2 * ba); g.addColorStop(q / 60, tono + (f * su * ba).toFixed(3) + ")"); }
+          cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+        }
+        cx.fillStyle = col; cx.textBaseline = "alphabetic"; cx.textAlign = "left";
+        cx.font = "300 " + Math.round(96 * e) + "px " + FF; A.forEach(function(t){ cx.fillText(t, M - 4, y + 82 * e); y += 104 * e; });
+        if (A.length && D.length) y += 22 * e;
+        cx.font = "300 " + Math.round(46 * e) + "px " + FF; D.forEach(function(t){ cx.fillText(t, M, y + 45 * e); y += 62 * e; });
+        if (bt){
+          if (A.length || D.length) y += 42 * e;
+          var bs = b.bs || "lleno", chico = bs === "discreto", fs = Math.round((chico ? 36 : 44) * e), bh = (chico ? 84 : 116) * e, relleno = bs === "lleno" || bs === "redondo";
+          cx.font = (chico ? "300 " : "400 ") + fs + "px " + FF; var tw = cx.measureText(bt).width, bw = Math.min(W - 2 * M, tw + (chico ? 80 : 112) * e), rr = bs === "redondo" || chico ? bh / 2 : 0;
+          if (bs === "linea"){ cx.fillStyle = col; cx.fillText(bt, M, y + 60 * e); cx.fillRect(M, y + 78 * e, Math.min(tw, W - 2 * M), 3); }
+          else {
+            var k0 = relleno ? 0 : 1.5; cx.beginPath(); cx.moveTo(M + rr, y + k0); cx.arcTo(M + bw, y + k0, M + bw, y + bh, rr); cx.arcTo(M + bw, y + bh, M, y + bh, rr); cx.arcTo(M, y + bh, M, y + k0, rr); cx.arcTo(M, y + k0, M + bw, y + k0, rr); cx.closePath();
+            if (relleno){ cx.fillStyle = oscuro ? "#35261E" : "#F5F0E9"; cx.fill(); cx.fillStyle = oscuro ? "#F5F0E9" : "#35261E"; } else { cx.lineWidth = chico ? 2 : 3; cx.strokeStyle = col; cx.stroke(); cx.fillStyle = col; }
+            cx.textAlign = "center"; cx.fillText(bt, M + bw / 2, y + bh / 2 + fs * .34, bw - 30);
+          }
+        }
+      }
+      if (modo){
+        var w = 124, z = w / 462.6, lc = modo === "claro" || (modo === "auto" && claridad(cx, M, 60, w, Math.min(40, H - 60)).m < 140) ? "#FFFFFF" : "#35261E";
+        cx.save(); cx.translate(M, 60); cx.scale(z, z); cx.fillStyle = lc; cx.fill(new Path2D(NERVO_D), "evenodd"); cx.restore();
+      }
+      return new Promise(function(ok, mal){ cv.toBlob(function(bl){ if (!bl) return mal(new Error("foto")); var K = Object.keys(LOC); if (K.length > 24){ URL.revokeObjectURL(LOC[K[0]].url); delete LOC[K[0]]; } LOC[k] = { bl: bl, url: URL.createObjectURL(bl) }; ok(LOC[k]); }, "image/jpeg", .88); });
+    });
+  }
+  function subirTapa(b){
+    var k = claveTapa(b);
     if (TAPAS[k]) return TAPAS[k];
-    TAPAS[k] = new Promise(function(ok, mal){
-      var img = new Image(); img.crossOrigin = "anonymous";
-      img.onload = function(){
-        try {
-          var W = 1200, H = Math.round(img.naturalHeight * W / img.naturalWidth), cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-          var cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); cx.drawImage(img, 0, 0, W, H);
-          var x = 68, y = 60, w = 156, e = w / 462.6, col = modo === "claro" ? "#FFFFFF" : "#35261E";
-          if (modo === "auto"){ var q = cx.getImageData(x, y, w, Math.min(56, H - y)).data, t = 0, n = 0; for (var i = 0; i < q.length; i += 16){ t += .299 * q[i] + .587 * q[i + 1] + .114 * q[i + 2]; n++; } if (t / n < 140) col = "#FFFFFF"; }
-          cx.save(); cx.translate(x, y); cx.scale(e, e); cx.fillStyle = col; cx.fill(new Path2D(NERVO_D), "evenodd"); cx.restore();
-          cv.toBlob(function(bl){
-            var path = "tapas/" + hoy().slice(0, 7) + "-" + Date.now().toString(36) + ".jpg";
-            SB().storage.from("mails").upload(path, bl, { contentType: "image/jpeg", upsert: false }).then(function(r){ if (r.error) return mal(r.error); ok(SB().storage.from("mails").getPublicUrl(path).data.publicUrl); }, mal);
-          }, "image/jpeg", 0.88);
-        } catch(err){ mal(err); }
-      };
-      img.onerror = function(){ mal(new Error("No pude leer la foto")); };
-      img.src = b.foto + (/^https?:/.test(b.foto) ? (b.foto.indexOf("?") < 0 ? "?" : "&") + "tapa=1" : "");
+    TAPAS[k] = armarTapa(b).then(function(x){
+      var path = "tapas/" + hoy().slice(0, 7) + "-" + Date.now().toString(36) + ".jpg";
+      return SB().storage.from("mails").upload(path, x.bl, { contentType: "image/jpeg", upsert: false }).then(function(r){ if (r.error) throw r.error; return SB().storage.from("mails").getPublicUrl(path).data.publicUrl; });
     });
     TAPAS[k].catch(function(){ delete TAPAS[k]; });
     return TAPAS[k];
@@ -1334,7 +1445,7 @@
     if (innerWidth < 900){ MODOPV = "q-celu"; pv.className = "q-pv q-celu"; bM.className = "q-on"; bC.className = ""; }
 
     var tR = null, tG = null;
-    function refrescar(ya){ clearTimeout(tR); tR = setTimeout(function(){ var y = pv.contentWindow ? pv.contentWindow.scrollY : 0; var c = ejemplo(d); pv.srcdoc = _nvBlank(mailHTML(d, c)); pv.onload = function(){ try { pv.contentWindow.scrollTo(0, y); } catch(e){} }; quien.textContent = "Ejemplo con: " + (c.nombre || ""); }, ya ? 0 : 250); }
+    function refrescar(ya){ clearTimeout(tR); tR = setTimeout(function(){ var y = pv.contentWindow ? pv.contentWindow.scrollY : 0; var c = ejemplo(d); VISTA = true; try { pv.srcdoc = _nvBlank(mailHTML(canalDe(d) === "min" ? Object.assign({}, d, { bajaLink: location.origin + location.pathname.replace(/[^\/]*$/, "") + "baja.html?t=ejemplo" }) : d, c)); } finally { VISTA = false; } pv.onload = function(){ try { pv.contentWindow.scrollTo(0, y); } catch(e){} }; quien.textContent = "Ejemplo con: " + (c.nombre || ""); }, ya ? 0 : 250); }
     function cambio(){ est.textContent = "Guardando…"; refrescar(); clearTimeout(tG); tG = setTimeout(guardarYa, 900); }
     function guardarYa(){ clearTimeout(tG); return guardar(row).then(function(){ est.textContent = "Todo guardado ✓"; }, function(){ est.textContent = "No se pudo guardar"; }); }
     nm.oninput = function(){ d.nombre = nm.value; cambio(); };
