@@ -668,16 +668,18 @@
     novedades: { ic: "✨", nombre: "Novedades del mes", desc: "Lo nuevo de la tienda, con fotos y precios", d: { tipo: "novedades", asunto: "Lo nuevo de {mes} en Nervo 🤎", preheader: "Piezas tejidas a mano para tu casa" } },
     oferta: { ic: "🏷", nombre: "Oferta / fecha especial", desc: "Precios tachados y un cupón", d: { tipo: "oferta", asunto: "{nombre}, hay precios especiales en Nervo", preheader: "Solo por pocos días" } },
     carrito: { ic: "🛒", nombre: "Carrito abandonado", desc: "Para quien dejó la compra sin terminar", d: { tipo: "carrito", auto: "carrito", asunto: "{nombre}, ¡estos productos te siguen esperando! 🛒", preheader: "¡No te los pierdas!" } },
+    visita: { ic: "👀", nombre: "Miró y no compró", desc: "Le recuerda los productos que estuvo viendo", d: { tipo: "visita", auto: "visita", asunto: "{nombre}, elegir con calma también está bien 😉", preheader: "Creá tu propio refugio ✨" } },
     primera: { ic: "✨", nombre: "Primera compra", desc: "Gracias, cómo llega el pedido y su historia", d: { tipo: "primera", auto: "primera", asunto: "{nombre}, ¡gracias por confiar en nosotras! ✨", preheader: "¡Estamos felices de poder ser parte!" } },
     seguimiento: { ic: "📦", nombre: "Pedido en camino", desc: "El código para seguir el envío", d: { tipo: "seguimiento", auto: "seguimiento", asunto: "{nombre}, ¡tu pedido está en camino! 📦", preheader: "Acá tenés el código para seguirlo" } },
     opinion: { ic: "💬", nombre: "Pedido de opinión", desc: "Cómo le fue, cuando ya recibió la compra", d: { tipo: "opinion", auto: "opinion", asunto: "{nombre}, tu experiencia nos importa (de verdad) 🤎", preheader: "Nos ayuda a mejorar 💫" } },
     extranamos: { ic: "🌿", nombre: "Te extrañamos", desc: "Para quien hace meses que no compra", d: { tipo: "extranamos", auto: "inactivo", autoDias: 120, asunto: "Hace rato que no nos vemos, {nombre}", preheader: "Te mostramos lo nuevo de la tienda" } },
     blanco: { ic: "📝", nombre: "En blanco", desc: "Arrancar de cero", d: { tipo: "otro", asunto: "", preheader: "" } }
   };
-  var TIPO = { novedades: "Novedades", catalogo: "Catálogo", reposicion: "Reposición", reactivar: "Reactivar", oferta: "Oferta", gracias: "Gracias", extranamos: "Te extrañamos", carrito: "Carrito", primera: "Primera compra", opinion: "Opinión", seguimiento: "Seguimiento", otro: "Otro" };
+  var TIPO = { novedades: "Novedades", catalogo: "Catálogo", reposicion: "Reposición", reactivar: "Reactivar", oferta: "Oferta", gracias: "Gracias", extranamos: "Te extrañamos", carrito: "Carrito", primera: "Primera compra", opinion: "Opinión", seguimiento: "Seguimiento", visita: "Miró y no compró", otro: "Otro" };
   /* cuándo sale cada automático (hoy están todos apagados) */
   var REGLAS = {
     carrito: ["Sale entre 3 y 6 horas después de que alguien deja la compra sin terminar.", "Si compra antes, no sale.", "Como mucho uno cada 2 días por persona."],
+    visita: ["Sale 4 horas después de que alguien mira productos en la tienda y se va sin comprar.", "Solo a quien ya conocemos: entró desde un mail nuestro o dejó su mail en el pop-up.", "Si compró, si dejó un carrito o si ese día ya recibió otro mail nuestro, no sale.", "Entre las 9 y las 21 h, y como mucho uno por semana por persona."],
     primera: ["Sale 15 minutos después de que se paga la compra.", "Solo si es la primera compra de esa persona."],
     seguimiento: ["Sale media hora después de que la venta web queda ENVIADA en el tablero y tiene cargado el código de seguimiento.", "Uno solo por venta, entre las 8 y las 21 h.", "Si el nombre de la guía no coincide con el de la venta, no sale: a esa persona avisale por WhatsApp."],
     opinion: ["Sale cuando pasaron 15 días del pago y hace una semana o más que la venta está ENVIADA en el tablero.", "No le llega a quien marcaste “Reclamó” en Pedir reseñas, ni a quien ya le pediste o ya respondió.", "Entre las 10 y las 20 h, y como mucho uno cada 2 meses por persona."],
@@ -749,7 +751,7 @@
   }
   function mailTexto(d, c){
     var B = visibles(bloquesDe(d)), tx = [];
-    B.forEach(function(b){ if (b.t === "titulo") tx.push(fechaTxt(reemplazar((b.a || "") + " " + (b.b || ""), c))); else if (b.t === "texto" || b.t === "frase") tx.push(reemplazar(b.txt, c)); else if (b.t === "pedido") tx.push((b.tit || "") + (d.tipo === "primera" && c && c.pedido ? " (N° " + c.pedido + ")" : "") + ":\n" + (c && c.lista || (b.ej || []).map(function(p){ return "- " + (+p.cant || 1) + " x " + p.nombre; }).join("\n"))); else if (b.t === "guia") tx.push((b.tit || "Código de seguimiento") + ": " + (c && c.guia || "999012345678") + " (" + (c && c.transporte || "Vía Cargo") + ")"); else if (b.t === "botones" && b.b1) tx.push(reemplazar(b.b1, c) + ": " + (b.l1 || WEB)); });
+    B.forEach(function(b){ if (b.t === "titulo") tx.push(fechaTxt(reemplazar((b.a || "") + " " + (b.b || ""), c))); else if (b.t === "texto" || b.t === "frase") tx.push(reemplazar(b.txt, c)); else if (b.t === "pedido") tx.push((b.tit || "") + (d.tipo === "primera" && c && c.pedido ? " (N° " + c.pedido + ")" : "") + ":\n" + (c && c.lista || (b.ej || []).map(function(p){ return "- " + (d.tipo === "visita" ? "" : (+p.cant || 1) + " x ") + p.nombre; }).join("\n"))); else if (b.t === "guia") tx.push((b.tit || "Código de seguimiento") + ": " + (c && c.guia || "999012345678") + " (" + (c && c.transporte || "Vía Cargo") + ")"); else if (b.t === "botones" && b.b1) tx.push(reemplazar(b.b1, c) + ": " + (b.l1 || WEB)); });
     tx.push(d.bajaLink ? "No querés recibir más mails? Entrá acá: " + d.bajaLink : "No querés recibir más mails? Respondé este mail y te damos de baja.");
     return tx.filter(Boolean).join("\n\n").split("{carrito}").join(c && c.carrito || TIENDA).split("{seguir}").join(c && c.seguir || "https://viacargo.com.ar/seguimiento-de-envio/");
   }
@@ -795,6 +797,15 @@
       { t: "texto", txt: "Gracias por elegirnos! Cualquier cosa, estamos para ayudarte.", al: "centro", tam: 14 },
       { t: "botones", b1: "Escribinos por WhatsApp", l1: WA, b2: "", l2: "", al: "centro", bs: "linea" },
       { t: "pie" }];
+    if (d.tipo === "visita") return [L,
+      { t: "banner", foto: fotoAuto("visita"), lg: "menu", ancho: 100, al: "centro", pie: "", link: TIENDA, auto: false, tc: "claro", tt: "¿Seguís pensando?", ds: "Lo que miraste te está esperando." },
+      { t: "texto", txt: "Hola {nombre}! Elegir con calma también está bien. Te dejamos a mano lo que estuviste mirando.", al: "izq", tam: 15 },
+      { t: "pedido", tit: "Lo que miraste" },
+      { t: "botones", b1: "Volver a la tienda", l1: TIENDA, b2: "", l2: "", al: "centro", bs: "redondo" },
+      { t: "texto", txt: "Tuviste alguna duda? Somos Pau y Euge, estamos para ayudarte.", al: "centro", tam: 14 },
+      { t: "botones", b1: "Escribinos por WhatsApp", l1: WA, b2: "", l2: "", al: "centro", bs: "linea" },
+      { t: "productos", tit: "También te pueden gustar", items: [], auto: true, num: false },
+      { t: "pie" }];
     if (d.tipo === "carrito") return [L,
       { t: "banner", foto: fotoAuto("carrito"), lg: "menu", ancho: 100, al: "centro", pie: "", link: "{carrito}", auto: false, tc: "claro", tt: "Tus productos te están esperando", ds: "Guardamos tu carrito para que termines de darle vida a tu refugio." },
       { t: "pedido", tit: "Tu carrito" },
@@ -817,7 +828,7 @@
       { t: "pie" }];
   }
   function predetMin(d){
-    if (d.tipo === "carrito" || d.tipo === "primera" || d.tipo === "opinion" || d.tipo === "seguimiento") return predetAuto(d);
+    if (d.tipo === "carrito" || d.tipo === "primera" || d.tipo === "opinion" || d.tipo === "seguimiento" || d.tipo === "visita") return predetAuto(d);
     var m = MIN0[d.tipo] || MIN0.otro, B = [
       { t: "logo", al: "izq", sub: "Tienda online\n{Mes} {año}" },
       { t: "banner", foto: "", ancho: 64, al: "centro", pie: "", link: TIENDA },
@@ -940,7 +951,8 @@
         var PD = ((c && c.items && c.items.length ? c.items : b.ej) || []).filter(function(p){ return p && p.nombre; }); if (!PD.length) return;
         o.push('<!--PEDIDO--><tr><td class="px" style="padding:26px ' + PX + 'px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td colspan="2" align="left" style="border-bottom:1px solid ' + E.tinta + ';padding:0 0 9px;' + F + 'font-size:10px;letter-spacing:2.2px;text-transform:uppercase;font-weight:600;color:' + E.tinta + '">' + T(b.tit) + '</td><td align="right" style="border-bottom:1px solid ' + E.tinta + ';padding:0 0 9px;' + F + 'font-size:10px;letter-spacing:1.6px;color:' + E.texto + ';white-space:nowrap">' + (d.tipo === "primera" ? "N° " + esc(c && c.pedido || "1234") : "") + '</td></tr>');
         PD.forEach(function(p){ if (d.tipo === "opinion" || d.tipo === "seguimiento") p = Object.assign({}, p, { precio: "" });
-          o.push('<!--ITEM--><tr><td width="92" valign="middle" style="width:92px;padding:14px 0;border-bottom:1px solid ' + E.linea + '"><img src="' + esc(p.foto) + '" width="76" height="92" alt="' + esc(p.nombre) + '" style="width:76px;height:92px;object-fit:cover;display:block;background:' + E.linea + '"></td><td valign="middle" style="padding:14px 8px 14px 0;border-bottom:1px solid ' + E.linea + ';' + F + 'font-size:15px;line-height:1.35;font-weight:400;color:' + E.tinta + '">' + esc(p.nombre) + '<br><span style="font-size:12.5px;color:' + E.texto + '">' + (p.cantTxt || (+p.cant || 1) + ((+p.cant || 1) === 1 ? ' unidad' : ' unidades')) + '</span></td><td align="right" valign="middle" style="padding:14px 0;border-bottom:1px solid ' + E.linea + ';' + F + 'font-size:14px;color:' + E.tinta + ';white-space:nowrap">' + esc(p.precio || "") + (p.precio && +p.cant > 1 ? ' <span style="font-size:11.5px;color:' + E.texto + '">c/u</span>' : '') + '</td></tr><!--/ITEM-->');
+          var vi = d.tipo === "visita", A = vi ? '<a href="' + esc(p.link || TIENDA) + '" style="color:' + E.tinta + ';text-decoration:none">' : "", Z = vi ? "</a>" : "";
+          o.push('<!--ITEM--><tr><td width="92" valign="middle" style="width:92px;padding:14px 0;border-bottom:1px solid ' + E.linea + '">' + A + '<img src="' + esc(p.foto) + '" width="76" height="92" alt="' + esc(p.nombre) + '" style="width:76px;height:92px;object-fit:cover;display:block;background:' + E.linea + '">' + Z + '</td><td valign="middle" style="padding:14px 8px 14px 0;border-bottom:1px solid ' + E.linea + ';' + F + 'font-size:15px;line-height:1.35;font-weight:400;color:' + E.tinta + '">' + A + esc(p.nombre) + '<br><span style="font-size:12.5px;color:' + E.texto + (vi ? ';text-decoration:underline' : '') + '">' + (vi ? "Ver producto" : p.cantTxt || (+p.cant || 1) + ((+p.cant || 1) === 1 ? ' unidad' : ' unidades')) + '</span>' + Z + '</td><td align="right" valign="middle" style="padding:14px 0;border-bottom:1px solid ' + E.linea + ';' + F + 'font-size:14px;color:' + E.tinta + ';white-space:nowrap">' + esc(p.precio || "") + (p.precio && +p.cant > 1 ? ' <span style="font-size:11.5px;color:' + E.texto + '">c/u</span>' : '') + '</td></tr><!--/ITEM-->');
         });
         o.push('</table></td></tr><!--/PEDIDO-->');
       } else if (b.t === "frase"){
@@ -1317,7 +1329,7 @@
       } else if (b.t === "guia"){
         bd.append(txt("Título", b, "tit", false), h("p", "q-hint", "El código y el transporte se completan solos con los de cada persona. Lo que ves ahora es un ejemplo."));
       } else if (b.t === "pedido"){
-        bd.append(txt("Título", b, "tit", false), h("p", "q-hint", "Acá van la foto, el nombre, la cantidad y el precio de lo que eligió cada persona. Lo que ves ahora es un ejemplo."));
+        bd.append(txt("Título", b, "tit", false), h("p", "q-hint", d.tipo === "visita" ? "Acá van hasta 3 productos que miró cada persona, con su precio y el link. Lo que ves ahora es un ejemplo." : "Acá van la foto, el nombre, la cantidad y el precio de lo que eligió cada persona. Lo que ves ahora es un ejemplo."));
       } else if (b.t === "espacio"){
         var l2 = h("label", null, "Alto: " + (b.alto || 24) + " px"), rg2 = h("input"); rg2.type = "range"; rg2.min = 4; rg2.max = 120; rg2.step = 4; rg2.value = b.alto || 24;
         rg2.oninput = function(){ b.alto = +rg2.value; l2.firstChild.textContent = "Alto: " + rg2.value + " px"; cambio(); }; l2.append(rg2); bd.append(l2);
@@ -1374,7 +1386,7 @@
         if (!L.length) return;
         var def = porDefecto(L, d.tipo), cambiado = false;
         d.bloques.forEach(function(b){
-          if (b.t === "pedido" && !(b.ej || []).length){ b.ej = L.filter(function(p){ return p.stock !== 0 && /^(colgante|velador)/i.test(p.nombre) && !/preventa/i.test(p.nombre) && !def.some(function(x){ return x.id === p.id || x.nombre === p.nombre; }); }).slice(0, 2).map(function(p, i){ return { nombre: p.nombre, foto: p.foto, precio: String(p.precio || "").replace(/^Desde /, ""), cant: i + 1 }; }); cambiado = true; }
+          if (b.t === "pedido" && !(b.ej || []).length){ b.ej = L.filter(function(p){ return p.stock !== 0 && /^(colgante|velador)/i.test(p.nombre) && !/preventa/i.test(p.nombre) && !def.some(function(x){ return x.id === p.id || x.nombre === p.nombre; }); }).slice(0, 2).map(function(p, i){ return { nombre: p.nombre, foto: p.foto, precio: String(p.precio || "").replace(/^Desde /, ""), cant: d.tipo === "visita" ? 1 : i + 1, link: p.link }; }); cambiado = true; }
           else if (b.t === "productos" && b.auto && !(b.items || []).length){ b.items = clon(def); b.auto = false; cambiado = true; if (b._pintar) b._pintar(); }
           else if (b.t === "banner" && !b.foto && b.auto !== false){
             var p = L.filter(function(x){ return x.id === (def[0] || {}).id; })[0] || L[0];
@@ -1667,13 +1679,14 @@
   function plantillaAuto(d){
     var x = clon(d); x.bajaLink = "{{BAJA}}";
     x.bloques.forEach(function(b){ if (b.t === "productos") (b.items || []).forEach(function(p){ if (p.tag === "Oferta") p.tag = ""; if (p.pm && /^\d+$/.test(p.id || "")){ p.pm = "p"; p.antes = ""; p.precio = "ZZP" + p.id + "ZZ"; } }); });
-    var base = { items: [{ nombre: "ZZPRODZZ", foto: "ZZFOTOZZ", precio: "ZZPRECIOZZ", cantTxt: "ZZCANTZZ" }], pedido: "ZZPEDIDOZZ", carrito: "ZZCARRITOZZ", lista: "ZZLISTAZZ", guia: "ZZGUIAZZ", transporte: "ZZTRANSPORTEZZ", seguir: "ZZSEGUIRZZ" };
+    var base = { items: [{ nombre: "ZZPRODZZ", foto: "ZZFOTOZZ", precio: "ZZPRECIOZZ", cantTxt: "ZZCANTZZ", link: "ZZLINKZZ" }], pedido: "ZZPEDIDOZZ", carrito: "ZZCARRITOZZ", lista: "ZZLISTAZZ", guia: "ZZGUIAZZ", transporte: "ZZTRANSPORTEZZ", seguir: "ZZSEGUIRZZ" };
     function una(n){ var c = Object.assign({ nombre: "", cont: n }, base), z = function(s){ return s.split("Zznombrezz").join("ZZNOMBREZZ"); }; return { asunto: z(mayus(reemplazar(x.asunto, c))), html: z(mailHTML(x, c)), texto: z(mailTexto(x, c)) }; }
     function mayus(s){ return s.replace(/^([¡¿]?)([a-záéíóúñ])/, function(_, a, l){ return a + l.toUpperCase(); }); }
     MESFIJO = "ZZMESZZ"; try { return { con: una("Zznombrezz"), sin: una("") }; } finally { MESFIJO = ""; }
   }
   function cuentaAuto(tipo){ /* solo cuenta: no manda nada */
     var p = h("p", "q-hint", "Mirando la tienda…"); p.style.fontWeight = "500";
+    if (tipo === "visita"){ p.textContent = "Apagado no anota las visitas de nadie: empieza a hacerlo cuando lo encendés."; return p; }
     if (!ESTMAIL || ESTMAIL.modo !== "listo"){ p.textContent = ""; return p; }
     SB().functions.invoke("automaticos", { body: { accion: "revisar", tipo: tipo } }).then(function(r){
       var x = r.data || {}; if (r.error || x.modo !== "listo") throw new Error("x");
@@ -1687,6 +1700,7 @@
     if (!B.some(function(b){ return b.t === "pie"; })) return "Falta el pie con el link de baja";
     if (B.some(function(b){ return b.t === "banner" && b.foto && (logoEnFoto(b) || conTexto(b)) && b.lgDe !== claveTapa(b); })) return "La foto se está terminando de preparar. Probá en unos segundos";
     if (d.auto === "carrito" && mailHTML(d, { carrito: "ZZCARRITOZZ" }).indexOf("ZZCARRITOZZ") < 0) return "Falta el botón que lleva al carrito";
+    if (d.auto === "visita" && mailHTML(d, { items: [{ nombre: "x", link: "ZZLINKZZ" }] }).indexOf("ZZLINKZZ") < 0) return "Falta la parte con lo que miró cada persona";
     if (d.auto === "seguimiento"){ var hs = mailHTML(d, { guia: "ZZGUIAZZ", seguir: "ZZSEGUIRZZ" }); if (hs.indexOf("ZZGUIAZZ") < 0 || hs.indexOf("ZZSEGUIRZZ") < 0) return "Falta el código o el botón para seguir el envío"; }
     return "";
   }
@@ -1702,7 +1716,7 @@
     if (!AUT || !AUT[d.auto]){ toast("Este automático todavía no se puede encender"); return Promise.resolve(false); }
     var f = faltaAuto(d) || (puedeEnviar() ? "" : textoEstado()); if (f){ toast(f); return Promise.resolve(false); }
     var otro = AUT[d.auto].encendido;
-    return preguntar("¿Lo encendemos?", (REGLAS[d.auto] || []).concat([d.auto === "seguimiento" ? "Empieza a contar desde ahora: a los pedidos que ya salieron no les llega nada." : d.auto === "opinion" ? "Empieza por las compras que cumplen 15 días de ahora en adelante." : "Empieza a contar desde ahora: a los carritos y compras de antes no les llega nada.", d.auto === "seguimiento" ? "Tienda Nube también manda su “Confirmación de envío” cuando se marca despachado: pueden recibir los dos." : "Antes apagá el mismo automático en Perfit, así nadie lo recibe dos veces.", otro ? "Reemplaza al que está encendido hoy." : "", ESTMAIL.modo === "prueba" ? "Tablero de prueba: no sale ningún mail de verdad." : "Sale solo desde hola@nervodesign.com."]).filter(Boolean), [["Sí, encender", 1, "q-pri"], ["Todavía no", null]]).then(function(si){
+    return preguntar("¿Lo encendemos?", (REGLAS[d.auto] || []).concat([d.auto === "visita" ? "Antes hay que sumar un código en Tienda Nube. Sin eso, no le llega a nadie." : d.auto === "seguimiento" ? "Empieza a contar desde ahora: a los pedidos que ya salieron no les llega nada." : d.auto === "opinion" ? "Empieza por las compras que cumplen 15 días de ahora en adelante." : "Empieza a contar desde ahora: a los carritos y compras de antes no les llega nada.", d.auto === "seguimiento" ? "Tienda Nube también manda su “Confirmación de envío” cuando se marca despachado: pueden recibir los dos." : "Antes apagá el mismo automático en Perfit, así nadie lo recibe dos veces.", otro ? "Reemplaza al que está encendido hoy." : "", ESTMAIL.modo === "prueba" ? "Tablero de prueba: no sale ningún mail de verdad." : "Sale solo desde hola@nervodesign.com."]).filter(Boolean), [["Sí, encender", 1, "q-pri"], ["Todavía no", null]]).then(function(si){
       if (!si) return false;
       return guardar(row).then(function(){ return subirAuto(row, { encendido: true }); }).then(function(){ toast("Encendido"); return true; });
     });
