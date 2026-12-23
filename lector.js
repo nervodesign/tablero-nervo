@@ -27,8 +27,9 @@
     ["envio", /^\s*(env[ií]o|v[ií]a\s*cargo|andreani|correo|oca)\b/i],
     ["pago", /^\s*(pago|pagu[eé]|pagamos|pag[oó]|compra|compr[eé])(?![a-záéíóúñ])/i]
   ];
-  function leerTexto(t){
+  function leerTexto(t, lista){
     var r = { falta: [] }, s = String(t || "").trim(); if (!s) return r;
+    var np = numPre(s, lista); if (np){ r.presupuesto = np; s = s.replace(RX_PRE.test(s) ? RX_PRE : /\d{4,6}/, "presupuesto"); }
     /* "Euge pagó…", "Pau cobró…": quién va primero, la acción después */
     var pre = s.match(/^\s*(euge|eugenia|pau|paula|pali)\s+(?=(pag|cobr|compr|vend|transf|deposit|gast|abon|sueld))/i);
     if (pre){ r.por = quien(pre[1]); s = s.slice(pre[0].length); }
@@ -36,12 +37,13 @@
     if (!r.tipo && /v[ií]a\s*cargo|andreani|etiqueta/i.test(s)) r.tipo = "envio";
     var por = s.match(/\b(?:por|pag[oó]|cobr[oó]|entr[oó]\s+a|a\s+cuenta\s+de)\s+(euge|eugenia|pau|paula|pali)\b/i);
     if (por) r.por = quien(por[1]);
-    var m = s.match(/\$\s*([\d.,]+)/) || s.match(/\b(\d{1,3}(?:\.\d{3})+(?:,\d+)?)\b/) || s.match(/\b(\d{4,9})\b/);
+    var sn = s.replace(/#\s*\d{2,6}\b/g, " "); /* "#1611" es un número de venta, no plata */
+    var m = sn.match(/\$\s*([\d.,]+)/) || sn.match(/\b(\d{1,3}(?:\.\d{3})+(?:,\d+)?)\b/) || sn.match(/\b(\d{4,9})\b/);
     if (m) r.monto = numAR(m[1]);
     if (/efectivo|eftvo/i.test(s)) r.medio = "efectivo"; else if (/tarjeta|cr[eé]dito|d[eé]bito/i.test(s)) r.medio = "tarjeta";
     else if (/transf/i.test(s)) r.medio = "transferencia"; else if (/mercado\s*pago|\bmp\b/i.test(s)) r.medio = "mercado pago";
     if (/no\s+factur/i.test(s)) r.factura = "no"; else if (/factur/i.test(s)) r.factura = "si";
-    var pres = s.match(/presupuesto\s*(?:n[°º.]?|#)?\s*(\d+)|#\s*(\d{2,6})\b/i); if (pres) r.presupuesto = pres[1] || pres[2];
+    var pres = s.match(/presupuesto\s*(?:n[°º.]?|#)?\s*(\d+)|#\s*(\d{2,6})\b/i); if (pres && !r.presupuesto) r.presupuesto = pres[1] || pres[2];
     /* contraparte: lo que queda en la primera línea sin la palabra clave, el monto y el "por X" */
     /* "por lámparas" = el concepto (si no es "por Euge/Pau") */
     var porC = s.split(/\n/)[0].match(/\bpor\s+(?!(?:euge|eugenia|pau|paula|pali)\b)([a-záéíóúñü][a-záéíóúñü\s]*?)\s*(?=$|,|\.|\d|\$|\b(?:en\s+)?(?:efectivo|transf\w*|tarjeta|mercado\s*pago|mp)\b)/i);
@@ -94,12 +96,61 @@
     var n = T.match(/presupuesto\s*(?:n[°º.]?|#|nro\.?)?\s*(\d{1,6})/i) || T.match(/\bN[°º]\s*(\d{1,6})/);
     if (n) r.presupuesto = n[1];
     var p = (lista || []).find(function(x){ return r.presupuesto && String(x.num).replace(/\D/g, "") === r.presupuesto; });
-    if (p){ r.contraparte = p.cliente || ""; r.monto = Number(p.total) || 0; r.tipo = /may/i.test(p.tipo || "") ? "mayorista" : (r.tipo || "mayorista"); }
+    if (p){ r.contraparte = J(p.cliente, {}).nombre || (typeof p.cliente === "string" && !/^\s*\{/.test(p.cliente) ? p.cliente : ""); r.monto = Number(p.total) || 0; r.tipo = /may/i.test(p.tipo || "") ? "mayorista" : (r.tipo || "mayorista"); }
     else {
       var t = T.match(/total\s*:?\s*\$?\s*([\d.,]+)/i); if (t) r.monto = numAR(t[1]);
     }
     return r;
   }
+
+  /* ---------- 3b. presupuestos por número: buscar el guardado y armar la venta para revisar ---------- */
+  var RX_PRE = /\bpresu(?:puesto)?s?\b\s*(?:n[°º.]?|nro\.?|n[uú]mero)?\s*[:#]?\s*(\d{3,6})(?![\d]|[.,]\d)/i, RX_SOLO = /^\s*#?\s*(\d{4,6})\s*(?:confirm\w*|aprob\w*|acept\w*)?\s*[.!]*\s*$/i;
+  function J(v, d){ if (v && typeof v === "object") return v; try { return JSON.parse(v) || d; } catch(e){ return d; } }
+  function listaPre(){ return (root.__nv && root.__nv.S && root.__nv.S.presupuestos) || []; }
+  function mismoNum(x, n){ return String(x.num || "").replace(/\D/g, "") === String(n); }
+  /* número de presupuesto en un texto. Un número suelto vale solo si ese presupuesto existe */
+  function numPre(t, lista){
+    var m = RX_PRE.exec(String(t || "")); if (m) return m[1];
+    m = RX_SOLO.exec(String(t || "")); return m && (lista || listaPre()).some(function(x){ return mismoNum(x, m[1]); }) ? m[1] : "";
+  }
+  function pesos(n){ return "$ " + Math.round(Number(n) || 0).toLocaleString("es-AR"); }
+  function normPre(x){ return Object.assign({}, x, { cliente: J(x.cliente, {}), items: J(x.items, []), conds: J(x.conds, {}) }); }
+  /* siempre el último guardado (la otra pudo cambiarlo recién); si no hay conexión, el que ya está en pantalla */
+  function traerPre(n){
+    var loc = function(){ return listaPre().filter(function(x){ return mismoNum(x, n); }).map(normPre); };
+    if (!root.__sb) return Promise.resolve(loc());
+    return Promise.resolve(root.__sb.from("registros").select("data").eq("tabla", "presupuestos").eq("borrado", false).eq("data->>num", String(n))).then(function(r){ return r.error ? loc() : (r.data || []).map(function(x){ return normPre(x.data || {}); }); }, loc);
+  }
+  /* ¿ya se preparó o aprobó una venta con este presupuesto? */
+  function usadoPre(p, menos){
+    return Promise.resolve(root.__sb.from("movimientos").select("id,msg_id,estado,cliente").eq("cliente->presu->>id", String(p.id)).neq("estado", "descartado")).then(function(r){ if (r.error) throw r.error; return (r.data || []).filter(function(x){ return x.msg_id !== menos; })[0] || null; });
+  }
+  function cuentas(p){
+    var c = p.conds || {}, sub = (p.items || []).reduce(function(a, i){ return a + (Number(i.p) || 0) * (Number(i.c) || 0) * (1 - (Number(i.d) || 0) / 100); }, 0);
+    var tot = Math.round(sub * (1 - (Number(c.dg) || 0) / 100)), dt = p.tipo === "minorista" ? Number(c.dt) || 0 : 0;
+    return { total: tot, dt: dt, transf: Math.round(sub * (1 - (Number(c.dg) || 0) / 100) * (1 - dt / 100)), sena: p.tipo === "minorista" ? 0 : Math.round(Number(c.senia) || 0), dg: Number(c.dg) || 0 };
+  }
+  /* o: { monto, medio, por, envio } = lo que se sabe del pago. Lo que no se sabe queda vacío para completar, nunca se inventa */
+  function armarPre(p, o){
+    o = o || {}; var c = p.cliente || {}, k = cuentas(p), its = (p.items || []).filter(function(i){ return String(i.n || "").trim() && Number(i.c) > 0; }), may = p.tipo !== "minorista";
+    var tr = /transf/i.test(o.medio || ""), monto = Number(o.monto) || 0, cob = monto || (tr ? k.transf : /tarjeta|mercado/i.test(o.medio || "") || !k.dt ? k.total : 0);
+    var nom = String(c.nombre || "").trim(), env = String(c.envio || "").trim(), ent = String((p.conds || {}).entrega || "").trim(), q = /^(euge|pau)$/.test(o.por || "") ? o.por : "";
+    var datos = [nom, c.cuit && "DNI: " + c.cuit, c.email && "Mail: " + c.email, c.tel && "Celular: " + c.tel, c.dir && "Dirección: " + c.dir].filter(Boolean).join("\n");
+    var menv = /v[ií]a\s*cargo/i.test(env) ? "Vía Cargo" : /andreani/i.test(env) ? "Andreani" : /buspack/i.test(env) ? "BUSPACK" : /sendbox/i.test(env) ? "Sendbox" : /retir/i.test(env) ? "Retira en Nervo" : "";
+    var ped = its.map(function(i){ return Number(i.c) + " " + String(i.n).trim(); }).join("\n"), obs = [env && "Envío: " + env, ent && "Entrega: " + ent].filter(Boolean).join("\n");
+    var sena = Math.min(monto, k.total);
+    return { tipo: "venta", signo: "ingreso", contraparte: nom, monto: may ? k.total : cob, presupuesto: String(p.num), cliente: { tipoV: may ? "may" : "min",
+      presu: { id: String(p.id), num: String(p.num), fecha: p.fecha || "", por: p.por || "", may: may, total: k.total, transf: k.transf, dt: k.dt, dg: k.dg, sena: k.sena, items: its.map(function(i){ return [Number(i.c), String(i.n).trim(), Math.round((Number(i.p) || 0) * Number(i.c) * (1 - (Number(i.d) || 0) / 100))]; }) },
+      may: { cliente: nom, pedido: ped, total: k.total, sena: may && sena ? sena : "", cobra: q },
+      venta: { num: "", fecha: "", cliente: nom, datos: datos, prods: JSON.stringify(its.map(function(i){ return String(i.n).trim(); })), cant: its.map(function(i){ return "[ ] " + Number(i.c); }).join("\n"), obs: obs,
+        cobrado: cob ? String(cob) : "", facturar: cob ? String(cob) : "", metodo: JSON.stringify(tr ? ["Transferencia / Depósito"] : /efect/i.test(o.medio || "") ? ["Efectivo"] : /mercado/i.test(o.medio || "") ? ["MERCADO PAGO"] : []),
+        cobro: JSON.stringify(q === "pau" ? ["PAU"] : q ? ["EUGE "] : []), pago: monto ? "Finalizado" : "", menv: menv, tipo: /sucursal/i.test(env) ? "Sucursal" : /domicilio/i.test(env) ? "Domicilio" : "", suc: "", fact: "" } } };
+  }
+  function resumenPre(p){
+    var k = cuentas(p), a = armarPre(p).cliente.presu;
+    return "🧾 Presupuesto " + p.num + " · " + (String((p.cliente || {}).nombre || "").trim() || "sin nombre") + "\n" + a.items.map(function(i){ return "• " + i[0] + " " + i[1] + " — " + pesos(i[2]); }).join("\n") + "\n" + (k.dg ? "Descuento general " + k.dg + "%\n" : "") + "Total " + pesos(k.total) + (k.dt ? "\nPor transferencia " + pesos(k.transf) + " (" + k.dt + "% menos)" : "") + (k.sena ? "\nSeña pedida " + pesos(k.sena) : "");
+  }
+  root.__nvPresu = { num: numPre, traer: traerPre, usado: usadoPre, armar: armarPre, cuentas: cuentas, resumen: resumenPre, pesos: pesos };
 
   /* ---------- 4. categoría aprendida del historial ---------- */
   var IDX = null, PALABRAS_VACIAS = /^(PAGO|PAGOS|POR|EUGE|PAU|PALI|VENTA|VENTAS|SENA|SUELDO|ENVIO|COMPRA|DESDE|MOVIMIENTOS|PARA|CON|DEL|LOS|LAS|UNA|UNO)$/;
@@ -185,15 +236,15 @@
 
   /* ---------- todo junto ---------- */
   function leer(m, presupuestos){
-    var r = leerTexto(m.texto); r.texto = m.texto || ""; r.leido = ["texto"];
+    var r = leerTexto(m.texto, presupuestos), dicho = { tipo: r.tipo, monto: r.monto, por: r.por, medio: r.medio }, conPre = !!numPre(m.texto, presupuestos); r.texto = m.texto || ""; r.leido = ["texto"];
     var adj = (m.adj || []).filter(function(a){ return a && a.id && /image|pdf/i.test((a.t || "") + " " + (a.n || "")); }).slice(0, 2);
     var cadena = Promise.resolve();
     adj.forEach(function(a){
       cadena = cadena.then(function(){ return archivo(a.id); }).then(function(url){
         if (/pdf/i.test(a.t || a.n || "") || /^data:application\/pdf/.test(url)){
-          return textoPdf(url).then(function(t){ var p = leerPresupuestoTexto(t, presupuestos); mezclar(r, p); r.leido.push("pdf"); });
+          return textoPdf(url).then(function(t){ var p = leerPresupuestoTexto(t, presupuestos); if (p.presupuesto && /nervo/i.test(t)) conPre = true; mezclar(r, p); r.leido.push("pdf"); });
         }
-        return ocr(url).then(function(t){ var c = leerComprobante(t); r.comprobante = { de: c.de, para: c.para }; mezclar(r, c); r.leido.push("comprobante"); });
+        return ocr(url).then(function(t){ var c = leerComprobante(t); r.comprobante = { de: c.de, para: c.para, monto: c.monto }; mezclar(r, c); r.leido.push("comprobante"); });
       }).catch(function(e){ r.errores = (r.errores || []).concat(String(e && e.message || e).slice(0, 120)); });
     });
     return cadena.then(function(){
@@ -205,8 +256,23 @@
       if (!r.monto) r.falta.push("monto");
       if (!r.por) r.falta.push("a quién se carga");
       if (!r.cat) r.falta.push("categoría");
-      return r;
+      return conPre && r.presupuesto ? conPresupuesto(m, r, dicho) : r;
     });
+  }
+  /* el mensaje nombra un presupuesto nuestro: queda la venta armada (si ya se había armado, queda como un cobro más) */
+  function conPresupuesto(m, r, dicho){
+    if (/^(sueldo|envio)$/.test(dicho.tipo || "") || (dicho.tipo === "pago" && !/^\s*\/?\s*pag\S*\s+(?:(?:el|del)\s+)?presu/i.test(m.texto || ""))) return r;
+    return traerPre(r.presupuesto).then(function(L){
+      if (L.length !== 1){ r.falta.unshift(L.length ? "hay " + L.length + " presupuestos con el número " + r.presupuesto + ": preguntale a Luci" : "no encontré el presupuesto " + r.presupuesto); return r; }
+      var p = L[0], cb = r.comprobante || {}, por = dicho.por || quien(cb.para);
+      r.contraparte = p.cliente.nombre || r.contraparte; r.signo = "ingreso"; if (por){ r.por = por; r.cuenta = por; }
+      if (dicho.tipo === "sena" && p.tipo === "minorista") return r;
+      return usadoPre(p, m.id).then(function(u){
+        if (u){ if (!/^(venta|mayorista|sena)$/.test(r.tipo)) r.tipo = p.tipo === "minorista" ? "venta" : "mayorista"; if (r.tipo === "venta") r.tipo = "otro"; r.concepto = "Presupuesto " + p.num + " (la venta ya estaba armada)"; return r; }
+        var a = armarPre(p, { monto: dicho.monto || cb.monto, medio: r.medio || (cb.monto ? "transferencia" : ""), por: por });
+        ["tipo", "contraparte", "monto", "cliente", "presupuesto"].forEach(function(k){ r[k] = a[k]; }); r.concepto = ""; r.falta = []; r.cat = catDe(r); return r;
+      });
+    }).catch(function(e){ r.falta.unshift("no pude leer el presupuesto " + r.presupuesto); return r; });
   }
   /* el texto manda sobre el comprobante, salvo campos vacíos */
   function mezclar(r, x){ for (var k in x) if (x[k] && !r[k]) r[k] = x[k]; if (x.cuenta) r.cuenta = x.cuenta; }

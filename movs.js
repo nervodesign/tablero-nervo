@@ -128,7 +128,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
           return guardar(x, { tipo: tipoDe(res.tipo)[0], cat: catLimpia(res.cat), signo: /^(ingreso|egreso)$/.test(res.signo) ? res.signo : null, monto: Number(res.monto) || null,
             fecha: /^\d{4}-\d{2}-\d{2}$/.test(res.fecha || "") ? res.fecha : null, por: /^(euge|pau)$/.test(res.por) ? res.por : null, cuenta: /^(euge|pau)$/.test(res.cuenta) ? res.cuenta : null,
             contraparte: res.contraparte || null, concepto: res.concepto || null, medio: res.medio || null, presupuesto: res.presupuesto || null,
-            cliente: res.datos ? { datos: res.datos } : null, falta: res.falta || [], ia: { lector: res.leido, errores: res.errores || null }, estado: "pendiente" }).then(function(){
+            cliente: res.cliente || (res.datos ? { datos: res.datos } : null), falta: res.falta || [], ia: { lector: res.leido, errores: res.errores || null }, estado: "pendiente" }).then(function(){
             /* solo si quedó sin monto o sin dueño y hay un archivo, pedimos ayuda a la IA (si está saturada, no pasa nada) */
             if ((!x.monto || !x.por) && (m.adj || []).length) ayudaIA(x, m);
             if (res.nota) aplicarNota(x, res.nota);
@@ -200,6 +200,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     if (/^web-/.test(r.msg_id || "")){ var wr = baseMin().find(function(x){ return "web-" + x.id === r.msg_id; }); return wr && !/REVISAR/i.test(wr.env || "") ? ["✓ Venta web revisada", "ok"] : ["● Venta web · para revisar en Movimientos", "pen"]; }
     if (r.estado === "procesando") return ["⏳ Leyendo…", "lee"];
     if (r.estado === "descartado") return ["✖ Descartado", "des"];
+    if (r.cliente && r.cliente.presu && r.estado === "pendiente") return ["🧾 Presupuesto " + r.cliente.presu.num + " · venta lista para revisar", "pen"];
     var t = tipoDe(r.tipo)[1] + (r.monto ? " · " + plata(r.monto) : "") + " · " + (NOM[r.por] || "❓");
     return r.estado === "aprobado" ? ["✓ Aprobado · " + t, "ok"] : ["● Pendiente · " + t, "pen"];
   }
@@ -628,6 +629,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
           if (wa.menv) v.menv = wa.menv; if (wa.tipo) v.tipo = wa.tipo;
           if (!m.medio) v.metodo = JSON.stringify(["Transferencia / Depósito"]);
         } }
+      if (!v.fecha && m.cliente && m.cliente.presu) v.fecha = m.fecha || diaDe(m.msg_at || m.creado);
       return { src: "chat", id: "c" + m.id, row: v, mov: m };
     });
     return w.concat(ch).sort(function(a, b){ return String(a.row.fecha || "").localeCompare(String(b.row.fecha || "")) || String(a.row.num || "").localeCompare(String(b.row.num || ""), "es", { numeric: true }); });
@@ -832,8 +834,33 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     if (it.src !== "web" && tipoVentaDe(it) === "may") return filaMayorista(it);
     var row = filaVenta0(it);
     if (it.src === "web") return row;
+    var tp = tiraPresu(it); if (tp) row.prepend(tp);
     row.prepend(switchTipo(it));
     return row;
+  }
+  /* venta armada desde un presupuesto: qué se presupuestó, con precios, y el total según cómo pagó */
+  function tiraPresu(it){
+    var p = it.mov && it.mov.cliente && it.mov.cliente.presu; if (!p) return null;
+    if (!document.getElementById("nvpre-css")){ var st = h("style"); st.id = "nvpre-css"; var P = "html:not(#a):not(#b):not(#c):not(#d):not(#e) body .nvpre";
+      st.textContent = P + "{display:block!important;margin:10px!important;padding:12px 14px!important;background:#FBF7F3!important;border:1px solid #EFE5DC!important;border-radius:12px!important;font-size:13.5px!important;line-height:1.4!important;color:#2B201C!important;max-width:560px;box-sizing:border-box;white-space:normal!important}" +
+        P + " b{font-weight:600!important}" + P + " small{display:block;font-size:12px!important;color:#8D827C!important}" + P + " .l{display:flex!important;justify-content:space-between;gap:14px;padding:5px 0;border-top:1px solid #F1EAE4}" + P + " .l span:last-child{white-space:nowrap}" + P + " .its{margin:8px 0 4px}" +
+        P + " .op{display:flex!important;flex-wrap:wrap;gap:8px;margin-top:8px}" + P + " .op button{min-height:40px!important;padding:6px 14px!important;border-radius:999px!important;border:1px solid #E1D5CB!important;background:#fff!important;color:#2B201C!important;font:inherit!important;font-size:13px!important;cursor:pointer}" + P + " .op button.on{background:#2B201C!important;border-color:#2B201C!important;color:#fff!important}" + P + " .av{margin-top:8px;color:#8E3C5E!important}";
+      document.head.appendChild(st); }
+    var $ = function(n){ return "$ " + plataN(n); }, w = h("div", "nvpre"); w.append(h("b", null, "🧾 Presupuesto " + p.num), h("small", null, [p.fecha ? p.fecha.split("-").reverse().join("/") : "", p.por ? "lo hizo " + (NOM[p.por] || p.por) : ""].filter(Boolean).join(" · ")));
+    var g = h("div", "its"); (p.items || []).forEach(function(i){ var l = h("div", "l"); l.append(h("span", null, i[0] + " × " + i[1]), h("span", null, $(i[2]))); g.append(l); });
+    if (p.dg){ var ld = h("div", "l"); ld.append(h("span", null, "Descuento general"), h("span", null, "−" + p.dg + "%")); g.append(ld); }
+    var lt = h("div", "l"); lt.append(h("b", null, "Total"), h("b", null, $(p.total))); g.append(lt); w.append(g);
+    if (tipoVentaDe(it) === "may"){ if (p.sena) w.append(h("small", null, "Seña pedida: " + $(p.sena) + (Number((it.mov.cliente.may || {}).sena) ? "" : ". Cargala abajo cuando entre."))); return w; }
+    var cob = Number(it.row.cobrado) || 0;
+    if (p.dt){
+      w.append(h("small", null, cob ? "Total según cómo pagó:" : "¿Cómo pagó? Tocá una y se completa el total:"));
+      var op = h("div", "op"); [["Transferencia " + $(p.transf), p.transf, 1], ["Lista o tarjeta " + $(p.total), p.total, 0]].forEach(function(o){
+        var b = h("button", cob === o[1] ? "on" : "", o[0]); b.type = "button";
+        b.onclick = function(){ var c = { cobrado: String(o[1]), facturar: String(o[1]) }, tr = /TRANSF/i.test(arr(it.row.metodo).join("")); if (o[2]) c.metodo = JSON.stringify(["Transferencia / Depósito"]); else if (tr) c.metodo = "[]"; guardarVenta(it, c); pintar(); };
+        op.append(b); }); w.append(op);
+    }
+    if (cob && Math.abs(cob - p.total) > 1 && Math.abs(cob - p.transf) > 1) w.append(h("div", "av", "Ojo: lo cobrado (" + $(cob) + ") no coincide con el presupuesto."));
+    return w;
   }
   function switchTipo(it){
     var sw = h("div", "nvmay-sw"), act = tipoVentaDe(it);
@@ -956,7 +983,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     var des = h("button", "nvvm-des", "Descartar"); des.type = "button"; des.title = "Saca esta venta de la lista para revisar";
     var ok = h("button", "nvvm-ok", "✓ Aprobar como mayorista"); ok.type = "button";
     bts.append(des, ok); pie.append(msg, bts);
-    w.append(cab, cuerpo, pie);
+    var tp = tiraPresu(it); w.append(cab); if (tp) w.append(tp); w.append(cuerpo, pie);
     var kD = "may" + it.id;
     if (DESC_OK[kD] && Date.now() - DESC_OK[kD] < 4000){ des.classList.add("seguro"); des.textContent = "¿Seguro? Tocá de nuevo"; }
     des.onclick = function(){
@@ -1890,6 +1917,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
         if (res.medio) up.medio = res.medio;
         if (/^\d{4}-\d{2}-\d{2}$/.test(res.fecha || "")) up.fecha = res.fecha;
         if (res.datos) up.cliente = Object.assign({}, cm, { datos: res.datos });
+        if (res.cliente && !(cm.presu && cm.presu.id === res.cliente.presu.id)) up.cliente = Object.assign({}, cm, res.cliente); /* si ya la estaban completando, no se pisa */
         return SB().from("movimientos").update(up).eq("id", row.id).then(function(x){ if (x && x.error) aviso("No se pudo actualizar el movimiento: " + x.error.message); else aviso("Movimiento actualizado con el mensaje editado ✓"); });
       });
     });
@@ -1904,7 +1932,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
         tipo: T.indexOf(res.tipo) >= 0 ? res.tipo : "otro", cat: res.cat || null, signo: /^(ingreso|egreso)$/.test(res.signo) ? res.signo : null, monto: Number(res.monto) || null,
         fecha: /^\d{4}-\d{2}-\d{2}$/.test(res.fecha || "") ? res.fecha : new Date(Number(m.creado) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10),
         por: /^(euge|pau)$/.test(res.por) ? res.por : null, cuenta: /^(euge|pau)$/.test(res.cuenta) ? res.cuenta : null,
-        contraparte: res.contraparte || null, concepto: res.concepto || null, medio: res.medio || null, falta: res.falta || [], ia: { lector: res.leido || null, aMano: true } });
+        contraparte: res.contraparte || null, concepto: res.concepto || null, medio: res.medio || null, presupuesto: res.presupuesto || null, cliente: res.cliente || null, falta: res.falta || [], ia: { lector: res.leido || null, aMano: true } });
     }).then(function(r){
       if (r && r.error && !/duplicate|23505/i.test(r.error.message + r.error.code)){ btn.disabled = false; btn.textContent = "+ Cargar"; alert("No se pudo: " + r.error.message); return; }
       ULTR = 0; cargarRows(); btn.textContent = "Listo: quedó en Movimientos para revisar";

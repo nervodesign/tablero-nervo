@@ -1588,6 +1588,7 @@
 
   /* ---- comandos ---- */
   var AYUDA = "Esto es lo que entiendo 👇\n" +
+    "• presupuesto 2912 → lo leo y te dejo la venta preparada para aprobar\n" +
     "• /ver aurora · /ver iris · /ver toscana 65 → te cuento todo\n" +
     "• /pedido aurora 8 arezzo, 6 poli → pedido nuevo\n" +
     "• /pedido Hikari Studio: 3 Ensui D70 $344.700 → si el proveedor no existe, lo creo\n" +
@@ -1617,7 +1618,43 @@
     });
   }
   function stockId(id){ return (ST().stock || []).find(function(s){ return s.id === id; }); }
+  /* ---------- presupuesto confirmado: con el número, Luci lo lee y deja la venta preparada en Movimientos ---------- */
+  function luPresu(n, t){
+    LC.tip = true; lcPintar();
+    return window.__nvPresu.traer(n).then(function(L){
+      LC.tip = false;
+      if (!L.length) return luci("No encontré el presupuesto " + n + " 🙈 Fijate el número en Presupuestos → Historial.");
+      if (L.length > 1) return luci("Hay " + L.length + " presupuestos con el número " + n + ". ¿Cuál es?", { tipo: "elegir", cmd: "presu", base: { n: n, t: t }, ops: L.map(function(p){ return [String(p.id), (p.cliente.nombre || "Sin nombre") + " · " + plata(window.__nvPresu.cuentas(p).total)]; }) });
+      return luPresuUno(L[0], t);
+    }).then(null, function(){ LC.tip = false; luci("No pude leer el presupuesto 🙈 Fijate la conexión y probá de nuevo."); });
+  }
+  function luPresuYa(u, p){ return "El presupuesto " + p.num + " de " + (p.cliente.nombre || "sin nombre") + (u.estado === "aprobado" ? " ya es una venta aprobada ✓" : " ya está preparado en Movimientos → Ventas, falta revisarlo y aprobarlo 👍"); }
+  function luPresuUno(p, t){
+    var A = window.__nvPresu, k = A.cuentas(p), d = window.__nvLector.leerTexto(t || ""), may = p.tipo !== "minorista";
+    if (!p.items.length) return luci("El presupuesto " + p.num + " no tiene productos cargados 🙈");
+    return A.usado(p).then(function(u){
+      if (u) return luci(luPresuYa(u, p));
+      var ops = may || !k.dt || d.monto || d.medio && d.medio !== "efectivo" ? [["Sí, preparala", d.medio || ""]] : [["Transferencia " + plata(k.transf), "transferencia"], ["Lista o tarjeta " + plata(k.total), "tarjeta"], ["Todavía no sé", ""]];
+      return luci(A.resumen(p) + (d.monto ? "\n" + (may ? "Seña o pago" : "Cobrado") + ": " + plata(d.monto) + (d.por ? " (" + (d.por === "pau" ? "Pau" : "Euge") + ")" : "") : "") + "\n¿Preparo la venta" + (ops.length > 1 ? "? Decime cómo paga:" : "?"), { tipo: "presu", pid: String(p.id), n: String(p.num), monto: d.monto || 0, por: d.por || "", ops: ops });
+    });
+  }
+  function luPresuHacer(m, i){
+    var A = window.__nvPresu, a = m.acc, op = a.ops[+i || 0];
+    return A.traer(a.n).then(function(L){
+      var p = L.filter(function(x){ return String(x.id) === a.pid; })[0]; if (!p) return "Ese presupuesto ya no está 🙈";
+      return A.usado(p).then(function(u){
+        if (u) return luPresuYa(u, p);
+        var r = A.armar(p, { monto: a.monto, medio: op[1], por: a.por });
+        return sb().from("movimientos").insert({ msg_id: "presu:" + p.id + ":" + m.id, msg_at: new Date().toISOString(), autor: soy() || "luci", texto: "Presupuesto " + p.num + " confirmado (lo preparó Luci)", adj: [], tipo: r.tipo, signo: r.signo, monto: r.monto || null, fecha: hoyISO(), por: a.por || null, cuenta: a.por || null, contraparte: r.contraparte || null, presupuesto: r.presupuesto, cliente: r.cliente, falta: [], estado: "pendiente" }).then(function(x){
+          if (x.error && !/duplicate|23505/i.test(x.error.message + x.error.code)) throw x.error;
+          try { if (window.__nvMovs) window.__nvMovs.leer(true); } catch(e){}
+          return "Listo ✓ Dejé preparada la venta de " + (r.contraparte || "ese presupuesto") + " en Movimientos → Ventas.\nTodavía no cargué nada: revisala, completá lo que falte y aprobala 😉";
+        });
+      });
+    });
+  }
   function luciPropone(cmd, b){
+    if (cmd === "presu"){ window.__nvPresu.traer(b.n).then(function(L){ var p = L.filter(function(x){ return String(x.id) === b.sid; })[0]; if (p) return luPresuUno(p, b.t); luci("Ese presupuesto ya no está 🙈"); }).then(null, function(){ luci("No pude leer el presupuesto 🙈 Probá de nuevo."); }); return; }
     var s = b.sid ? stockId(b.sid) : null, n = b.n, txt = "";
     if (cmd === "entra") txt = "Voy a sumar " + n + " a «" + s.producto + "» (hay " + (+s.cantidad || 0) + " → quedan " + ((+s.cantidad || 0) + n) + ").";
     if (cmd === "sale") txt = "Voy a restar " + n + " de «" + s.producto + "» (hay " + (+s.cantidad || 0) + " → quedan " + Math.max(0, (+s.cantidad || 0) - n) + ").";
@@ -2019,6 +2056,8 @@
   }
   function lcMandar(t, ya){
     t = String(t || "").trim(); if (!t) return;
+    var nPre = window.__nvPresu && !/^\/?\s*(pedido|proveedora?|remito|pag\S*(?!\s+(?:(?:el|del)\s+)?presu))(?=\s|$)/i.test(t) && window.__nvPresu.num(t);
+    if (nPre && (t.length <= 80 || (ST().presupuestos || []).some(function(x){ return String(x.num) === nPre; }))){ (ya ? Promise.resolve() : lcEnviar(t, soy() || "euge")).then(function(){ luPresu(nPre, t); }); return; }
     if (!ya && /^\/?\s*(carg|cre|agend|sum|anot|agreg|registr|pas)\S*\s+(me\s+|nos\s+)?(este|esta|estos|un|una|el|la|al|a)?\s*(nuevo\s+|nueva\s+)?(proveedor|proveedora|pedido|remito|presupuesto)\b/i.test(t)){
       var largoD = t.length > 45 || /\n/.test(t);
       lcEnviar(t, soy() || "euge").then(function(){ if (largoD) luDoc(t, null); else { LC.docEspera = Date.now(); luci("Dale 🙌 Mandame el remito o los datos con 📎 (foto o PDF), o pegámelos acá en un mensaje."); } });
@@ -2035,7 +2074,7 @@
         if (/^(conteo|contar|d[ií]a cero|contar stock|conteo de stock)\b/i.test(t)){ c0Abrir(); return; }
         if (/^(luci[,:]?\s*)?(aprend[eé]|acordate|record[aá]|anot[aá] que|sab[eé] que)\b/i.test(t)){ luAprender(t); return; }
         var sn = nrm(t), si = /^(si|dale|ok|oka|listo|de una|si dale|dale si|si por favor|si porfa|si cargalo|cargalo|confirmo|perfecto)$/.test(sn), ult = LC.msgs.filter(function(z){ return z.por === "luci" && !z.borrado; }).slice(-1)[0];
-        if ((si || /^(no|no gracias|cancelar|cancela)$/.test(sn)) && ult && ult.acc && !ult.est && !ult.medias && (ult.acc.tipo === "cmd" || ult.acc.tipo === "iacmd") && Date.now() - ult.creado < 15 * 60e3){ lcAccion(ult.id, si ? "ok" : "no"); return; }
+        if ((si || /^(no|no gracias|cancelar|cancela)$/.test(sn)) && ult && ult.acc && !ult.est && !ult.medias && (ult.acc.tipo === "cmd" || ult.acc.tipo === "iacmd" || (ult.acc.tipo === "presu" && (!si || ult.acc.ops.length === 1))) && Date.now() - ult.creado < 15 * 60e3){ lcAccion(ult.id, si ? "ok" : "no"); return; }
         if (luMotivo(t)) return;
         var qq = quien(t), pal = t.split(/\s+/).length;
         if (qq.pv && /(no (me |nos )?(pregunt|avis|record|nombr|repit)\S*( m[aá]s)?|ya lo sab|ya sabemos|dej[aá] de (pregunt|avis|record))/i.test(t)){
@@ -2092,6 +2131,7 @@
       });
       return;
     }
+    if (x !== "no" && m.acc && m.acc.tipo === "presu"){ m.elegido = +i || 0; lcHacer(m, "ok", function(){ return luPresuHacer(m, i); }); return; }
     if (x === "ok" && lcSuma(m)){ lcUsados(m); return; }
     if (x === "no"){ lcMarcar(m, "no"); luci("Dale, no toco nada 👍"); return; }
     if (m.acc && m.acc.tipo === "tejstk"){
@@ -2222,6 +2262,7 @@
       if (a && m.est === "haciendo") return '<div class="est">⏳ Guardando…</div>';
       if (a && !m.est){
         if (a.tipo === "elegir" || a.tipo === "pedsel") bt = '<div class="bt">' + a.ops.map(function(o, i){ return '<button data-lc="' + m.id + '" data-x="ok" data-i="' + i + '">' + esc(o[1]) + '</button>'; }).join("") + '<button data-lc="' + m.id + '" data-x="no">Ninguno</button></div>';
+        else if (a.tipo === "presu") bt = '<div class="bt">' + a.ops.map(function(o, i){ return '<button' + (i ? "" : ' class="dk"') + ' data-lc="' + m.id + '" data-x="ok" data-i="' + i + '">' + esc(o[0]) + '</button>'; }).join("") + '<button data-lc="' + m.id + '" data-x="no">No</button></div>';
         else if (a.tipo === "tejstk"){ var oo = []; for (var k = a.n; k >= 0; k--) oo.push('<button' + (k === a.n ? ' class="dk"' : "") + ' data-lc="' + m.id + '" data-x="ok" data-i="' + k + '">' + (k === a.n ? "Todas a stock (" + k + ")" : k === 0 ? "Ninguna (todas a pedidos)" : k + " a stock · " + (a.n - k) + " a pedidos") + '</button>'); bt = '<div class="bt">' + oo.join("") + '</div>'; }
         else if (a.tipo === "grass") bt = grBt(m);
         else if (a.tipo === "conteo") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="c0">📦 Abrir conteo</button></div>';
@@ -2234,7 +2275,7 @@
         else if (lcSuma(m)) bt = lcCuantos(m);
         else bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Sí, cargalo</button><button data-lc="' + m.id + '" data-x="no">No</button></div>';
         if (m.medias) bt = '<div class="est">⚠️ Se cortó mientras se guardaba. Fijate si ya quedó cargado antes de repetir.</div>' + bt;
-      } else if (a && m.est) bt = luQuien(m) + '<div class="est">' + (a.tipo === "grass" ? (m.est === "ok" ? "✓ Listo" : "✓ No vino nada para stock") : a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : m.est === "tarea" ? "✓ Tarea creada" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.elegido ? "⏰ " + esc(m.elegido) + " — vuelvo a preguntar en 3 días" : m.est === "ok" ? "✓ Visto — no aviso más" : "⏰ Te aviso en 3 días") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? "✓ Aprobado" : m.dup ? "✓ " + esc(m.dup) : "✕ Cancelado") + '</div>';
+      } else if (a && m.est) bt = luQuien(m) + '<div class="est">' + (a.tipo === "grass" ? (m.est === "ok" ? "✓ Listo" : "✓ No vino nada para stock") : a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : m.est === "tarea" ? "✓ Tarea creada" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.elegido ? "⏰ " + esc(m.elegido) + " — vuelvo a preguntar en 3 días" : m.est === "ok" ? "✓ Visto — no aviso más" : "⏰ Te aviso en 3 días") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? (a.tipo === "presu" ? "✓ Preparada" : "✓ Aprobado") : m.dup ? "✓ " + esc(m.dup) : "✕ Cancelado") + '</div>';
     return bt;
   }
   function lcPintar(){
@@ -2287,7 +2328,7 @@
   window.__nvLuciImg = LUCI_IMG; window.__nvLuciCerrar = function(){ lcCerrar(); };
   window.__nvLuciInfo = function(){ var u = LC.msgs[LC.msgs.length - 1]; return { t: u ? +u.creado || 0 : 0, tx: u ? (u.por === "luci" ? "" : "Vos: ") + String(u.texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n")[0] : "", n: LC.open ? 0 : LC.msgs.filter(function(m){ return m.por === "luci" && (m.creado || 0) > LC.visto; }).length }; };
   function lcMontar(){
-    if (window.__nvCN && document.querySelector(".cn-app")){ var li = window.__nvLuciInfo(), lh = li.t + "|" + li.n; if (lh !== lcMontar.h){ lcMontar.h = lh; window.__nvCN.pronto(); } if (LC.open) lcPos(); return; }
+    if (window.__nvCN && document.querySelector(".cn-app")){ var li = window.__nvLuciInfo(), lh = li.t + "|" + li.n; if (lh !== lcMontar.h){ lcMontar.h = lh; window.__nvCN.pronto(); } if (LC.open){ if (document.querySelector(".cn-app").getBoundingClientRect().width) lcPos(); else lcCerrar(); } return; }
     var mov = document.querySelector(".chw .chb.nvmovtop"), w = document.querySelector(".chw");
     if (!mov || !w){ if (LC.open) lcCerrar(); return; }
     if (!document.getElementById("nluChb")){
