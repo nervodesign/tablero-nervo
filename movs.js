@@ -109,6 +109,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   function yaEstaba(id){ YAEN[id] = Date.now(); SB.from("movimientos").select("*").eq("msg_id", id).limit(1).then(function(r){ var x = r && r.data && r.data[0]; if (x){ upsertLocal(x); pintarSuave(); } }, function(){}); }
   function procesar(){
     var N = window.__nv, S = N && N.S; if (!LISTO || !S || !S.chat || !S.chat.m || !SOY) return;
+    try { pegarSenas(); pegarPagosMay(); } catch(e){ console.warn(e); }
     var ahora = Date.now();
     var nuevos = S.chat.m.filter(function(m){
       return m.canal === CANAL && !m.borrado && !m.padre && !(m.reac && m.reac.__p) && m.creado >= DESDE && ahora - m.creado > 6000 && !ENCURSO[m.id] && !(ahora - YAEN[m.id] < 10 * 60e3) && !/^\s*✅\s*TODO ACTUALIZADO/i.test(m.texto || "");
@@ -168,7 +169,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   }
   /* /seña Pau Valeria Damonte (+ comprobante): se pega sola a la venta mayorista pendiente de esa clienta */
   function nomN(s){ return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim(); }
-  function esSena(r){ return /^\s*\/\s*se(ñ|n)a\b/i.test((r && r.texto) || ""); }
+  function esSena(r){ return /^\s*\/\s*(se(ñ|n)a\b|cobro\b(?![^\n]*\bsaldo\b)[^\n]*\sse(ñ|n)a(?![a-zñ]))/i.test((r && r.texto) || ""); }
   function pegarSenas(){
     ROWS.forEach(function(r){
       if (r.estado !== "pendiente" || r._sn || !esSena(r) || !(Number(r.monto) > 0)) return;
@@ -179,7 +180,9 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
         var ps = nomN((c.may && c.may.cliente) || v.contraparte || "").split(" ").filter(function(w){ return w.length > 2; });
         return ps.length && ps.every(function(w){ return t.indexOf(" " + w + " ") >= 0; });
       });
-      if (cand.length !== 1) return;
+      if (r.cliente && (r.cliente.mayRef || r.cliente.sinPedido)) return;
+      if (!cand.length){ r._svta = 0; return; }
+      r._svta = 1; if (cand.length !== 1) return;
       r._sn = 1;
       var v = cand[0], c = Object.assign({}, v.cliente || {}), may = Object.assign({}, c.may || {});
       may.sena = (Number(may.sena) || 0) + Number(r.monto);
@@ -191,6 +194,61 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
       guardar(r, { estado: "descartado", concepto: "💰 Seña sumada a la venta mayorista de " + (may.cliente || "la clienta"), falta: [] });
     });
   }
+  /* /saldo y /seña de un pedido que ya está en Mayoristas: se busca el pedido y, al aprobar, se descuenta solo */
+  function esSaldo(r){ return /^\s*\/\s*(saldo\b|cobro\b[^\n]*\bsaldo\b)/i.test((r && r.texto) || ""); }
+  function esPagoMay(r){ return esSaldo(r) || esSena(r); }
+  function refMay(r){ var c = r && r.cliente; return (c && c.mayRef) || null; }
+  function asignarPedido(r, p, monto){
+    var MP = window.__nvMayPago, d = MP.pedido(p.id); if (!d) return;
+    var t = esSaldo(r) && !d.arranca ? "saldo" : "sena", m = Number(monto) || Number(r.monto) || 0, c = Object.assign({}, r.cliente || {});
+    delete c.sinPedido; delete c.elegir; c.mayRef = { id: d.id, t: t, monto: Math.round(m), quien: r.por || "" };
+    var campos = { cliente: c, contraparte: (t === "sena" ? "Seña" : "Saldo") + " mayorista · " + d.cliente + (d.orden ? " · " + d.orden : ""), tipo: "sena", signo: "ingreso", falta: (r.falta || []).filter(function(f){ return !/pedido/i.test(f) && !(m && /monto|total/i.test(f)); }) };
+    if (!c.catManual) campos.cat = d.fact ? "1.7 VENTA MAY. FACTURADA" : "1.6 VENTA MAY. NO FACTURADA";
+    if (m && !Number(r.monto)) campos.monto = Math.round(m);
+    guardar(r, campos); MP.marcar(d.id, r.id, t, m, r.por);
+  }
+  function soltarPedido(r, extra){ var f = refMay(r), c = Object.assign({}, r.cliente || {}, extra || {}); delete c.mayRef; if (f) window.__nvMayPago.marcar(f.id, r.id, ""); guardar(r, { cliente: c }); }
+  function pegarPagosMay(){
+    var MP = window.__nvMayPago; if (!MP || !MP.listo()) return;
+    ROWS.forEach(function(r){
+      if (r.estado !== "pendiente" || !esPagoMay(r) || refMay(r) || r._svta) return;
+      var c = r.cliente || {}; if (c.sinPedido || c.elegir) return;
+      var L = MP.buscar(r.texto, esSaldo(r) ? "saldo" : "sena"); if (L.length !== 1 || L[0].dudoso || L[0].esperando) return;
+      asignarPedido(r, L[0]);
+    });
+  }
+  /* ¿falta decir de qué pedido es? (la seña puede ser de una venta que todavía no se cargó) */
+  function faltaPedido(r){ if (!esPagoMay(r) || r.estado !== "pendiente" || refMay(r) || (r.cliente || {}).sinPedido || r._svta) return false; var MP = window.__nvMayPago; if (!MP || !MP.listo()) return esSaldo(r); return esSaldo(r) || MP.buscar(r.texto, "sena").length > 0; }
+  function tiraPago(r){
+    var MP = window.__nvMayPago; if (!MP || !MP.listo() || !(esPagoMay(r) || refMay(r)) || r.estado !== "pendiente" || r._svta) return null;
+    if (!document.getElementById("nvpm-css")){ var st = h("style"); st.id = "nvpm-css"; var P = "html:not(#a):not(#b):not(#c):not(#d):not(#e) body .nvpm";
+      st.textContent = P + "{display:block!important;margin:4px 18px 12px!important;padding:12px 14px!important;background:#FBF7F3!important;border:1px solid #EFE5DC!important;border-radius:12px!important;font-size:13.5px!important;line-height:1.4!important;color:#2B201C!important;box-sizing:border-box}" +
+        P + " b{font-weight:600!important}" + P + " small{display:block;font-size:12.5px!important;color:#7A6E67!important}" + P + " .l{display:flex!important;justify-content:space-between;gap:14px;padding:6px 0;border-top:1px solid #F1EAE4}" + P + " .l:first-of-type{margin-top:8px}" + P + " .l span:last-child," + P + " .l b:last-child{white-space:nowrap}" +
+        P + " .op{display:flex!important;flex-wrap:wrap;gap:8px;margin-top:10px}" + P + " .op button{min-height:44px!important;max-width:100%;padding:7px 15px!important;border-radius:14px!important;border:1px solid #E1D5CB!important;background:#fff!important;color:#2B201C!important;font:inherit!important;font-size:13.5px!important;line-height:1.3!important;text-align:left;white-space:normal!important;cursor:pointer}" + P + " .op button small{display:block}" + P + " .op button:disabled{opacity:.55;cursor:default}" +
+        P + " .lk{min-height:36px;padding:6px 0!important;border:0!important;background:none!important;color:#6A4531!important;font:inherit!important;font-size:13px!important;text-decoration:underline;cursor:pointer}" + P + " .av{margin-top:8px;color:#8E3C5E!important}";
+      document.head.appendChild(st); }
+    var $ = function(n){ return "$ " + Math.round(n).toLocaleString("es-AR"); }, w = h("div", "nvpm"), f = refMay(r), m = Number(r.monto) || 0, c = r.cliente || {};
+    function lin(a, b, neg){ var l = h("div", "l"); l.append(h(neg ? "b" : "span", null, a), h(neg ? "b" : "span", null, b)); w.append(l); }
+    if (f){
+      var d = MP.pedido(f.id); if (!d) return null;
+      w.append(h("b", null, (f.t === "sena" ? "Seña" : "Saldo") + " de " + d.cliente), h("small", null, "Pedido" + (d.orden ? " " + d.orden : "") + " del " + d.fecha));
+      lin("Total del pedido", $(d.total)); lin("Ya pagado", $(d.pagado)); if (m) lin("Este pago", $(m));
+      var q = d.falta - m; if (m) lin(q > 1 ? "Queda por cobrar" : "Queda completo", q > 1 ? $(q) : "✓", 1); else lin("Falta cobrar", $(d.falta), 1);
+      if (q < -1) w.append(h("div", "av", "Ojo: es más de lo que falta (" + $(d.falta) + "). Revisá el monto o el pedido."));
+      if (d.esperando && String(d.mov) !== String(r.id)) w.append(h("div", "av", "Ojo: este pedido tiene otro pago esperando aprobación. Fijate que no esté repetido."));
+      if (!m && f.t === "saldo"){ var o1 = h("div", "op"), b1 = h("button", null, "Pagó todo: " + $(d.falta)); b1.type = "button"; b1.onclick = function(){ guardar(r, { monto: Math.round(d.falta), falta: (r.falta || []).filter(function(x){ return !/monto|total/i.test(x); }) }); }; o1.append(b1); w.append(o1); }
+      if (esPagoMay(r)){ var lk = h("button", "lk", "No es este pedido"); lk.type = "button"; lk.onclick = function(){ soltarPedido(r, { elegir: true }); }; w.append(lk); }
+      return w;
+    }
+    if (c.sinPedido){ w.append(h("small", null, "Va solo a Finanzas, sin descontar de ningún pedido.")); var l2 = h("button", "lk", "Elegir un pedido"); l2.type = "button"; l2.onclick = function(){ var z = Object.assign({}, r.cliente); delete z.sinPedido; z.elegir = true; guardar(r, { cliente: z }); }; w.append(l2); return w; }
+    var L = MP.buscar(r.texto, esSaldo(r) ? "saldo" : "sena"), hay = L.length;
+    if (!hay && !esSaldo(r) && !c.elegir) return null;
+    if (c.elegir || !hay){ var ya = {}; L.forEach(function(p){ ya[p.id] = 1; }); L = L.concat(MP.todos().filter(function(p){ return !ya[p.id]; })); }
+    w.append(h("b", null, hay || c.elegir ? "¿De qué pedido es?" : "No encontré ese cliente. ¿De qué pedido es?"));
+    var op = h("div", "op"); L.slice(0, 8).forEach(function(p){ var b = h("button"); b.type = "button"; b.append(h("span", null, p.cliente + (p.orden ? " · " + p.orden : "") + " · " + p.fecha), h("small", null, p.esperando ? "ya tiene un pago esperando aprobación" : "falta " + $(p.falta))); b.onclick = function(){ asignarPedido(r, p); }; op.append(b); });
+    var nb = h("button", null, "No es de un pedido"); nb.type = "button"; nb.onclick = function(){ var z = Object.assign({}, r.cliente || {}, { sinPedido: true }); delete z.elegir; guardar(r, { cliente: z }); }; op.append(nb); w.append(op);
+    return w;
+  }
   /* ---------- en el chat: etiqueta debajo de cada mensaje ---------- */
   function etiqueta(r){
     if (/^\s*\/nota/i.test(r.texto || "")) return /^📝 Nota agregada/.test(r.concepto || "") ? ["📝 " + String(r.concepto).replace(/^📝\s*/, ""), "ok"] : ["📝 Nota · no encontré la venta", "pen"];
@@ -201,6 +259,8 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     if (r.estado === "procesando") return ["⏳ Leyendo…", "lee"];
     if (r.estado === "descartado") return ["✖ Descartado", "des"];
     if (r.cliente && r.cliente.presu && r.estado === "pendiente") return ["🧾 Presupuesto " + r.cliente.presu.num + " · venta lista para revisar", "pen"];
+    if (faltaPedido(r)) return ["❓ " + (esSaldo(r) ? "Saldo" : "Seña") + (r.monto ? " · " + plata(r.monto) : "") + " · elegí el pedido en Movimientos", "pen"];
+    if (refMay(r) && r.estado !== "descartado") return [(r.estado === "aprobado" ? "✓ Aprobado · " : "● Pendiente · ") + String(r.contraparte || "Pago mayorista") + (r.monto ? " · " + plata(r.monto) : "") + " · " + (NOM[r.por] || "❓"), r.estado === "aprobado" ? "ok" : "pen"];
     var t = tipoDe(r.tipo)[1] + (r.monto ? " · " + plata(r.monto) : "") + " · " + (NOM[r.por] || "❓");
     return r.estado === "aprobado" ? ["✓ Aprobado · " + t, "ok"] : ["● Pendiente · " + t, "pen"];
   }
@@ -208,6 +268,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   window.__nvMovBorrarMsg = function(id){
     var r = ROWS.find(function(x){ return x.msg_id === id; }); if (!r) return;
     if (r.estado === "aprobado"){ toast("Lo borraste del chat. En Movimientos queda porque ya está cargado en Finanzas."); return; }
+    if (refMay(r)){ guardar(r, { estado: "descartado" }); return; } /* así el pedido deja de esperar ese pago */
     SB.from("movimientos").delete().eq("id", r.id).then(function(res){
       if (res.error){ guardar(r, { estado: "descartado" }); return; }
       var i = ROWS.indexOf(r); if (i >= 0) ROWS.splice(i, 1); pintarSuave();
@@ -252,6 +313,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     var el = d.closest(".chmsg"), id = el && el.dataset.id; if (!id) return;
     var r = ROWS.find(function(x){ return x.msg_id === id; }); if (!r) return;
     if (r.estado === "aprobado"){ toast("Lo borraste del chat. En Movimientos queda porque ya está cargado en Finanzas."); return; }
+    if (refMay(r)){ guardar(r, { estado: "descartado" }); return; } /* así el pedido deja de esperar ese pago */
     SB.from("movimientos").delete().eq("id", r.id).then(function(res){
       if (res.error){ guardar(r, { estado: "descartado" }); return; }
       var i = ROWS.indexOf(r); if (i >= 0) ROWS.splice(i, 1); pintarSuave();
@@ -320,9 +382,9 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     tabBtn(); decorarChat();
     if (!document.body.classList.contains("nvmov-on")) return;
     var p = panel(); if (!p) return; var y = window.scrollY;
-    p.replaceChildren();
     try { reintentarNotas(); } catch(e){}
-    try { pegarSenas(); } catch(e){}
+    try { pegarSenas(); pegarPagosMay(); } catch(e){ console.warn(e); }
+    p.replaceChildren();
     var vivos = ROWS.filter(function(r){ return r.estado !== "descartado" && !esBorradorVenta(r) && !esNotaR(r); });
     var pend = vivos.filter(function(r){ return r.estado === "pendiente" || r.estado === "procesando"; });
     var apro = vivos.filter(function(r){ return r.estado === "aprobado"; });
@@ -478,6 +540,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     if (cuSel) chips.append(h("span", "nvpc-chip g", "Cuenta " + cuSel));
     (r.adj || []).forEach(function(a){ if (!a || !a.id) return; var l = h("a", "nvpc-adj", /pdf/i.test(a.t || a.n || "") ? "📄 Comprobante PDF" : "📎 Comprobante"); l.title = a.n || "Ver comprobante"; l.href = "https://drive.google.com/file/d/" + a.id + "/view"; l.target = "_blank"; l.rel = "noopener"; chips.append(l); });
     w.append(chips);
+    try { var tpm = tiraPago(r); if (tpm) w.append(tpm); } catch(e){ console.warn(e); }
     /* al medio: solo las preguntas */
     function seg(tit, ops, val, on, falta){
       var q = h("div", "nvpc-qq" + (falta ? " falta" : "")); q.append(h("span", null, tit)); var sg = h("span", "nvpc-seg");
@@ -520,7 +583,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     /* abajo: qué va a pasar + botones */
     var pie = h("div", "nvpc-pie"), est = h("span", "nvpc-est"), bt = h("span", "nvpc-bt");
     function faltan(){
-      var f = []; if (!r.por) f.push("a quién se carga"); if (esEtq && !envP) f.push("quién pagó el envío");
+      var f = []; if (faltaPedido(r)) f.push("elegir el pedido"); if (!r.por) f.push("a quién se carga"); if (esEtq && !envP) f.push("quién pagó el envío");
       if (!r.cat) f.push("la categoría"); if (!mon) f.push("el total"); else if (s !== "+" && s !== "-") f.push("si entra o sale plata");
       return f;
     }
@@ -552,7 +615,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
       if (!r.cargado){ var vp = h("button", "nvpc-b", "Volver a pendiente"); vp.type = "button"; vp.onclick = function(){ guardar(r, { estado: "pendiente", aprobado_por: null, aprobado_at: null }); }; bt.append(vp); }
     } else if (r.estado === "descartado"){
       est.textContent = "✖ Descartado";
-      var rc = h("button", "nvpc-b", "↺ Recuperar"); rc.type = "button"; rc.onclick = function(){ guardar(r, { estado: "pendiente" }); }; bt.append(rc);
+      var rc = h("button", "nvpc-b", "↺ Recuperar"); rc.type = "button"; rc.onclick = function(){ var f0 = refMay(r), cc = { estado: "pendiente" }; if (f0 && f0.hecho){ var f1 = Object.assign({}, f0); delete f1.hecho; cc.cliente = Object.assign({}, r.cliente, { mayRef: f1 }); } guardar(r, cc); }; bt.append(rc);
     } else {
       est.textContent = "⏳ Leyendo el mensaje…";
     }
@@ -1647,7 +1710,8 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     { c: "/ojo", d: "Algo importante de una venta (ej: /ojo WEB 1599 cambió la dirección) · va a esa venta" },
     { c: "/cobro Euge", d: "Entró plata a la cuenta de Euge" },
     { c: "/cobro Pau", d: "Entró plata a la cuenta de Pau" },
-    { c: "/seña", d: "Seña de un mayorista: /seña Pau Valeria Damonte + comprobante · se suma sola a su venta" },
+    { c: "/seña", d: "Seña de un mayorista: /seña Pau Valeria Damonte $200000 · va sola a su pedido" },
+    { c: "/saldo", d: "Saldo de un mayorista: /saldo Pau Valeria Damonte $500000 · va solo a su pedido" },
     { c: "/mayorista", d: "Venta mayorista" },
     { c: "/sueldo", d: "Pago de sueldo (Damián, tejedoras…)" },
     { c: "/envío", d: "Pago de un envío o flete" }
@@ -1658,10 +1722,12 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     if (!m) return null;
     var k = N(m[1]), quien = m[3] ? m[3].toLowerCase() : "", resto = t.slice(m[0].length);
     if (k === "nueva" && m[2]) k = "venta";
-    var ok = { pago: 1, venta: 1, ojo: 1, nota: 1, cobro: 1, sena: 1, mayorista: 1, sueldo: 1, envio: 1 };
+    var ok = { pago: 1, venta: 1, ojo: 1, nota: 1, cobro: 1, sena: 1, saldo: 1, mayorista: 1, sueldo: 1, envio: 1 };
     if (!ok[k]) return null;
+    if (k === "cobro"){ var l1 = resto.split("\n")[0]; if (/\bsaldo\b/i.test(l1)) k = "saldo"; else if (/\bse[ñn]a(?![a-zñ])/i.test(l1)) k = "sena"; }
     return { k: k, quien: quien, resto: resto };
   }
+  var CATS_MAY = "1.6 VENTA MAY. NO FACTURADA";
   window.__nvLeerCmd = leerCmd;
   // envuelve al lector: el comando manda sobre lo que adivina el lector
   function envolver(){
@@ -1683,13 +1749,13 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
         return Promise.resolve({ tipo: "otro", concepto: "⚠️ OJO para " + po + " " + mo[2], falta: [], leido: "comando /ojo", nota: { num: po + " " + mo[2], texto: "⚠️ OJO: " + to } });
       }
       if (c.k === "ojo") return Promise.resolve({ tipo: "otro", signo: null, monto: null, por: null, cuenta: null, concepto: "⚠ OJO: " + c.resto.trim(), falta: ["corregir lo que dice el mensaje"], leido: "comando /ojo" });
-      var m2 = Object.assign({}, m, { texto: c.resto });
+      var m2 = Object.assign({}, m, { texto: c.k === "saldo" || c.k === "sena" ? c.resto.replace(/\bweb\s*#?\s*\d{2,6}\b/ig, " ") : c.resto }); /* "web 1701" es el pedido, no plata */
       return Promise.resolve(orig.call(this, m2, pres)).then(function(res){
         res = res || {};
         if (c.k === "pago"){ res.tipo = "pago"; res.signo = "egreso"; }
         if (c.k === "venta"){ res.tipo = "venta"; res.signo = "ingreso"; }
         if (c.k === "mayorista"){ res.tipo = "mayorista"; res.signo = "ingreso"; }
-        if (c.k === "sena"){ res.tipo = "sena"; res.signo = "ingreso"; }
+        if (c.k === "sena" || c.k === "saldo"){ res.tipo = "sena"; res.signo = "ingreso"; if (!res.cat) res.cat = CATS_MAY; if (res.falta) res.falta = res.falta.filter(function(f){ return !/categor/i.test(f); }); }
         if (c.k === "sueldo"){ res.tipo = "sueldo"; res.signo = "egreso"; }
         if (c.k === "envio"){ res.tipo = "envio"; res.signo = "egreso"; }
         if (c.k === "cobro"){ res.tipo = res.tipo && res.tipo !== "pago" ? res.tipo : "otro"; res.signo = "ingreso"; }
@@ -1735,7 +1801,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     if (!POP){ POP = document.createElement("div"); POP.className = "nvsl"; document.body.appendChild(POP); }
     POPT = ta; SEL = Math.min(SEL, L.length - 1); POP.innerHTML = "";
     L.forEach(function(x, i){ var b = document.createElement("button"); b.type = "button"; if (i === SEL) b.className = "sel"; b.innerHTML = "<b></b><small></small>"; b.firstChild.textContent = x.c; b.lastChild.textContent = x.d; b.onmousedown = function(e){ e.preventDefault(); poner(ta, x.c); }; POP.appendChild(b); });
-    if (!q){ var m = document.createElement("div"); m.className = "mas"; m.textContent = "Seguí escribiendo para ver más: /ojo, /cobro, /seña, /sueldo…"; POP.appendChild(m); }
+    if (!q){ var m = document.createElement("div"); m.className = "mas"; m.textContent = "Seguí escribiendo para ver más: /ojo, /cobro, /seña, /saldo, /sueldo…"; POP.appendChild(m); }
     var r = ta.getBoundingClientRect();
     POP.style.left = Math.max(10, Math.min(r.left, innerWidth - POP.offsetWidth - 10)) + "px";
     var vt = window.visualViewport ? visualViewport.offsetTop : 0; POP.style.top = Math.max(vt + 10, r.top - POP.offsetHeight - 8) + "px";
@@ -1890,6 +1956,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     if (!r) return Date.now() - m.creado < 60000 ? ["⏳ Leyendo…", "c-gr", "rev"] : ["⚠ Falta cargar", "c-no", "falta"];
     if (r.estado === "procesando") return ["⏳ Leyendo…", "c-gr", "rev"];
     if (r.estado === "descartado") return /^💰 Seña sumada/.test(r.concepto || "") ? [String(r.concepto), "c-ok", "ok"] : ["✖ Descartado", "c-gr", "ok"];
+    var cf = r.estado === "pendiente" && window.__nvMovChip && window.__nvMovChip(m.id); if (cf && /^❓/.test(cf[0])) return ["❓ Elegí el pedido" + (r.monto ? " · " + plata(r.monto) : ""), "c-no", "rev"];
     var t = (r.monto ? " · " + plata(r.monto) : "") + (r.por ? " · " + (NOM[r.por] || r.por) : "");
     return r.estado === "aprobado" ? ["✓ Aprobado" + t, "c-ok", "ok"] : ["● Pendiente" + t, "c-pen", "rev"];
   }
@@ -1918,6 +1985,8 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
         if (/^\d{4}-\d{2}-\d{2}$/.test(res.fecha || "")) up.fecha = res.fecha;
         if (res.datos) up.cliente = Object.assign({}, cm, { datos: res.datos });
         if (res.cliente && !(cm.presu && cm.presu.id === res.cliente.presu.id)) up.cliente = Object.assign({}, cm, res.cliente); /* si ya la estaban completando, no se pisa */
+        /* si cambió un /saldo o una /seña, se vuelve a buscar el pedido */
+        if (/^\s*\/\s*(saldo|se[ñn]a|cobro)(?![a-zñ])/i.test(texto) && (cm.mayRef || cm.elegir || cm.sinPedido)){ var cz = Object.assign({}, up.cliente || cm); delete cz.mayRef; delete cz.elegir; delete cz.sinPedido; up.cliente = cz; if (cm.mayRef && window.__nvMayPago) window.__nvMayPago.marcar(cm.mayRef.id, row.id, ""); }
         return SB().from("movimientos").update(up).eq("id", row.id).then(function(x){ if (x && x.error) aviso("No se pudo actualizar el movimiento: " + x.error.message); else aviso("Movimiento actualizado con el mensaje editado ✓"); });
       });
     });

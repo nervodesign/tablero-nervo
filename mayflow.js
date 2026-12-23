@@ -177,7 +177,8 @@
             if (/POR REVISAR|ESPERANDO SE/.test(est(r))) c.estado = JSON.stringify(["PARA HACER"]);
           } else {
             var nuevo = pagado(r) + monto;
-            c.saldo = String(Math.max(0, nuevo - num(r.sena))); c.pago = JSON.stringify([nuevo >= tot - 1 ? "COMPLETO" : "SÓLO SEÑA"]);
+            if (nuevo >= tot - 1) c.saldo = String(Math.max(0, nuevo - num(r.sena))); else { c.sena = String(Math.round(nuevo * 100) / 100); c.saldo = String(Math.round((tot - nuevo) * 100) / 100); }
+            c.pago = JSON.stringify([nuevo >= tot - 1 ? "COMPLETO" : "SÓLO SEÑA"]);
           }
         }
         if (!Object.keys(c).length) return;
@@ -188,7 +189,7 @@
           if (local){ Object.keys(c).forEach(function(k){ var v = c[k]; local[k] = /^(estado|pago|cobrado)$/.test(k) ? A(v) : (k === "sena" || k === "saldo") ? num(v) : v; }); }
           try { S.ven = null; S.envios = null; S.evF1 = true; } catch(e){}
           syncWeb(local || d);
-          if (m.estado === "aprobado") toast("✓ " + (ref.t === "sena" ? "Seña" : "Saldo") + " aprobada · " + limpio(r.cliente) + (ref.t === "sena" ? " pasó a Para hacer" : " · pago completo"));
+          if (m.estado === "aprobado") toast("✓ " + (ref.t === "sena" ? "Seña" : "Saldo") + " aprobada · " + limpio(r.cliente) + (ref.t === "sena" ? (c.estado ? " pasó a Para hacer" : "") : /COMPLETO/.test(c.pago || "") ? " · pago completo" : " · falta " + plata(c.saldo)));
           setTimeout(repintar, 300);
         });
       }).then(null, soltar);
@@ -443,6 +444,34 @@
     document.body.appendChild(ov);
   }
 
+  /* ---------- /saldo y /seña del chat: a qué pedido va ---------- */
+  function palabras(s){ return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean); }
+  var VACIAS = /^(saldo|sena|euge|eugenia|pau|paula|pali|de|del|la|las|el|los|y|a|al|por|en|con|para|sa|srl|sas|transf|transferencia|transfirio|efectivo|eftvo|tarjeta|mp|mercado|pago|pagos|pagaron|cobro|cobre|comprobante|mayorista|venta|cliente|clienta|pedido|whats|parte|resto|final|total|cuenta|nervo|usd|ars|pesos)$/;
+  function casi(a, b){ /* igual, comienzo de la palabra, o una letra cambiada, de más o de menos */
+    if (a === b) return 2; if (a.length >= 4 && b.indexOf(a) === 0) return 1.5; if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return 0;
+    var i = 0; while (i < a.length && a[i] === b[i]) i++;
+    if (a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i)) return 1;
+    return a.length === b.length && a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2) ? 1 : 0; }
+  function vivos(){ return (((ST().bzData || {}).may) || []).filter(function(r){ return !r.borrado && !/CANCEL|NUNCA|RESERVA/.test(est(r)) && falta(r) > 0; }); }
+  function resumenP(r){ return { id: r.id, cliente: limpio(r.cliente), orden: r.orden || "", fecha: fCorta(r.fecha), total: totalPed(r), pagado: pagado(r), falta: falta(r), estado: est(r), esperando: !!pend(r), mov: (pend(r) || {}).mov }; }
+  function buscarPago(texto, t){
+    var l1 = String(texto || "").replace(/^\s*\/\s*\S+/, "").split("\n")[0].replace(/\$\s*[\d.,]+/g, " ");
+    var nro = /\bweb\s*#?\s*(\d{2,6})\b/i.exec(l1), W = palabras(l1.replace(/\b(web|presupuesto)\s*#?\s*\d+/ig, " ")).filter(function(w){ return w.length > 1 && !/^\d+$/.test(w) && !VACIAS.test(w); }), V = vivos();
+    if (nro){ var x = V.filter(function(r){ return String(r.orden || "").replace(/\D/g, "") === nro[1]; }); if (x.length) return x.map(resumenP); }
+    if (!W.length) return [];
+    var pts = V.map(function(r){ var C = palabras(limpio(r.cliente)); C = C.concat(C.join("")); /* "oacisa" = "OACI SA" */ var n = 0, p = 0; W.forEach(function(w){ var m = 0; C.forEach(function(c){ m = Math.max(m, casi(w, c)); }); if (m){ n++; p += m; } }); return { r: r, n: n, p: n * 10 + p }; }).filter(function(x){ return x.n > 0; });
+    var mx = pts.reduce(function(a, x){ return Math.max(a, x.p); }, 0); pts = pts.filter(function(x){ return x.p === mx; });
+    /* la seña es de un pedido que todavía no la tiene; el saldo, de uno que no se entregó */
+    var pref = pts.filter(function(x){ return t === "sena" ? !(pagado(x.r) > 0) : grupo(x.r) !== "ENTREGADA"; }); if (pref.length) pts = pref;
+    /* si no coincide todo lo escrito, se muestra para elegir y no se decide solo */
+    return pts.map(function(x){ var o = resumenP(x.r); o.dudoso = x.n < W.length; return o; }).sort(function(a, b){ return b.falta - a.falta; });
+  }
+  function pedidoPago(id){ var r = (((ST().bzData || {}).may) || []).find(function(z){ return z.id === id; }); if (!r) return null; var o = resumenP(r), e = est(r); o.fact = fact(r); o.arranca = /POR REVISAR|ESPERANDO SE/.test(e); return o; }
+  function marcarPago(id, mov, t, monto, quien){ var r = (((ST().bzData || {}).may) || []).find(function(z){ return z.id === id; }); if (!r) return Promise.resolve(); var p = pend(r);
+    if (mov == null) return Promise.resolve(); if (t && p && String(p.mov) !== String(mov)) return Promise.resolve();
+    if (!t && !(p && String(p.mov) === String(mov))) return Promise.resolve();
+    return guardarParcial(r, { pend: t ? { t: t, monto: Math.round(monto) || 0, quien: quien || "", at: Date.now(), mov: mov } : "" }).then(repintar, function(){}); }
+  window.__nvMayPago = { listo: function(){ return !!(ST().bzData && Array.isArray(ST().bzData.may)); }, buscar: buscarPago, todos: function(){ return vivos().filter(function(r){ return grupo(r) !== "ENTREGADA"; }).map(resumenP).sort(function(a, b){ return b.falta - a.falta; }); }, pedido: pedidoPago, marcar: marcarPago };
   window.__nvMay27 = { pintar: pintar, traerWeb: traerWeb, revisarAprobados: revisarAprobados, _t: { totalProd: totalProd, totalPed: totalPed, falta: falta, pagado: pagado, msgPedido: msgPedido, msgSaldo: msgSaldo } };
   setTimeout(function(){ traerWeb(); revisarAprobados(); repintar(); }, 3000);
   setInterval(function(){ if (document.hidden || !ST().bzData) return; var H = window.__nvHay;
