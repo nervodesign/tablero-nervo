@@ -75,7 +75,7 @@
     ".nvmp .q-preg label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#8C7D71;margin-bottom:12px}.nvmp .q-preg select,.nvmp .q-preg input[type=file]{font:inherit;font-size:14px;padding:9px;border:1px solid #E4D9CE;border-radius:10px;background:#fff;color:#3B2418;width:100%;box-sizing:border-box}",
     ".nvmp .q-preg .q-tilde{flex-direction:row;gap:10px;align-items:flex-start;color:#3B2418;background:#FBF3E6;border-radius:12px;padding:12px}.nvmp .q-tilde input{margin-top:3px;flex:none}",
     ".nvmp .q-det{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #EDE5DC}.nvmp .q-det span{overflow-wrap:anywhere}.nvmp .q-det small{color:#8C7D71}",
-    ".nvme input[type=date]{border:1px solid #E4D9CE;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;color:#3B2418;background:#FCFAF8;width:100%;box-sizing:border-box}",
+    ".nvme input[type=date],.nvme input[type=time]{border:1px solid #E4D9CE;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;color:#3B2418;background:#FCFAF8;width:100%;box-sizing:border-box}",
     /* editor */
     ".nvme{position:fixed;inset:0;z-index:9000;background:#F6F1EB;display:flex;flex-direction:column;font-family:Outfit,system-ui,sans-serif;color:#3B2418}",
     ".nvme button{font:inherit;cursor:pointer}",
@@ -103,6 +103,7 @@
     ".nvme input:focus,.nvme textarea:focus{border-color:#B99A82;background:#fff}",
     ".nvme textarea{min-height:90px;resize:vertical}",
     ".nvme .q-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}",
+    ".nvme .q-prog{background:#FBF1F3;border:1px solid #F0D9DF;border-radius:16px;padding:14px 16px}.nvme .q-prog b{display:block;font-weight:500;font-size:15px;color:#3B2418}.nvme .q-prog p{margin:4px 0 12px;font-size:12.5px;color:#7A675B;line-height:1.45}.nvme .q-prog-b{display:flex;flex-wrap:wrap;gap:8px}.nvme .q-prog-b button{min-height:40px}.nvme .q-cu{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.nvme .q-cu input{min-height:43px;min-width:0;padding-left:9px;padding-right:7px}@media(max-width:350px){.nvme .q-cu{grid-template-columns:minmax(0,1fr)}}.nvme .q-ancho{width:100%;min-height:44px;margin-top:4px}.nvme .q-hint.q-aire{margin-top:8px}.nvme .q-hint.q-mal{color:#9A4B36;margin:0 0 10px}",
     ".nvme .q-hint{font-size:11.5px;color:#A08F82;margin:-4px 0 8px}",
     ".nvme .q-pc{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}",
     ".nvme .q-pc button{border:1px solid #E4D9CE;background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;color:#6B5A4E}",
@@ -260,7 +261,7 @@
   function cargarMin(){
     if (!(S().bzData) && window.__nvBzLoad) try { window.__nvBzLoad(); } catch(e){}
     return servicio({ accion: "estado" }).then(function(e){ ESTMAIL = e; }, function(){ ESTMAIL = { modo: "sinred" }; })
-      .then(cargarCont).then(cargarAuto).then(function(){ pasarSolos(); }, function(){ CONT = CONT || []; toast("No se pudieron leer los contactos. Probá de nuevo en un rato."); });
+      .then(cargarCont).then(cargarAuto).then(cargarProg).then(function(){ pasarSolos(); }, function(){ CONT = CONT || []; toast("No se pudieron leer los contactos. Probá de nuevo en un rato."); });
   }
   /* quien compra o se anota en el pop-up de la tienda pasa solo a "Recibe mails". A los bloqueados no los toca, y no manda nada */
   var PASE_T = 0;
@@ -464,7 +465,7 @@
 
   /* recordatorio: deja una tarea el día elegido. El mail NO sale solo */
   function avisarMin(row){
-    var d = row.datos, id = "tmail_" + row.id, viva = !!d.fecha && !d.archivado && !enviadosMin(d);
+    var d = row.datos, id = "tmail_" + row.id, viva = !!d.fecha && !d.archivado && !enviadosMin(row) && !progVivo(row);
     if (!viva && !d.avisada) return Promise.resolve();
     var L = S().tareas || [], t = L.filter(function(x){ return x.id === id; })[0], ya = String(Date.now()), yo = S().soy || "";
     var c = { id: id, titulo: "Mandar el mail: " + (d.nombre || "campaña"), fecha: d.fecha || (t && t.fecha) || "", estado: viva ? "pendiente" : "hecha", cambiado: ya, por: yo };
@@ -472,11 +473,12 @@
     if (!(window.__nvLocal && window.__nvLocal.guardar)) return Promise.resolve();
     return window.__nvLocal.guardar(["tareas", c]).then(function(){ if (t) Object.assign(t, c); else if (S().tareas && !d.avisada) S().tareas.push(c); d.avisada = viva ? d.fecha : ""; return guardar(row); }).catch(function(){ toast("No se pudo guardar el recordatorio"); });
   }
-  function enviadosMin(d){ return (d.historial || []).reduce(function(a, x){ return a + (x.prueba ? 0 : +x.n || 0); }, 0); }
+  function enviadosMin(row){ return histDe(row).reduce(function(a, x){ return a + (x.prueba ? 0 : +x.n || 0); }, 0); }
 
   function enviarMin(row, env, cerrar){
     var d = row.datos;
     if (MANDANDO) return;
+    if (progVivo(row)) return toast("Está programada: primero cancelá el envío");
     if (!puedeEnviar()) return toast(textoEstado());
     if (!String(d.asunto || "").trim()) return toast("Falta el asunto");
     if (!bloquesDe(d).some(function(b){ return b.t === "pie"; })) return toast("Falta el pie con el link de baja: sumalo antes de mandar");
@@ -512,6 +514,104 @@
       });
     }).catch(function(e){ suelta(); toast(e && e.message && !/fetch|Edge|network/i.test(e.message) ? e.message : "No se pudo mandar. Fijate la conexión y probá de nuevo."); });
   }
+  /* ---------- programar: sale solo el día y a la hora elegidos ---------- */
+  var PROG = null, ZONA = "America/Argentina/Cordoba";
+  function cargarProg(){
+    return SB().from("mail_programados").select("id,campana,cuando,grupo,n,estado,enviados,errores,error,por,creado").order("creado", { ascending: false }).limit(300).then(function(r){ PROG = r.error ? null : r.data || []; }, function(){ PROG = null; });
+  }
+  function progDe(row){ return (PROG || []).filter(function(x){ return x.campana === row.id; }); }
+  function progVivo(row){ return progDe(row).filter(function(x){ return x.estado === "programado" || x.estado === "mandando"; })[0]; }
+  function progFallo(row){ var x = progDe(row)[0]; return x && (x.estado === "vencido" || x.estado === "error") && !((row.datos.historial || []).some(function(y){ return !y.prueba && y.f >= diaCba(x.cuando); })) ? x : null; }
+  function diaCba(t){ return new Date(Date.parse(t) - 3 * 36e5).toISOString().slice(0, 10); }
+  function horaCba(t){ return new Date(Date.parse(t) - 3 * 36e5).toISOString().slice(11, 16); }
+  function cuandoTxt(t, corto){ return corto ? diaCba(t).split("-").reverse().slice(0, 2).join("/") + " · " + horaCba(t) : new Date(t).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long", timeZone: ZONA }).replace(",", "") + " a las " + horaCba(t); }
+  function histDe(row){
+    var H = row.datos.historial || [], P = progDe(row).filter(function(x){ return +x.enviados > 0; });
+    return P.length ? H.concat(P.map(function(x){ return { f: diaCba(x.cuando), n: x.enviados, por: x.por, para: x.grupo, err: x.errores || undefined, sim: ESTMAIL && ESTMAIL.modo === "prueba" || undefined, prog: 1 }; })).sort(function(a, b){ return a.f < b.f ? 1 : a.f > b.f ? -1 : 0; }) : H;
+  }
+  function plantillaProg(d, cuando){
+    var x = clon(d); x.bajaLink = "{{BAJA}}";
+    function una(n){ var c = { nombre: "", cont: n }, z = function(t){ return t.split("Zznombrezz").join("ZZNOMBREZZ"); }; return { asunto: z(reemplazar(x.asunto, c).replace(/^([¡¿]?)([a-záéíóúñ])/, function(_, a, l){ return a + l.toUpperCase(); })), html: z(mailHTML(x, c)), texto: z(mailTexto(x, c)) }; }
+    return enFecha(cuando, function(){ return { con: una("Zznombrezz"), sin: una("") }; });
+  }
+  /* lo que se ve en pantalla lleva el mes del día en que sale */
+  function conFecha(row, f){
+    var d = row.datos, p = progVivo(row), t = p ? p.cuando : d.fecha && d.fecha > hoy() ? d.fecha + "T15:00:00Z" : "";
+    return !t || canalDe(d) !== "min" || mesEnFoto(d) ? f() : enFecha(t, f);
+  }
+  function mesEnFoto(d){ return visibles(d.bloques || []).some(function(b){ return b.t === "banner" && /\{(mes|año)\}/i.test([b.tt, b.ds, b.bt].join(" ")); }); }
+  function enFecha(t, f){ FECHAFIJA = new Date(diaCba(t) + "T12:00:00"); try { return f(); } finally { FECHAFIJA = null; } }
+  /* qué falta para poder programar; "" = todo bien */
+  function faltaProg(d, t){
+    if (!puedeEnviar()) return textoEstado();
+    if (!t) return "Elegí el día y la hora";
+    if (t < Date.now() + 2 * 6e4) return "Esa hora ya pasó: elegí una más adelante";
+    if (t > Date.now() + 60 * 864e5) return "Se puede programar hasta 60 días antes";
+    var f = faltaAuto(d); if (f) return f;
+    var iso = new Date(t).toISOString();
+    if (diaCba(iso).slice(0, 7) !== diaCba(new Date().toISOString()).slice(0, 7) && mesEnFoto(d)) return "La foto tiene escrito el mes de hoy: poné a mano el mes en que sale";
+    return "";
+  }
+  function programar(row, t, viejo){ /* viejo: reemplaza a la que ya estaba programada */
+    var d = row.datos, f = faltaProg(d, t), iso = t ? new Date(t).toISOString() : "", L = [];
+    if (f){ toast(f); return Promise.resolve(false); }
+    return ((d.estilo || {}).logo ? Promise.resolve() : logoPNG().then(function(u){ (d.estilo = d.estilo || clon(EST0)).logo = u; }, function(){})).then(function(){ return Promise.all([servicio({ accion: "estado" }), guardar(row), paginas(function(){ return SB().from("mail_envios").select("email,estado").eq("campana", row.id).neq("estado", "error").order("id"); }), cargarCont()]); }).then(function(r){
+      ESTMAIL = r[0]; if (!puedeEnviar()) throw new Error(textoEstado());
+      var H = {}; r[2].forEach(function(x){ H[x.email] = 1; }); var T = destMin(d), n, rep; L = T.filter(function(c){ return !H[c.email]; }); n = L.length; rep = T.length - n;
+      if (!n) throw new Error(rep ? "Ya la recibieron todos. Para volver a mandar, duplicá la campaña." : "Ese grupo no tiene a nadie que haya aceptado recibir mails");
+      return preguntar(viejo ? "¿Usamos los cambios?" : "¿La programamos?", ["Sale sola el " + cuandoTxt(iso) + ".", "Asunto: " + enFecha(iso, function(){ return reemplazar(d.asunto, L[0]); }), "Le llega a " + n + " persona" + (n > 1 ? "s" : "") + " · " + (GRMIN[d.para] || "Todos") + ". Si alguna se da de baja antes, no le llega.", rep ? rep + " ya la recibieron: no se les repite." : "", ESTMAIL.modo === "prueba" ? "Tablero de prueba: no sale ningún mail de verdad." : "Sale desde hola@nervodesign.com, aunque el tablero esté cerrado. Podés cancelarla hasta que salga."],
+        [[viejo ? "Sí, usar los cambios" : "Sí, programar", 1, "q-pri"], ["Todavía no", null]]);
+    }).then(function(si){
+      if (!si) return false;
+      if (t < Date.now() + 6e4) throw new Error("Esa hora ya pasó: elegí una más adelante");
+      var v = { campana: row.id, cuando: iso, grupo: d.para || "todos", listo: plantillaProg(d, iso), para: L.map(function(c){ return [c.email, primerNombre(c)]; }) };
+      return (viejo ? sacarProg(viejo) : Promise.resolve(true)).then(function(bien){
+        if (!bien) throw new Error("Ya empezó a salir: no se puede cambiar");
+        return SB().from("mail_programados").insert(v);
+      }).then(function(r){
+        return cargarProg().then(function(){
+          if (r.error) throw new Error(r.error.code === "23505" ? "Ya estaba programada" : viejo ? "Quedó sin programar: probá de nuevo" : "No se pudo programar. Probá de nuevo.");
+          toast(viejo ? "Listo: sale con los cambios" : "Programada para el " + cuandoTxt(iso)); return avisarMin(row);
+        });
+      }).then(function(){ return true; });
+    }).catch(function(e){ toast(e && e.message && !/fetch|Edge|network/i.test(e.message) ? e.message : "No se pudo programar. Fijate la conexión y probá de nuevo."); return cargarProg().then(function(){ return true; }); });
+  }
+  function sacarProg(p, tambien){ return SB().from("mail_programados").update({ estado: "cancelado" }).eq("id", p.id).in("estado", tambien ? ["programado", "mandando"] : ["programado"]).select("id").then(function(r){ if (r.error) throw r.error; return !!(r.data || []).length; }); }
+  function cancelarProg(row){
+    var p = progVivo(row); if (!p) return Promise.resolve(true);
+    var ya = p.estado === "mandando";
+    return preguntar(ya ? "¿Frenamos el envío?" : "¿Cancelamos el envío?", [ya ? "Ya está saliendo: a quienes les llegó no se puede deshacer. Al resto no le llega." : "No le llega a nadie. La campaña queda guardada para mandarla cuando quieras."], [[ya ? "Sí, frenar" : "Sí, cancelar", 1, "q-pri"], [ya ? "Que siga" : "Dejarla programada", null]]).then(function(si){
+      if (!si) return false;
+      return sacarProg(p, true).then(function(bien){ toast(bien ? (ya ? "Frenada: no sale a nadie más" : "Cancelada: no sale") : "Ya había terminado de salir"); return cargarProg(); }).then(function(){ return avisarMin(row); }).then(function(){ return true; });
+    }).catch(function(){ toast("No se pudo cancelar. Probá de nuevo ahora."); return cargarProg().then(function(){ return true; }); });
+  }
+  /* el cuadro de día y hora dentro de la campaña */
+  function cuadroCuando(row, cambio, ver){
+    var d = row.datos, box = h("div");
+    function pinta(){
+      box.innerHTML = ""; var p = progVivo(row), x = progFallo(row); if (ver) ver();
+      if (p){
+        var c = h("div", "q-prog"), a = h("div", "q-prog-b");
+        c.append(h("b", null, p.estado === "mandando" ? "Está saliendo ahora" : "Sale sola el " + cuandoTxt(p.cuando)), h("p", null, "A " + p.n + " persona" + (p.n === 1 ? "" : "s") + ", con el diseño que tenía cuando la programaste."));
+        if (p.estado === "programado"){ var u = btn("q-sec", "Usar los cambios", function(){ u.disabled = true; programar(row, Date.parse(p.cuando), p).then(function(){ pinta(); }); }); u.title = "Si cambiaste algo después de programarla"; a.append(u); }
+        a.append(btn("q-sec", p.estado === "mandando" ? "Frenar" : "Cancelar envío", function(){ cancelarProg(row).then(function(si){ if (si){ pinta(); } }); })); c.append(a); box.append(c); return;
+      }
+      if (x) box.append(h("p", "q-hint q-mal", (x.estado === "vencido" ? "No salió el " + cuandoTxt(x.cuando) + "." : "El envío del " + cuandoTxt(x.cuando) + " no se completó" + (x.enviados ? ": les llegó a " + x.enviados + " de " + x.n : "") + ".") + (x.error ? " " + x.error + "." : "") + " Podés programarla de nuevo: no se repite a nadie."));
+      var g = h("div", "q-two q-cu"), l1 = h("label", null, "Día"), f = h("input"), l2 = h("label", null, "Hora (Argentina)"), t = h("input");
+      f.type = "date"; f.min = diaCba(new Date().toISOString()); f.value = d.fecha || ""; t.type = "time"; t.value = d.hora || "10:00"; l1.append(f); l2.append(t); g.append(l1, l2);
+      f.onchange = function(){ d.fecha = f.value; cambio(); avisarMin(row).then(function(){ if (d.fecha && !progVivo(row)) toast("Te dejo el recordatorio en Tareas"); }); };
+      t.onchange = function(){ d.hora = t.value; cambio(); };
+      box.append(g);
+      if (PROG){ var b = btn("q-pri q-ancho", "Programar", function(){ b.disabled = true; programar(row, f.value && t.value ? Date.parse(f.value + "T" + t.value + ":00-03:00") : 0).then(function(){ pinta(); }); }); box.append(b, h("p", "q-hint q-aire", "Con Programar sale sola, aunque el tablero esté cerrado. Si solo elegís el día, te queda como tarea y la mandás vos.")); }
+      else box.append(h("p", "q-hint", "Ese día te aparece como tarea en Hoy. El mail no sale solo: lo mandás vos."));
+    }
+    pinta(); return { box: box, pinta: pinta };
+  }
+  /* con Mails abierto y algo por salir, se mira cada minuto cómo va */
+  setInterval(function(){
+    if (!MODO || CANAL !== "min" || document.hidden || !(PROG || []).some(function(x){ return x.estado === "mandando" || (x.estado === "programado" && Date.parse(x.cuando) <= Date.now()); })) return;
+    var a = JSON.stringify(PROG); cargarProg().then(function(){ if (JSON.stringify(PROG) !== a && !document.querySelector(".nvme,.nvmp")) pintar(); });
+  }, 60000);
   function detalleMin(id, nombre){
     var P = popup(nombre), b = h("div", "q-preg", "Cargando…"); P.i.append(b); b.style.overflow = "auto";
     paginas(function(){ return SB().from("mail_envios").select("email,estado,error,creado").eq("campana", id).order("id"); }).then(function(L){
@@ -547,8 +647,8 @@
   function tipoDe(row){ var d = row.datos || {}; if (d.tipo) return d.tipo; var id = String(row.id); return /catalogo/.test(id) ? "catalogo" : /novedad/.test(id) ? "novedades" : /repos/.test(id) ? "reposicion" : "otro"; }
 
   /* ---------- el mail (HTML que se ve bien en Gmail, Outlook y celu) ---------- */
-  var MESFIJO = "";
-  function reemplazar(s, c){ var hoyD = new Date(); return String(s || "").replace(/\{nombre\}/g, primerNombre(c) || "").replace(/\{mes\}/g, MESFIJO || MES[hoyD.getMonth()]).replace(/\s+([,!?.])/g, "$1").replace(/,([!?.])/g, "$1").replace(/^,\s*/, ""); }
+  var MESFIJO = "", FECHAFIJA = null;
+  function reemplazar(s, c){ var hoyD = FECHAFIJA || new Date(); return String(s || "").replace(/\{nombre\}/g, primerNombre(c) || "").replace(/\{mes\}/g, MESFIJO || MES[hoyD.getMonth()]).replace(/\s+([,!?.])/g, "$1").replace(/,([!?.])/g, "$1").replace(/^,\s*/, ""); }
   function banner(d){ if (d.banner) return d.banner; var B = (d.banners || []).filter(Boolean); if (!B.length) return ""; var f = new Date(); return B[(f.getFullYear() * 12 + f.getMonth()) % B.length]; }
   function mailHTML(d, c){ return mailBloques(d, c); }
   function mailHTMLviejo(d, c){
@@ -713,7 +813,7 @@
   }
   function visibles(B){ return B.filter(function(b){ return !b.oculto || b.t === "pie"; }); }
   function bloquesDe(d){ return (d.bloques && d.bloques.length) ? d.bloques : predet(d); }
-  function fechaTxt(s){ var f = new Date(), M = MES[f.getMonth()]; return String(s || "").replace(/\{Mes\}/g, M.charAt(0).toUpperCase() + M.slice(1)).replace(/\{año\}/g, f.getFullYear()); }
+  function fechaTxt(s){ var f = FECHAFIJA || new Date(), M = MES[f.getMonth()]; return String(s || "").replace(/\{Mes\}/g, M.charAt(0).toUpperCase() + M.slice(1)).replace(/\{año\}/g, f.getFullYear()); }
 
   function mailBloques(d, c){
     var E = estilo(d), F = "font-family:'Outfit','Helvetica Neue',Helvetica,Arial,sans-serif;";
@@ -1231,7 +1331,7 @@
     return SB().from("mail_campanas").upsert({ id: row.id, orden: row.orden || 0, datos: row.datos, cambiado: row.cambiado, por: SOY }).then(function(r){ if (r.error){ toast("No se pudo guardar: " + r.error.message); throw r.error; } });
   }
   function historialTodo(){
-    var H = []; (ROWS || []).forEach(function(r){ if (canalDe(r.datos) !== CANAL) return; (r.datos.historial || []).forEach(function(x){ H.push({ f: x.f, n: x.n, prueba: x.prueba, por: x.por, para: x.para, camp: r.datos.nombre || r.id, sim: x.sim, rid: r.id }); }); });
+    var H = []; (ROWS || []).forEach(function(r){ if (canalDe(r.datos) !== CANAL) return; histDe(r).forEach(function(x){ H.push({ f: x.f, n: x.n, prueba: x.prueba, por: x.por, para: x.para, camp: r.datos.nombre || r.id, sim: x.sim, rid: r.id }); }); });
     return H.sort(function(a, b){ return a.f < b.f ? 1 : -1; });
   }
 
@@ -1255,23 +1355,25 @@
     var L = ROWS.filter(function(r){ return canalDe(r.datos) === CANAL && (VER_ARCH ? r.datos.archivado : !r.datos.archivado); });
     L.forEach(function(r){
       var d = r.datos, cc = h("div", "q-cc"), th = h("div", "q-th"), fr = h("iframe");
-      fr.setAttribute("loading", "lazy"); fr.setAttribute("tabindex", "-1"); fr.srcdoc = mailHTML(d, ejemplo(d)); th.append(fr); th.onclick = function(){ editar(r); };
+      fr.setAttribute("loading", "lazy"); fr.setAttribute("tabindex", "-1"); fr.srcdoc = conFecha(r, function(){ return mailHTML(d, ejemplo(d)); }); th.append(fr); th.onclick = function(){ editar(r); };
       var cb = h("div", "q-cb"), chips = h("div", "q-chips");
       chips.append(h("span", "q-chip", TIPO[tipoDe(r)] || "Otro"));
       if (d.archivado) chips.append(h("span", "q-chip", "Archivada"));
       else if (d.auto) chips.append(prendido(r) ? h("span", "q-chip q-ok", "Automático · encendido") : h("span", "q-chip", "Automático · apagado"));
-      else if (CANAL === "min" && enviadosMin(d)) chips.append(h("span", "q-chip q-ok", "Enviada a " + enviadosMin(d)));
+      else if (CANAL === "min" && progVivo(r)) chips.append(h("span", "q-chip q-ok", progVivo(r).estado === "mandando" ? "Saliendo ahora" : "Programada · " + cuandoTxt(progVivo(r).cuando, true)));
+      else if (CANAL === "min" && progFallo(r)) chips.append(h("span", "q-chip q-no", progFallo(r).estado === "vencido" ? "No salió a la hora elegida" : "El envío no se completó"));
+      else if (CANAL === "min" && enviadosMin(r)) chips.append(h("span", "q-chip q-ok", "Enviada a " + enviadosMin(r)));
       else if (CANAL === "min" && d.fecha) chips.append(h("span", "q-chip q-am", (d.fecha <= hoy() ? "Lista para mandar · " : "Recordatorio · ") + fc(d.fecha)));
       else if (d.activo && d.dia) chips.append(h("span", "q-chip q-ok", "Pensada para el día " + d.dia));
       else chips.append(h("span", "q-chip q-am", "Borrador"));
       if (CANAL === "min"){ if (!d.auto) chips.append(h("span", "q-chip", (GRMIN[d.para] || "Todos") + " · " + destinatarios(d).length)); }
       else chips.append(h("span", "q-chip", (GR[d.para] || "Todos") + " · " + destinatarios(d).length));
-      var ult = (d.historial || []).filter(function(x){ return !x.prueba; })[0];
-      cb.append(h("h4", null, d.nombre || "Sin nombre"), h("div", "q-as", reemplazar(d.asunto, ejemplo(d)) || "Sin asunto"), chips,
+      var ult = histDe(r).filter(function(x){ return !x.prueba; })[0];
+      cb.append(h("h4", null, d.nombre || "Sin nombre"), h("div", "q-as", conFecha(r, function(){ return reemplazar(d.asunto, ejemplo(d)); }) || "Sin asunto"), chips,
         h("div", "q-as", d.auto && prendido(r) && AUT[d.auto].error ? "Atención: " + AUT[d.auto].error : d.auto && AUTN[d.auto] ? "Se mandó " + AUTN[d.auto] + (AUTN[d.auto] === 1 ? " vez" : " veces") : ult ? "Último envío: " + fc(ult.f) + " a " + ult.n : "Todavía no se mandó"));
       var a = h("div", "q-acts");
       a.append(btn("", "Editar", function(){ editar(r); }), btn("", "Duplicar", function(){ duplicar(r); }),
-        btn("", d.archivado ? "Recuperar" : "Archivar", function(){ if (d.auto && prendido(r)) return toast("Está encendido: primero apagalo"); d.archivado = !d.archivado; if (d.archivado) d.activo = false; guardar(r).then(function(){ return CANAL === "min" ? avisarMin(r) : null; }).then(pintar); }));
+        btn("", d.archivado ? "Recuperar" : "Archivar", function(){ if (d.auto && prendido(r)) return toast("Está encendido: primero apagalo"); if (progVivo(r)) return toast("Está programada: primero cancelá el envío"); d.archivado = !d.archivado; if (d.archivado) d.activo = false; guardar(r).then(function(){ return CANAL === "min" ? avisarMin(r) : null; }).then(pintar); }));
       cb.append(a); cc.append(th, cb); (ES_M && d.auto ? gA : g).append(cc);
     });
     if (!VER_ARCH){ var nw = btn("q-new", null, function(){ elegirPlantilla(false); }); nw.append(h("b", null, "+"), h("span", null, "Nueva campaña")); g.append(nw); }
@@ -1280,7 +1382,7 @@
     if (ES_M && gA.children.length){ var ta = h("h3", null, "Automáticos"); ta.style.cssText = "margin:34px 0 2px;font-size:19px;font-weight:500"; box.append(ta, h("p", "q-note", "Salen solos cuando pasa algo en la tienda. " + (ROWS.some(prendido) ? "Los encendidos lo dicen en su tarjeta." : "Hoy están todos apagados: no se manda ninguno.")), gA); }
     var arch = ROWS.filter(function(r){ return canalDe(r.datos) === CANAL && r.datos.archivado; }).length;
     if (arch || VER_ARCH){ var p = h("p", "q-note"); p.append(btn("q-sec", VER_ARCH ? "← Volver a las campañas" : "Ver archivadas (" + arch + ")", function(){ VER_ARCH = !VER_ARCH; pintar(); })); box.append(p); }
-    box.append(h("p", "q-note", (ES_M ? "Las campañas no salen solas: se mandan" : "Ningún mail sale solo: se manda") + " cuando entrás a la campaña, apretás Enviar y confirmás."));
+    box.append(h("p", "q-note", ES_M ? "Una campaña sale solo si apretás Enviar o si la programás con día y hora." : "Ningún mail sale solo: se manda cuando entrás a la campaña, apretás Enviar y confirmás."));
   }
   function ponerCanal(c){ CANAL = c; try { localStorage.setItem("nvml-canal", c); } catch(e){} if (c === "min" && !CONT) cargarMin().then(pintar); }
   function solapas(box){
@@ -1362,7 +1464,7 @@
     ROWS.push(row); guardar(row).then(function(){ pintar(); editar(row); });
   }
   function duplicar(r){
-    var d = JSON.parse(JSON.stringify(r.datos)); d.nombre = (d.nombre || "Campaña") + " (copia)"; d.activo = false; d.archivado = false; d.fecha = ""; d.avisada = ""; d.historial = [];
+    var d = JSON.parse(JSON.stringify(r.datos)); d.nombre = (d.nombre || "Campaña") + " (copia)"; d.activo = false; d.archivado = false; d.fecha = ""; d.hora = ""; d.avisada = ""; d.historial = [];
     var row = { id: "mc_" + Date.now().toString(36), orden: (ROWS.length + 1) * 10, datos: d };
     ROWS.push(row); guardar(row).then(pintar);
   }
@@ -1564,7 +1666,7 @@
     if (innerWidth < 900){ MODOPV = "q-celu"; pv.className = "q-pv q-celu"; bM.className = "q-on"; bC.className = ""; }
 
     var tR = null, tG = null;
-    function refrescar(ya){ clearTimeout(tR); tR = setTimeout(function(){ var y = pv.contentWindow ? pv.contentWindow.scrollY : 0; var c = ejemplo(d); ENPV = true; try { pv.srcdoc = _nvBlank(mailHTML(canalDe(d) === "min" ? Object.assign({}, d, { bajaLink: location.origin + location.pathname.replace(/[^\/]*$/, "") + "baja.html?t=ejemplo" }) : d, c)); } finally { ENPV = false; } pv.onload = function(){ try { pv.contentWindow.scrollTo(0, y); } catch(e){} }; quien.textContent = "Ejemplo con: " + (c.nombre || ""); }, ya ? 0 : 250); }
+    function refrescar(ya){ clearTimeout(tR); tR = setTimeout(function(){ var y = pv.contentWindow ? pv.contentWindow.scrollY : 0; var c = ejemplo(d); ENPV = true; try { pv.srcdoc = _nvBlank(conFecha(row, function(){ return mailHTML(canalDe(d) === "min" ? Object.assign({}, d, { bajaLink: location.origin + location.pathname.replace(/[^\/]*$/, "") + "baja.html?t=ejemplo" }) : d, c); })); } finally { ENPV = false; } pv.onload = function(){ try { pv.contentWindow.scrollTo(0, y); } catch(e){} }; quien.textContent = "Ejemplo con: " + (c.nombre || ""); }, ya ? 0 : 250); }
     function cambio(){ est.textContent = "Guardando…"; refrescar(); clearTimeout(tG); tG = setTimeout(guardarYa, 900); }
     function guardarYa(){ clearTimeout(tG); return guardar(row).then(function(){ est.textContent = "Todo guardado ✓"; }, function(){ est.textContent = "No se pudo guardar"; }); }
     nm.oninput = function(){ d.nombre = nm.value; cambio(); };
@@ -1590,8 +1692,7 @@
           if (d.para === "mano"){ d.elegidos = d.elegidos || []; contactosMin().filter(recibeMin).sort(function(a, b){ return String(a.nombre || a.email).localeCompare(String(b.nombre || b.email)); }).forEach(function(c){ var l = h("label"), ch = h("input"); ch.type = "checkbox"; ch.checked = d.elegidos.indexOf(c.id) >= 0; ch.onchange = function(){ var i = d.elegidos.indexOf(c.id); if (ch.checked && i < 0) d.elegidos.push(c.id); if (!ch.checked && i >= 0) d.elegidos.splice(i, 1); contar(); cambio(); }; l.append(ch, h("span", null, (c.nombre ? c.nombre + " · " : "") + c.email)); lm.append(l); }); }
         };
         pintarParaMin(); s1.append(pcm, cum, lm); if (!CONT) cargarMin().then(pintarParaMin);
-        var ldm = h("label", null, "¿Cuándo la querés mandar? (opcional)"), fdm = h("input"); fdm.type = "date"; fdm.value = d.fecha || ""; fdm.onchange = function(){ d.fecha = fdm.value; cambio(); avisarMin(row).then(function(){ if (d.fecha) toast("Te dejo el recordatorio en Tareas"); }); }; ldm.append(fdm);
-        s1.append(ldm, h("p", "q-hint", "Ese día te aparece como tarea en Hoy. El mail no sale solo: lo mandás vos."));
+        var tc = h("label", null, "¿Cuándo sale? (opcional)"), cc = cuadroCuando(row, function(){ cambio(); }, function(){ refrescar(); }); tc.style.marginTop = "14px"; s1.append(tc, cc.box); if (!PROG) cargarProg().then(cc.pinta);
       }
     } else {
     var pc = h("div", "q-pc"), cuenta = h("p", "q-hint");
@@ -1742,6 +1843,7 @@
     // enviar a todos los destinatarios de la campaña (de a 20, desde nervodesignmayorista@gmail.com)
     env.onclick = function(){
       if (ES_MIN && d.auto){ if (env.disabled) return; env.disabled = true; interruptor(row).catch(function(){ toast("No se pudo cambiar. Fijate la conexión y probá de nuevo."); }).then(function(){ env.disabled = false; verAuto(); }); return; }
+      if (ES_MIN && progVivo(row)) return toast("Está programada: primero cancelá el envío");
       if (ES_MIN){ if ((d.estilo || {}).logo) return enviarMin(row, env, cerrar); env.disabled = true; return conLogo(function(){ env.disabled = false; enviarMin(row, env, cerrar); }); }
       var L = destinatarios(d).filter(conMail);
       if (!L.length){ toast("Esta campaña no tiene a quién mandarle"); return; }
@@ -1798,7 +1900,10 @@
     if (RES_P) return RES_P; if (!ya && RES && Date.now() - RES_T < 5 * 60e3) return Promise.resolve(true); if (!RES && Date.now() - RES_T < 20e3) return Promise.resolve(false);
     RES_T = Date.now();
     return RES_P = SB().from("mail_campanas").select("id,canal:datos->>canal,tipo:datos->>tipo,mes:datos->>mes,arch:datos->>archivado,h:datos->historial").then(function(r){
-      RES_P = null; if (r.error || !r.data) return false;
+      if (r.error || !r.data){ RES_P = null; return false; }
+      return SB().from("mail_programados").select("campana,estado,cuando,enviados,n").in("estado", ["programado", "mandando", "mandado"]).gte("cuando", claveMes() + "-01T03:00:00Z").then(function(q){ (q.data || []).forEach(function(x){ var y = r.data.filter(function(z){ return z.id === x.campana; })[0]; if (y) y.h = (y.h || []).concat({ f: diaCba(x.cuando), n: x.estado === "mandado" ? x.enviados : x.n }); }); return r; }, function(){ return r; });
+    }).then(function(r){
+      RES_P = null; if (!r) return false;
       var n = r.data.map(function(x){ return resumen({ id: x.id, datos: { canal: x.canal, tipo: x.tipo, mes: x.mes, archivado: x.arch === "true", historial: x.h } }); }), c = JSON.stringify(n) !== JSON.stringify(RES); RES = n; if (c){ if (MODO && VISTA === "camp") pintar(); if (window.__nvLuMails) window.__nvLuMails(); } return true;
     }, function(){ RES_P = null; return false; });
   }
@@ -1810,11 +1915,11 @@
     abrir(c, "camp");
     cargar().then(function(){
       if (!ROWS.length && RES && RES.length) return; /* no se pudo leer: ya avisó */
-      var r = ROWS.filter(function(x){ var d = x.datos; return canalDe(d) === c && !d.archivado && d.mes === k && (c === "may" || d.tema === tema[0]) && !(d.historial || []).some(function(y){ return !y.prueba; }); })[0];
+      var r = ROWS.filter(function(x){ var d = x.datos; return canalDe(d) === c && !d.archivado && d.mes === k && (c === "may" || d.tema === tema[0]) && !histDe(x).some(function(y){ return !y.prueba; }) && !progVivo(x); })[0];
       if (r){ pintar(); return editar(r); }
       var d, base = c === "may" && ROWS.filter(function(x){ return canalDe(x.datos) === "may" && !x.datos.archivado && tipoDe(x) === "catalogo"; }).sort(function(a, b){ return String(b.cambiado || "") < String(a.cambiado || "") ? -1 : 1; })[0];
       if (base) d = clon(base.datos); else d = clon((c === "may" ? PLANT.catalogo : PLANTMIN.novedades).d);
-      ["fecha", "avisada", "auto", "autoDias", "elegidos"].forEach(function(x){ delete d[x]; });
+      ["fecha", "hora", "avisada", "auto", "autoDias", "elegidos"].forEach(function(x){ delete d[x]; });
       d.canal = c; d.tipo = c === "may" ? "catalogo" : "novedades"; d.para = "todos"; d.mes = k; d.activo = false; d.archivado = false; d.historial = []; d.productos = d.productos || []; d.banner = d.banner || "";
       d.nombre = c === "may" ? "Catálogo de " + m : "Bienvenido " + m;
       if (c === "min"){
