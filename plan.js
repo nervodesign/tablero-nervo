@@ -1255,6 +1255,7 @@
   function luClick(el){
     var a = el.dataset.a;
     if (a === "lu-c0"){ c0Abrir(); return true; }
+    if (a === "lu-ped"){ lpClick(el); return true; }
     if (a === "lu-mm"){ var mm = window.__nvMailMes, cn = el.dataset.c, mx = el.dataset.x; if (!mm) return true;
       if (mx === "tema"){ mm.elegir(+el.dataset.i); luRepintar(); }
       else if (mx === "zz"){ toast("Dale, te lo recuerdo mañana"); lsbGuardar("zz-", { id: "mail-" + cn + "-" + mm.clave() }, { hasta: hoyISO() }); }
@@ -1329,6 +1330,7 @@
     if (R.items.length){ L.push(""); R.items.forEach(function(t){ L.push("• " + t); }); }
     var A = alertas();
     if (A.length){ L.push("", "De compras y pedidos:"); A.slice(0, 4).forEach(function(a){ L.push("• " + luTxt(a.t)); }); if (A.length > 4) L.push("• y " + (A.length - 4) + " cosas más"); }
+    var PG = []; try { PG = lpGrupos().filter(function(g){ return g.pv.proveedor; }); } catch(e){} if (PG.length) L.push("", "🛍️ Dejé armado el pedido para " + PG.map(lpNombre).join(", ").replace(/, ([^,]*)$/, " y $1") + ". Está en Luci, listo para mandar.");
     var tp = tareasDe("pau").slice(0, 3), te = tareasDe("euge").slice(0, 3), ta = tareasDe("ambas").slice(0, 2);
     if (tp.length || te.length || ta.length) L.push("");
     if (tp.length) L.push("Pau, después podés seguir por: " + tp.map(function(t){ return corto(t.titulo, 45); }).join(" · "));
@@ -2038,20 +2040,25 @@
         .luciIA(t, luContexto(), hist);
     } catch(e){ listo(); siFalla(); }
   }
-  /* respuesta a "¿qué pasa con el pedido X?": guardar el motivo y no volver a preguntar por 3 días */
+  /* ya contestaron por este pedido: se guarda para siempre y se cierran las otras tarjetas que preguntaban lo mismo */
+  function luContestado(m, motivo){
+    var d = { id: m.acc.ok, q: m.acc.q, hasta: "siempre", motivo: motivo || "", por: soy(), fecha: hoyISO() }; V12OK[m.acc.ok] = d;
+    (LC.msgs || []).forEach(function(z){ if (z !== m && z.acc && z.acc.tipo === "visto" && !z.est && z.acc.ok === m.acc.ok){ if (motivo) z.elegido = motivo; lcMarcar(z, "ok"); } });
+    sb().from("registros").upsert({ tabla: "luci_ok", id: d.id, data: d, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) toast("No se pudo guardar"); }, function(){ toast("No se pudo guardar"); });
+  }
+  /* respuesta escrita a "¿qué pasa con el pedido X?": si nombra el pedido vale cualquier respuesta */
   function luMotivo(t){
-    if (!/esper|falta|todav[ií]a|porque|x ?q|no lleg|no (lo )?envi|no mand|demora|atras/i.test(t) || /\?\s*$/.test(t)) return false;
-    var hace = Date.now() - 2 * 864e5, abiertas = LC.msgs.filter(function(m){ return m.acc && m.acc.tipo === "visto" && !m.est && (+m.creado || 0) > hace; });
-    if (!abiertas.length) return false;
-    var nums = (t.match(/\d{3,}/g) || []), elegidas = abiertas.filter(function(m){ return nums.some(function(n){ return String(m.acc.q).indexOf(n) >= 0; }); });
-    if (!elegidas.length) elegidas = abiertas;
-    var hasta = hoyMas3(), motivo = t.slice(0, 200);
-    elegidas.forEach(function(m){
-      lcMarcar(m, "no");
-      sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, q: m.acc.q, hasta: hasta, motivo: motivo, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) toast("No se pudo guardar"); }, function(){ toast("No se pudo guardar"); });
-      V12OK[m.acc.ok] = { q: m.acc.q, hasta: hasta, motivo: motivo };
-    });
-    luci("Anotado ✓ " + (elegidas.length === 1 ? "El pedido " + elegidas[0].acc.q : "Los pedidos " + elegidas.map(function(m){ return m.acc.q; }).join(", ")) + ": " + motivo + "\nNo pregunto más por 3 días. Si sigue igual, vuelvo a preguntar 😉");
+    if (/\?\s*$/.test(t) || /^\s*(\/|ver\b|qu[eé]\b|c[oó]mo\b|cu[aá]n|d[oó]nde\b|qui[eé]n)/i.test(t)) return false;
+    var A = LC.msgs.filter(function(m){ return m.acc && m.acc.tipo === "visto" && !m.est; }), nums = /\$|\d{5,}|\d\.\d{3}/.test(t) ? [] : t.match(/\d{3,}/g) || [];
+    var elegidas = A.filter(function(m){ return nums.some(function(n){ return (String(m.acc.q).match(/\d+/g) || []).indexOf(n) >= 0; }); });
+    if (!elegidas.length){
+      if (!/esper|falta|todav[ií]a|porque|x ?q|no lleg|no (lo )?envi|no mand|demora|atras/i.test(t)) return false;
+      var hace = Date.now() - 2 * 864e5; elegidas = A.filter(function(m){ return (+m.creado || 0) > hace; }); if (!elegidas.length) return false;
+    }
+    elegidas = elegidas.filter(function(m, k){ return elegidas.findIndex(function(z){ return z.acc.ok === m.acc.ok; }) === k; });
+    var motivo = t.slice(0, 200);
+    elegidas.forEach(function(m){ m.elegido = motivo; lcMarcar(m, "ok"); luContestado(m, motivo); });
+    luci("Anotado ✓ " + (elegidas.length === 1 ? "El pedido " + elegidas[0].acc.q : "Los pedidos " + elegidas.map(function(m){ return m.acc.q; }).join(", ")) + ": " + motivo + "\nNo les vuelvo a preguntar 👍");
     return true;
   }
   function lcMandar(t, ya){
@@ -2112,9 +2119,7 @@
       var mot = x === "ok" && i != null && i !== "" && LUMOT[+i] ? LUMOT[+i] : "";
       if (mot) m.elegido = mot;
       lcMarcar(m, x === "no" ? "no" : "ok");
-      var hasta = x === "no" || (mot && mot.indexOf("Ya sale") < 0) ? hoyMas3() : "siempre"; /* "Ya sale": no se vuelve a preguntar por ese pedido */
-      if (mot) V12OK[m.acc.ok] = { q: m.acc.q, hasta: hasta, motivo: mot };
-      sb().from("registros").upsert({ tabla: "luci_ok", id: m.acc.ok, data: { id: m.acc.ok, q: m.acc.q, hasta: hasta, motivo: mot, por: soy(), fecha: hoyISO() }, borrado: false, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ if (r && r.error) toast("No se pudo guardar"); }, function(){ toast("No se pudo guardar"); });
+      luContestado(m, mot);
       return;
     }
     if (m.acc && m.acc.tipo === "pedok"){
@@ -2275,7 +2280,7 @@
         else if (lcSuma(m)) bt = lcCuantos(m);
         else bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Sí, cargalo</button><button data-lc="' + m.id + '" data-x="no">No</button></div>';
         if (m.medias) bt = '<div class="est">⚠️ Se cortó mientras se guardaba. Fijate si ya quedó cargado antes de repetir.</div>' + bt;
-      } else if (a && m.est) bt = luQuien(m) + '<div class="est">' + (a.tipo === "grass" ? (m.est === "ok" ? "✓ Listo" : "✓ No vino nada para stock") : a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : m.est === "tarea" ? "✓ Tarea creada" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.elegido ? "⏰ " + esc(m.elegido) + " — vuelvo a preguntar en 3 días" : m.est === "ok" ? "✓ Visto — no aviso más" : "⏰ Te aviso en 3 días") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? (a.tipo === "presu" ? "✓ Preparada" : "✓ Aprobado") : m.dup ? "✓ " + esc(m.dup) : "✕ Cancelado") + '</div>';
+      } else if (a && m.est) bt = luQuien(m) + '<div class="est">' + (a.tipo === "grass" ? (m.est === "ok" ? "✓ Listo" : "✓ No vino nada para stock") : a.tipo === "tejstk" ? "✓ " + (m.est === "ok" ? (m.elegido != null ? m.elegido + " a stock" : "Hecho") : "Cancelado") : a.tipo === "pedok" ? (m.est === "ok" ? "✓ Pedido" : m.est === "tarea" ? "✓ Tarea creada" : "Pendiente — te lo recuerdo mañana") : a.tipo === "visto" ? (m.elegido ? "✓ " + esc(m.elegido) + " — no vuelvo a preguntar" : "✓ Visto — no vuelvo a preguntar") : (a.tipo === "reparto" || a.tipo === "sep") ? (m.est === "ok" ? "✓ Cargado" + (m.res ? "\n" + esc(m.res) : "") : "✕ No toqué nada") : m.est === "ok" ? (a.tipo === "presu" ? "✓ Preparada" : "✓ Aprobado") : m.dup ? "✓ " + esc(m.dup) : "✕ Cancelado") + '</div>';
     return bt;
   }
   function lcPintar(){
@@ -2469,7 +2474,10 @@
       if (r.error) return;
       var ok = {}; (r.data || []).forEach(function(z){ ok[z.id] = z.data || {}; if (/^v12-/.test(z.id)) V12OK[z.id] = z.data || {}; });
       L.forEach(function(z){
-        var o = ok[z.k]; if (o && (o.hasta === "siempre" || String(o.hasta || "") > hoy)) return;
+        var o = ok[z.k]; if (o && (!o.fecha || String(o.fecha) >= String(z.x.fecha || "").slice(0, 10))){
+          (LC.msgs || []).forEach(function(m){ if (!m.acc || m.acc.tipo !== "visto" || m.est || m.acc.ok !== z.k) return; m.est = "ok"; m.elegido = o.motivo || ""; m.porResp = o.por || ""; m.resAt = m.cambiado = Date.now(); sb().from("registros").upsert({ tabla: "chat", id: m.id, data: m, borrado: false, actualizado: new Date().toISOString(), por: "luci" }, { onConflict: "tabla,id" }).then(function(){ luRepintar(); }, function(){}); });
+          return;
+        }
         var x = z.x, e = z.e, q = z.q;
         luciDecir("luci-12d-" + String(q).replace(/\s+/g, "") + "-s" + Math.floor(Date.parse(hoy) / 6048e5), "@Pau @Euge Chicas, ¿qué está pasando con el pedido " + q + (x.cliente && x.cliente !== q ? " (" + x.cliente + ")" : "") + "? 🤔\nPasaron " + z.dias + " días desde su compra y todavía figura «" + e.charAt(0) + e.slice(1).toLowerCase() + "».", "¿Qué pasa con el pedido " + q + "? Pasaron " + z.dias + " días", { tipo: "visto", ok: z.k, q: q });
       });
@@ -3139,8 +3147,14 @@
       arr(t.encargos).forEach(function(e){ if (encargado || e.estado === "retirado" || skBuscar(e.que, "terminado") !== s) return;
         var q = Math.max(0, (+e.cant || 0) - arr(e.retiros).reduce(function(a, r){ return a + (+r.cant || 0); }, 0)); if (q > 0) encargado = { quien: t.nombre, q: q }; });
     });
-    if (!encargado) provs().forEach(function(pv){ if (pedido) return; pedidosDe(pv).forEach(function(dd){ if (pedido || !dd || dd.borrado || etapaDe(pv, dd) === "deposito") return;
-      if (lineas(dd).some(function(l){ return skBuscar(l, "terminado") === s; })) pedido = pv.proveedor; }); });
+    if (!encargado){
+      var enc = 0; provs().forEach(function(pv){ pedidosDe(pv).forEach(function(dd){ if (!dd || dd.borrado || etapaDe(pv, dd) === "deposito") return;
+        String(dd.detalle || dd.nota || "").split("\n").forEach(function(l){ if (!l.trim() || /^\s*\[[xX]\]/.test(l)) return; l = skLimpia(l); var qq = +((l.match(/^(\d{1,3})\s*(?:x|u|un|unid\.?)?\s/i) || [])[1]) || 0; if (skBuscar(qq ? l.replace(/^\d+\s*(?:(?:x|u|un)\s)?\s*/i, "") : l, "terminado") !== s) return; enc += qq || 1e6; pedido = pv.proveedor; }); }); });
+      if (pedido){ /* lo que ya esperan las ventas anteriores no cuenta */
+        var otras = 0; try { if (ST0.f) skLibre().some(function(o){ if (String(o.sid) !== String(s.id)) return false; if (String(o.v) === String(v)) return true; otras += o.n; return false; }); } catch(e){}
+        var quedan = Math.max(0, enc - otras); if (quedan < m){ m -= quedan; pedido = null; }
+      }
+    }
     if (encargado) return { txt: m + " " + nombre + " → ya está encargado a " + encargado.quien + " (" + encargado.q + " en curso)" };
     if (pedido) return { txt: m + " " + nombre + " → ya está pedido a " + pedido };
     var h = skHacer(s, m);
@@ -3989,6 +4003,129 @@
     }, function(){ LUMM = 0; });
   }
   setInterval(function(){ try { luciMails(); } catch(e){} }, 60000);
+  /* ---------- __luPed: junta las tareas "Pedir…" por proveedor y arma un solo mensaje. Nunca lo manda sola ---------- */
+  var LPQ = {}, LPX = {}, LPG = [];
+  function lpLee(t){
+    var x = String(t.titulo || "").replace(/\s+/g, " ").trim(), suf = "", v = "", m = x.match(/ · (?:(?:ventas?|pedidos?) (.+)|(WEB .+))$/i);
+    if (m){ suf = m[0]; v = (m[1] || m[2]).trim(); x = x.slice(0, m.index).trim(); }
+    if (/\bretiro\b|devoluci|presupuesto/i.test(x)) return null;
+    if ((m = x.match(/^tejer (\d+) (.+?) y pedir (\d+) armaz\S* al herrero$/i))) return { t: t, suf: suf, v: v, arm: 1, n: +m[3], p: m[2], te: +m[1] + +m[3], a: "herrero" };
+    if ((m = x.match(/^pedir (?:(\d+) )?armaz\S* (?:de )?(.+?) al? herrero( y .*)?$/i))) return { t: t, suf: suf, v: v, arm: 1, n: +m[1] || 0, p: m[2], te: m[3] ? +m[1] || 0 : 0, tj: !!m[3], a: "herrero" };
+    if ((m = x.match(/^pedir (?:(\d+) )?(.+) al? (.+)$/i))) return { t: t, suf: suf, v: v, n: +m[1] || 0, p: m[2], a: m[3] };
+    if ((m = x.match(/^reponer (\d+) (.+)$/i))) return { t: t, suf: suf, v: v, n: +m[1], p: m[2], a: "proveedor" };
+    return null;
+  }
+  function lpProv(a, p){
+    if (/^proveedor$/i.test(a)){
+      var id = SKAL["prov:" + nrm(p)], ap = id && provs().filter(function(z){ return String(z.id) === String(id); })[0]; if (ap) return ap;
+      a = skProveedor(skBuscar(p, "terminado") || { producto: p }); if (!a) return { id: "", proveedor: "" };
+    }
+    if (/herrer|gabriel/i.test(a)) return provs().filter(traeEl)[0] || { id: "", proveedor: "Herrero" };
+    var n = nrm(a), P = provs().filter(function(z){ return nrm(z.proveedor) === n; })[0] || provs().filter(function(z){ return n.length > 3 && nrm(z.proveedor).split(" ")[0] === n.split(" ")[0]; })[0];
+    return P || (LU_EXT[n] || n === "kronos" ? { id: "", proveedor: a.charAt(0).toUpperCase() + a.slice(1) } : null);
+  }
+  function lpNom(o){ if (!o.arm) return o.p; var A = skArmazones(o.p); return A.length === 1 ? A[0].producto : o.p; }
+  function lpGrupos(){
+    try { skAlias(); } catch(e){}
+    var G = {}, LIB = []; try { if (ST0.f) LIB = skLibre(); } catch(e){}
+    (ST().tareas || []).forEach(function(t){
+      if (!t || t.borrado || t.rep || (t.estado !== "pendiente" && t.estado !== "haciendo")) return;
+      var o = lpLee(t); if (!o) return; var pv = lpProv(o.a, o.p); if (!pv) return;
+      /* si desde que se creó la tarea entró stock, se pide solo lo que todavía falta */
+      var s = !o.arm && o.n && o.v && skBuscar(o.p, "terminado"), des = 0;
+      if (s){ var vs = o.v.split(/, | y /), F = vs.map(function(v){ return LIB.filter(function(z){ return String(z.sid) === String(s.id) && nrm(z.v) === nrm(v); })[0]; }); if (F.every(Boolean)){ var nec = F.reduce(function(a, z){ return a + z.n; }, 0); if (!nec) return; if (nec < o.n){ des = o.n - nec; o.n = nec; } } }
+      var k = pv.id || nrm(pv.proveedor) || "sin", g = G[k] = G[k] || { k: String(k), pv: pv, L: {}, ts: 0, vs: [] }, nom = lpNom(o), kl = nrm(nom) + (o.n ? "" : "|s");
+      var l = g.L[kl] = g.L[kl] || { k: k + "|" + kl, p: nom, n: 0, os: [] }; l.n += o.n; l.os.push(o); g.ts++; g.des = (g.des || 0) + des; if (o.v && g.vs.indexOf(o.v) < 0) g.vs.push(o.v);
+    });
+    return Object.keys(G).map(function(k){ var g = G[k]; g.L = Object.keys(g.L).map(function(z){ return g.L[z]; }); return g; })
+      .filter(function(g){ var z = LZZ["ped-" + g.k]; return !(z && z >= hoyISO()); }).sort(function(a, b){ return a.pv.proveedor ? b.pv.proveedor ? a.pv.proveedor.localeCompare(b.pv.proveedor) : -1 : 1; });
+  }
+  function lpCant(l){ var q = LPQ[l.k]; return q == null ? (l.n || 1) : q; }
+  function lpExtra(g){ return String(LPX[g.k] || "").split("\n").map(function(x){ return x.trim(); }).filter(Boolean); }
+  function lpLineas(g){ return g.L.filter(function(l){ return lpCant(l) > 0; }).map(function(l){ return (l.n || LPQ[l.k] ? lpCant(l) + " " : "") + l.p; }).concat(lpExtra(g)); }
+  function lpNombre(g){ return traeEl(g.pv) || /herrero/i.test(g.pv.proveedor) ? "Gabriel" : g.pv.proveedor; }
+  function lpMsg(g){ var her = lpNombre(g) === "Gabriel";
+    return luSaludo(her ? "Hola Gabi" : "Hola") + (her ? "Te encargo estos armazones:" : "Te hago un pedido:") + "\n" + lpLineas(g).map(function(l){ return "• " + l; }).join("\n") + "\n" + (her ? "Para cuando los tendrias?" : "Me pasas el total y para cuando estaria?"); }
+  /* ¿ya hay un pedido sin llegar con estos mismos productos? */
+  function lpYaHay(g){ if (!g.pv.id) return null; return pedidosDe(g.pv).filter(function(d){ if (!d || d.borrado || etapaDe(g.pv, d) === "deposito") return false; var X = lineas(d).map(function(z){ return nrm(z).replace(/^\d+ /, ""); }); return g.L.some(function(l){ return X.indexOf(nrm(l.p)) >= 0; }); })[0] || null; }
+  function lpHtml(L){
+    if (!L.length) return "";
+    return '<div class="ld-c lm lp"><h3>🛍️ ' + (L.length > 1 ? "Hay " + L.length + " pedidos para hacer" : "Hay un pedido para hacer") + '</h3><p class="ld-sub">Junté lo que falta de cada proveedor. Ustedes lo mandan; yo después lo anoto y cierro las tareas.</p><div class="lm-g' + (L.length > 1 ? "" : " uno") + '">' +
+      L.map(function(g, i){
+        function bt(x, tx, c){ return '<button type="button" class="nlu-btn ' + (c || "") + '" data-a="lu-ped" data-x="' + x + '" data-i="' + i + '" data-k="' + esc(g.k) + '">' + tx + '</button>'; }
+        var ya = g.pv.proveedor && lpYaHay(g), hay = lpLineas(g).length;
+        return '<div class="lm-i"><b>' + esc(g.pv.proveedor ? lpNombre(g) : "¿A quién se lo pedimos?") + '</b><small>' + (g.vs.length ? (g.vs.length > 1 ? "Para las ventas " : "Para la venta ") + esc(g.vs.join(", ")) : g.ts + (g.ts > 1 ? " tareas" : " tarea")) + (g.des ? " · ya descontado lo que hay en stock" : "") + '</small>' +
+          (g.pv.proveedor ? '<div class="nlu-tx lp-tx">' + esc(lpMsg(g)) + '</div>' + (ya ? '<small class="lp-ya">Ojo: ya hay un pedido del ' + fcorta(ya.fecha) + ' con algo de esto.</small>' : "") +
+            '<div class="lm-b">' + (hay ? bt("wa", "Abrir en WhatsApp", "wa") + bt("ya", "Ya lo pedí") : "") + bt("ed", "Cambiar") + bt("zz", "Mañana", "ghost") + '</div>'
+          : '<div class="lp-sin">' + g.L.map(function(l){ return '<label><span>' + esc((l.n ? l.n + " " : "") + l.p) + '</span><select data-lpv="' + esc(l.os[0].p) + '" aria-label="Proveedor de ' + esc(l.p) + '"><option value="">Elegir proveedor…</option>' + provs().map(function(p){ return '<option value="' + esc(p.id) + '">' + esc(p.proveedor) + '</option>'; }).join("") + '</select></label>'; }).join("") + '</div>') + '</div>';
+      }).join("") + '</div></div>';
+  }
+  document.addEventListener("change", function(e){ var s = e.target; if (!s || !s.dataset || !s.dataset.lpv || !s.value) return; var id = s.value; skAprende(s.dataset.lpv, "prov", id); s.blur(); toast("Anotado ✓ Me lo acuerdo para la próxima"); luRepintar(); }, true);
+  function lpClick(el){
+    var g = LPG.filter(function(z){ return z.k === el.dataset.k; })[0], x = el.dataset.x; if (!g){ luRepintar(); return; }
+    if (x === "zz"){ toast("Dale, te lo recuerdo mañana"); lsbGuardar("zz-", { id: "ped-" + g.k }, { hasta: hoyISO() }); }
+    else if (x === "ed") lpEditar(g);
+    else if (x === "ya") lpCerrar(g);
+    else if (x === "wa"){ window.open("https://wa.me/" + luTel(g.pv) + "?text=" + encodeURIComponent(lpMsg(g)), "_blank", "noopener"); lpCerrar(g, 1); }
+  }
+  function lpEditar(g){
+    hoja('<h5 class="nfi-sh-t">Pedido para ' + esc(lpNombre(g)) + '</h5><p class="nlu-hp">Poné 0 en lo que no quieras pedir ahora: la tarea queda abierta.</p>' +
+      g.L.map(function(l, i){ return '<div class="nlu-ll"><span>' + esc(l.p) + '</span><label><input type="number" inputmode="numeric" min="0" max="999" data-k="' + i + '" value="' + lpCant(l) + '" aria-label="Cantidad de ' + esc(l.p) + '"></label></div>'; }).join("") +
+      '<label class="lp-mas">¿Sumamos algo más? Un producto por renglón<textarea id="lpX" class="nlu-ta" rows="3" placeholder="Ej: 2 Aplique Pisa"></textarea></label><div class="nfi-sh-btns"><button class="npl-btn" id="lpN">Cancelar</button><button class="nlu-btn dk" id="lpG">Guardar</button></div>', function(hj, cerrar){
+        hj.querySelector("#lpX").value = LPX[g.k] || ""; hj.querySelector("#lpN").onclick = cerrar;
+        hj.querySelector("#lpG").onclick = function(){
+          [].forEach.call(hj.querySelectorAll("[data-k]"), function(z){ var l = g.L[+z.dataset.k], q = Math.max(0, Math.min(999, parseInt(z.value, 10) || 0)); LPQ[l.k] = q; });
+          LPX[g.k] = hj.querySelector("#lpX").value.trim(); cerrar(); luRepintar();
+        };
+      }, true);
+  }
+  function lpCerrar(g, wa){
+    var ya = lpYaHay(g), n = lpLineas(g).length, an = !!g.pv.id;
+    hoja('<h5 class="nfi-sh-t">' + (wa ? "¿Se lo mandaste a " : "¿Ya se lo pediste a ") + esc(lpNombre(g)) + '?</h5><p class="nlu-hp">' + (an ? "Si decís que sí, anoto el pedido en Proveedores y cierro las tareas." : "Si decís que sí, cierro las tareas.") + (ya ? " Ya hay uno del " + fcorta(ya.fecha) + ": si es el mismo, no lo anoto de nuevo." : "") + '</p><div class="nlu-det">' + lpLineas(g).map(esc).join("<br>") + '</div><div class="nfi-sh-btns" style="margin-top:14px;flex-wrap:wrap"><button class="npl-btn" id="lpN">Todavía no</button>' + (ya ? '<button class="npl-btn" id="lpM">Es el mismo</button>' : "") + '<button class="nlu-btn dk" id="lpS">Sí, ya lo pedí</button></div>', function(hj, cerrar){
+      function ir(anotar){ [].forEach.call(hj.querySelectorAll("button"), function(b){ b.disabled = true; });
+        lpHacer(g, anotar).then(function(r){ cerrar(); toast(r); luRepintar(); }, function(){ [].forEach.call(hj.querySelectorAll("button"), function(b){ b.disabled = false; }); toast("No se pudo guardar. Fijate la conexión y probá de nuevo"); }); }
+      hj.querySelector("#lpN").onclick = cerrar; hj.querySelector("#lpS").onclick = function(){ ir(an); }; var b = hj.querySelector("#lpM"); if (b) b.onclick = function(){ ir(false); };
+    }, true);
+  }
+  /* qué le pasa a cada tarea según cuánto se pidió */
+  function lpTareas(g){
+    var R = [], hoy = fcorta(hoyISO()), q0 = lpNombre(g);
+    g.L.forEach(function(l){
+      var q = lpCant(l), left = q; if (!q) return;
+      l.os.forEach(function(o){
+        var tk = o.n ? Math.min(o.n, left) : 0, falta = o.n - tk; if (o.n && !tk) return; left -= tk;
+        var r = { id: o.t.id, nota: (o.t.nota ? o.t.nota + "\n" : "") + "Pedido a " + q0 + " el " + hoy + (o.n ? ": " + tk + (o.arm ? tk > 1 ? " armazones" : " armazón" : "") : "") + "." };
+        if (falta) r.titulo = (o.arm ? (o.te > falta ? "Tejer " + (o.te - falta) + " " + o.p + " y pedir " + falta + " armazones al herrero" : "Pedir " + falta + " armazones de " + o.p + " al herrero" + (o.tj ? " y tejer" : "")) : "Pedir " + falta + " " + o.p + " a " + (g.pv.proveedor || "proveedor")) + o.suf;
+        else if (o.te || o.tj) r.titulo = "Tejer " + (o.te ? o.te + " " : "") + o.p + o.suf;
+        else r.estado = "hecha";
+        R.push(r);
+      });
+    });
+    return R;
+  }
+  function lpHacer(g, anotar){
+    var T = lpTareas(g), D = lpLineas(g), tit = {}; g.L.forEach(function(l){ l.os.forEach(function(o){ tit[o.t.id] = String(o.t.titulo); }); });
+    if (!D.length) return Promise.resolve("No hay nada para pedir");
+    var ids = T.map(function(r){ return String(r.id); });
+    /* mirar lo último guardado: la otra pudo haberlo pedido recién */
+    return Promise.all([ids.length ? sb().from("registros").select("id,data,borrado").eq("tabla", "tareas").in("id", ids) : { data: [] }, anotar ? sb().from("registros").select("data").eq("tabla", "proveedores").eq("id", String(g.pv.id)).maybeSingle() : { data: null }]).then(function(Q){
+      if (Q[0].error || Q[1].error) throw new Error("sin conexión");
+      var viva = {}; (Q[0].data || []).forEach(function(x){ var d = x.data || {}; if (!x.borrado && d.estado !== "hecha" && String(d.titulo) === tit[x.id]) viva[x.id] = 1; });
+      if (ids.some(function(i){ return !viva[i]; })) return "Esto cambió recién, puede que ya lo haya pedido la otra. Miralo de nuevo";
+      var p = Promise.resolve(), nd = null;
+      if (anotar){
+        var pv = provs().filter(function(z){ return z.id === g.pv.id; })[0]; if (!pv || !Q[1].data) throw new Error("sin proveedor");
+        var id = "pd" + luHash(ids.map(function(i){ return i + tit[i]; }).join("|") + D.join("|")), P = arr((Q[1].data.data || {}).pedidos);
+        if (!P.some(function(z){ return z && z.id === id; })){
+          nd = { id: id, orden: "", total: 0, vence: "", nota: "", pagos: [], estado: "espera", detalle: D.join("\n"), fecha: hoyISO(), retiro: "", retiroOk: false };
+          aplicarEtapa(nd, FLU[tipoDe(pv.proveedor)][0][0]); p = guardarFila("proveedores", { id: pv.id, pedidos: P.concat([nd]) }).then(function(){ pv.pedidos = P.concat([nd]); });
+        }
+      }
+      T.forEach(function(r){ p = p.then(function(){ return guardarFila("tareas", r); }); });
+      return p.then(function(){ g.L.forEach(function(l){ delete LPQ[l.k]; }); delete LPX[g.k]; var tj = T.filter(function(r){ return /^Tejer/.test(r.titulo || ""); }).length;
+        return (anotar ? "Listo ✓ Pedido anotado" : "Listo ✓ Tareas cerradas") + (tj ? ". Queda la tarea de tejer" : ""); });
+    });
+  }
   function vLuci(){
     var viejo = vLuciViejo(); if (!provs().length) return viejo;
     if (!LUD.ska){ LUD.ska = true; try { skaCargar().then(function(){ luRepintar(); }); } catch(e){} }
@@ -3997,17 +4134,17 @@
     var P = (LC.msgs || []).filter(function(m){ return m.por === "luci" && m.acc && !m.est && m.acc.tipo !== "seg" && m.acc.tipo !== "conteo" && m.acc.tipo !== "iacmd" && !luDup(m); });
     var H = (LC.msgs || []).filter(function(m){ return m.por === "luci" && m.acc && m.est && m.porResp && (Date.now() - (m.resAt || 0)) < 2 * 864e5; }).slice(-3).reverse();
     var c0 = c0Pend();
-    var MM = luMails(); if (window.__nvMailMes) window.__nvMailMes.leer();
-    var nA = (LA || []).length + (c0 ? 1 : 0) + MM.length, nNec = P.length + nA, E = luEsperando(), SP = luSeparar(), W = luSemana(), WP = luPagos(), me = soy(), hoy = new Date();
+    var MM = luMails(); LPG = []; try { LPG = lpGrupos(); } catch(e){ console.warn("pedidos Luci:", e && e.message); } if (window.__nvMailMes) window.__nvMailMes.leer();
+    var nA = (LA || []).length + (c0 ? 1 : 0) + MM.length + LPG.length, nNec = P.length + nA, E = luEsperando(), SP = luSeparar(), W = luSemana(), WP = luPagos(), me = soy(), hoy = new Date();
     var urg = P.length ? String(P[0].texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n")[0] : (LA || []).length ? luTxt(LA[0].t) : "";
     var h = '<div class="ld">';
     h += '<div class="ld-hero"><img src="' + LUCI_IMG + '" alt="Luci"><div class="ld-hx"><b class="ld-ttl">Hola ' + (me ? luNom(me) : "chicas") + ' 👋 Hoy es ' + DIAS7[hoy.getDay()] + '</b><p>' +
       (nNec ? 'Tengo <b>' + nNec + (nNec === 1 ? " cosa" : " cosas") + '</b> que necesito que me respondan.' + (urg ? " Lo primero: " + esc(urg.length > 120 ? urg.slice(0, 117) + "…" : urg) : "") : "Hoy no tengo nada para preguntarles ✓ Todo en orden.") + '</p></div>' +
       '<div class="ld-st"><div class="ld-pill' + (nNec ? " r" : "") + '"><small>Te necesito</small><b>' + nNec + '</b></div><div class="ld-pill' + (E.length ? " a" : "") + '"><small>Esperando mercadería</small><b>' + E.length + '</b></div><div class="ld-pill"><small>Pagos 7 días</small><b>' + (WP.tot ? plata(WP.tot).replace("$ ", "$") : "—") + '</b></div></div></div>';
-    h += luMailsHtml(MM);
-    h += '<div class="ld-g2"><div class="ld-c"><h3>📌 Necesito de ustedes' + (nNec ? '<span class="n">' + nNec + '</span>' : "") + '</h3><p class="ld-sub">Respondé acá mismo. Lo que responde una, le desaparece a la otra.</p>' +
+    h += luMailsHtml(MM) + lpHtml(LPG);
+    h += '<div class="ld-g2"><div class="ld-c"><h3>📌 Necesito de ustedes' + (nNec - MM.length - LPG.length ? '<span class="n">' + (nNec - MM.length - LPG.length) + '</span>' : "") + '</h3><p class="ld-sub">Respondé acá mismo. Lo que responde una, le desaparece a la otra.</p>' +
       (c0 ? '<div class="nlu-msg"><div class="nlu-dot" style="background:#E4ECF7">📦</div><div class="t">Hoy contamos todo el stock<small>Por grupos y las dos a la vez, si quieren. Se guarda solo.</small></div><div class="bt"><button class="nlu-btn dk" data-a="lu-c0">Contar ahora</button></div></div>' : "") +
-      (P.length ? P.map(luQ).join("") : "") + (alerts ? alerts : "") + (!(nNec - MM.length) ? '<div class="ld-z">Nada pendiente ✓ Cuando algo se trabe, te aviso acá.</div>' : "") +
+      (P.length ? P.map(luQ).join("") : "") + (alerts ? alerts : "") + (!(nNec - MM.length - LPG.length) ? '<div class="ld-z">Nada pendiente ✓ Cuando algo se trabe, te aviso acá.</div>' : "") +
       (H.length ? '<div class="ld-k">Ya respondido</div>' + H.map(function(m){ return '<div class="ld-hr"><span>' + esc(String(m.texto || "").replace(/@(Pau|Euge)\s*/g, "").split("\n")[0]) + '</span>' + luQuien(m) + '</div>'; }).join("") : "") + '</div>';
     W.items = W.items.filter(function(x){ return !x.m; });
     h += '<div class="ld-col">' + luPagosHtml(WP) + '<div class="ld-c"><h3>📦 Esperando mercadería' + (E.length ? '<span class="n">' + E.length + '</span>' : "") + '</h3><p class="ld-sub">Ventas que no salen hasta que llegue algo. Cuando llega, les pregunto.</p>' +
@@ -4028,6 +4165,7 @@
   (function(){ var s = document.createElement("style"); s.textContent = [
     "#nfiRoot .nlu-hero,#nfiRoot .nlu-rut{display:none}",
     ".ld-c.lm{margin-top:14px;background:#FDF3F6;border-color:#F6DEE6}.lm-g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lm-g.uno{grid-template-columns:1fr}.lm-i{background:#fff;border:1px solid #F3E4EA;border-radius:var(--lmr,14px);padding:13px 15px;min-width:0;display:flex;flex-direction:column}.lm-i>b{font-weight:500;font-size:15px}.lm-i>small{color:#7A6D64;font-size:13px}.lm-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:12px}",
+    ".lp-tx{white-space:pre-line;margin-top:10px;overflow-wrap:anywhere}.lp-ya{margin-top:8px;color:#8A4A12!important}.lp-sin label{display:block;padding:10px 0;font-size:14.5px}.lp-sin select{display:block;width:100%;margin-top:6px;border:1px solid #D9CEC7;border-radius:10px;background:#fff;padding:9px 10px;font:inherit;font-size:16px;color:#2A211C}.lp-mas{display:block;font-size:14px;color:#6A5A50;margin-top:12px}.lp-mas textarea{margin-top:6px}",
     ".lm-t{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.lm-t button{border:1px solid #E8E1DB;background:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;color:#2F2624;cursor:pointer;text-align:left}.lm-t button[aria-pressed=true]{background:#5F4C47;border-color:#5F4C47;color:#fff}@media(max-width:760px){.lm-g{grid-template-columns:1fr}}",
     ".ld{font-family:Outfit,system-ui,sans-serif;color:#2F2624}.ld b{font-weight:600}",
     ".ld-hero{display:flex;gap:18px;align-items:center;background:linear-gradient(120deg,#F6E9EE,#FBF4EC);border:1px solid #F0E2E7;border-radius:22px;padding:18px 20px;flex-wrap:wrap}",
