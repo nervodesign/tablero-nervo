@@ -759,7 +759,7 @@
   function ejemplo(d){ var L = destinatarios(d); return L[0] || { nombre: "Ejemplo (Lucía)", cont: "Lucía" }; }
 
   /* ---------- diseño por bloques (estilo revista) ---------- */
-  var LOGO_N = "https://nervodesign.github.io/tablero-nervo/img/logo.svg";
+  var LOGO_N = "https://nervodesign.github.io/tablero-nervo/img/n-marca.svg";
   var CATFN = "https://ymraduqedgmvstmlqevx.supabase.co/functions/v1/mayorista";
   var EST0 = { fondo: "#FBF9F6", afuera: "#F2EEE8", tinta: "#1E1B18", texto: "#4A4642", acento: "#8A6E58", linea: "#D9D2C8", logo: "" };
   var COND0 = [["Pedido", "Mínimo 8 unidades, mix libre"], ["Reposición", "Sin mínimo dentro de los 3 meses"], ["Envíos", "Con tu transporte, a todo el país"]];
@@ -911,7 +911,7 @@
     var T = function(s){ return esc(fechaTxt(reemplazar(s, c))); };
     var AL = { izq: "left", centro: "center", der: "right" }, al = function(b){ return AL[b.al] || "left"; };
     var B = visibles(bloquesDe(d)), o = [], mq = [], PX = 34;
-    var logo = E.logo || "https://nervodesign.github.io/tablero-nervo/img/n-logo.png";
+    var logo = E.logo || "https://nervodesign.github.io/tablero-nervo/img/n-nuevo.png";
     B = B.map(function(b){ return b.t === "banner" && /^En tapa · /.test(b.pie || "") ? Object.assign({}, b, { pie: "" }) : b; });
     var TP = tapaDe(B), MP = conMenu(B);
     B.forEach(function(b, i){

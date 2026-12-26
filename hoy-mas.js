@@ -45,14 +45,14 @@
   /* ---------- meta del mes ---------- */
   function leerMetas(){
     if (!window.__sb) return;
-    window.__sb.from("fact_config").select("datos").eq("id", "metas").maybeSingle().then(function(r){ if (!r || r.error) return; METAS = (r.data && r.data.datos) || {}; repintar(); }, function(){});
+    window.__sb.from("fact_config").select("datos").eq("id", "metas").maybeSingle().then(function(r){ if (!r || r.error) return; METAS = window.__nvMetas = (r.data && r.data.datos) || {}; repintar(); }, function(){});
   }
   function repintar(){ var L = document.getElementById("list"), H = document.getElementById("nvHoy"); if (L && H) try { pintar(H, L); } catch(e){} }
   function guardarMeta(mm, v){
     return window.__sb.from("fact_config").select("datos").eq("id", "metas").maybeSingle().then(function(r){
       if (r.error) throw r.error;
       var d = Object.assign({}, (r.data && r.data.datos) || {}); if (v) d[mm] = v; else delete d[mm];
-      return window.__sb.from("fact_config").upsert({ id: "metas", datos: d, cambiado: new Date().toISOString(), por: (St() && St().soy) || "" }).then(function(z){ if (z.error) throw z.error; METAS = d; repintar(); });
+      return window.__sb.from("fact_config").upsert({ id: "metas", datos: d, cambiado: new Date().toISOString(), por: (St() && St().soy) || "" }).then(function(z){ if (z.error) throw z.error; METAS = window.__nvMetas = d; repintar(); });
     });
   }
   function editarMeta(){

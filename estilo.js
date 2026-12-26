@@ -225,15 +225,21 @@
       if (!/debe|grass|pag|venc/i.test(hh) || /resumen/i.test(hh)) return;
       [].forEach.call(s.querySelectorAll("button.mini"), function(m){ minis.push(m); });
     });
-    var tot = 0, noms = [], html = minis.map(function(m){
+    /* los pagos a proveedores con fecha (vencidos o de los próximos 7 días) van primero y suman en el total */
+    var provs = []; try { provs = window.__nv.hoyData().pagos || []; } catch(e){}
+    var tot = 0, noms = [], html = provs.map(function(z){
+      var usd = z.p.moneda === "USD", sal = Math.max(0, (Number(z.x.total) || 0) - (z.x.pagos || []).reduce(function(a, y){ return a + (Number(y.monto) || 0); }, 0)), f = String(z.x.vence || "").split("-");
+      if (!usd) tot += Math.round(sal); if (noms.indexOf(z.p.proveedor) < 0) noms.push(z.p.proveedor);
+      return '<div class="nvg-r"><div><b>' + esc(z.p.proveedor) + '</b><small>' + (z.d < 0 ? "venció el " : z.d === 0 ? "vence hoy, " : "vence el ") + (+f[2]) + "/" + (+f[1]) + '</small></div><strong>' + (usd ? "US$ " : "$ ") + Math.round(sal).toLocaleString("es-AR") + '</strong></div>';
+    }).join("") + minis.map(function(m){
       var t = txt(m.querySelector(".mt b")), sub = txt(m.querySelector(".mt > span")), mv = txt(m.querySelector(".mv"));
       var i = t.indexOf(":"); if (i > 0){ sub = [t.slice(i + 1).trim(), sub].filter(Boolean).join(" · "); t = t.slice(0, i); }
-      tot += +(mv.replace(/[^\d]/g, "")) || 0; noms.push(t);
+      if (!/US/i.test(mv)) tot += +(mv.replace(/,\d+\s*$/, "").replace(/[^\d]/g, "")) || 0; noms.push(t);
       return '<div class="nvg-r"><div><b>' + esc(t) + '</b><small>' + esc(sub) + '</small></div><strong>' + esc(mv) + '</strong></div>';
-    }).join("") || '<div class="nvg-v">No hay pagos para esta semana.</div>';
+    }).join(""); if (!html) html = '<div class="nvg-v">No hay pagos para esta semana.</div>';
     var h = tot ? "$ " + tot.toLocaleString("es-AR") : "";
     if (P.__k !== h + html){ P.__k = h + html; P.querySelector(".nvp-h span").textContent = h; P.querySelector(".nvg-ls").innerHTML = html; }
-    [].forEach.call(P.querySelectorAll(".nvg-r"), function(r, i){ r.__src = minis[i]; });
+    [].forEach.call(P.querySelectorAll(".nvg-r"), function(r, i){ r.__src = i < provs.length ? { click: function(){ window.__nv.setTab("proveedores"); } } : minis[i - provs.length]; });
     /* el número de "A pagar en 7 días" sale de esta misma lista, así dicen lo mismo */
     var k2 = document.querySelector("#nvHoy .nvh3-kpis .nvk.k2");
     var kb = "$ " + tot.toLocaleString("es-AR"), ks = noms.length ? (noms.length === 1 ? noms[0] : noms.slice(0, -1).join(", ") + " y " + noms[noms.length - 1]) : "nada para pagar esta semana"; window.__nvPagTot = { b: kb, s: ks };
