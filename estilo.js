@@ -234,7 +234,7 @@
     }).join("") + minis.map(function(m){
       var t = txt(m.querySelector(".mt b")), sub = txt(m.querySelector(".mt > span")), mv = txt(m.querySelector(".mv"));
       var i = t.indexOf(":"); if (i > 0){ sub = [t.slice(i + 1).trim(), sub].filter(Boolean).join(" · "); t = t.slice(0, i); }
-      if (!/US/i.test(mv)) tot += +(mv.replace(/,\d+\s*$/, "").replace(/[^\d]/g, "")) || 0; noms.push(t);
+      if (!/US/i.test(mv)) tot += +(mv.replace(/,\d+\s*$/, "").replace(/[^\d]/g, "")) || 0; if (noms.indexOf(t) < 0) noms.push(t);
       return '<div class="nvg-r"><div><b>' + esc(t) + '</b><small>' + esc(sub) + '</small></div><strong>' + esc(mv) + '</strong></div>';
     }).join(""); if (!html) html = '<div class="nvg-v">No hay pagos para esta semana.</div>';
     var h = tot ? "$ " + tot.toLocaleString("es-AR") : "";
