@@ -263,7 +263,7 @@
     if (wm) eb += " · " + wm[1] + " " + wm[2].trim();
     var e1 = H.querySelector(".nvh3-eb"); if (e1.textContent !== eb) e1.textContent = eb;
     var hi = txt(list.querySelector(".pz-hero .hi")), nom = (hi.split(",")[1] || "").replace(/[.\s]+$/, "").trim().toLowerCase() || "euge";
-    var h1 = H.querySelector(".nvh3-h1"); if (!h1.querySelector("i") || h1.querySelector("i").textContent !== nom + "."){ h1.textContent = "hola, "; var i = el("i", null, nom + "."); h1.appendChild(i); }
+    var h1 = H.querySelector(".nvh3-h1"); var sal = d.getHours() < 5 || d.getHours() > 19 ? "buenas noches, " : d.getHours() < 13 ? "buen día, " : "buenas tardes, "; if (h1.textContent !== sal + nom + "."){ h1.textContent = sal; var i = el("i", null, nom + "."); h1.appendChild(i); }
     /* fila de 4 números */
     var K = H.querySelector(".nvh3-kpis");
     kpi(K, "k1", list.querySelector(".nvh-k.hp-lila"), "Para hoy", "b", function(s){ return txt(s.querySelector(":scope > span:not(.hp-kt)")); });
@@ -615,12 +615,12 @@
 (function(){
   if (window.__nvEnv27) return; window.__nvEnv27 = 1;
   var EST = [
-    [/^para revisar/i, "#F1ECE7", "#6E625B", "#B9AEA6"],
-    [/^para hacer/i, "#F6E3E9", "#8A4A5C", "#CC8799"],
-    [/^en proceso/i, "#F3E6D3", "#7A5A2E", "#C9A97E"],
-    [/^para embalar/i, "#EADFD6", "#6F4E37", "#8C6B55"],
-    [/^listo para enviar/i, "#EEF2E6", "#6B7A4E", "#A9B98C"],
-    [/^enviado/i, "#D5E6D7", "#2F5B36", "#4E8A57"]
+    [/^(para|por|pendiente de) revisar/i, "#ECE7E2", "#5D524B", "#A89C92"],
+    [/^para hacer/i, "#F8DCE4", "#8A2F4C", "#C9587A"],
+    [/^en proceso/i, "#F7E6C4", "#74501A", "#D29A3A"],
+    [/^para embalar/i, "#D9E6F3", "#2F5577", "#5B87AF"],
+    [/^list[oa]( para enviar)?$/i, "#DCEBD3", "#3F5630", "#7FA066"],
+    [/^enviado/i, "#CDE5E0", "#1F5A50", "#3E8E80"]
   ];
   function est(t){ t = String(t || "").trim(); for (var i = 0; i < EST.length; i++) if (EST[i][0].test(t)) return EST[i]; return null; }
   function setSt(e, p, v){ var m = e.__nv27 || (e.__nv27 = {}), k = p + "=" + v; if (m[p] && m[p].k === k && e.style.getPropertyValue(p) === m[p].r && e.style.getPropertyPriority(p) === "important"){ e.__nvT = e.getAttribute("style"); return; } e.style.setProperty(p, v, "important"); m[p] = { k: k, r: e.style.getPropertyValue(p) }; e.__nvT = e.getAttribute("style"); }

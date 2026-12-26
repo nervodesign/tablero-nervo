@@ -1419,6 +1419,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     extra.forEach(function(b){ b.className = "nvmas-i"; var sv = b.querySelector("svg"); var i = h("i", "nvmas-ic are"); if (sv) i.append(sv); b.prepend(i); var sp = b.querySelector("span"); if (sp) sp.className = "nvmas-t"; var sm = b.querySelector("small"); if (sm) sm.className = "nvmas-n"; var ch = h("span", "nvmas-ch"); ch.innerHTML = CHEV; b.append(ch); otros.append(b); });
     var cf = h("button", "nvmas-i"); cf.type = "button"; var ci = h("i", "nvmas-ic cho"); ci.innerHTML = GEAR; cf.append(ci, h("span", "nvmas-t", "Configuración")); var cc = h("span", "nvmas-ch"); cc.innerHTML = CHEV; cf.append(cc);
     cf.onclick = function(){ cerrar(); setTimeout(function(){ if (window.__nvAbrirCfg) window.__nvAbrirCfg(); }, 60); };
+    if (window.__nvBuscar){ var bu = h("button", "nvmas-i"); bu.type = "button"; var bi = h("i", "nvmas-ic cel"); bi.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M11 4.5a6.5 6.5 0 110 13 6.5 6.5 0 010-13M16 16l4.5 4.5"/></svg>'; bu.append(bi, h("span", "nvmas-t", "Buscar")); var bc = h("span", "nvmas-ch"); bc.innerHTML = CHEV; bu.append(bc); bu.onclick = function(){ cerrar(); setTimeout(function(){ window.__nvBuscar.abrir(); }, 60); }; otros.append(bu); }
     otros.append(cf);
     cont.append(h("div", "nvmas-g", "Más"), otros);
     menu.replaceWith(cont);
