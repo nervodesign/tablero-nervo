@@ -55,11 +55,12 @@
   }
 
   /* ---------- la IA que ya usa el tablero ---------- */
-  function ia(q){
+  /* el servidor corta la pregunta a los 4000 caracteres: lo largo va en el contexto */
+  function ia(q, ctx){
     return new Promise(function(ok, no){
       var run = window.google && google.script && google.script.run; if (!run) return no(new Error("sin conexión"));
       var t = setTimeout(function(){ no(new Error("tarda")); }, 45000);
-      run.withSuccessHandler(function(r){ clearTimeout(t); r && r.t ? ok(String(r.t)) : no(new Error("vacío")); }).withFailureHandler(function(e){ clearTimeout(t); no(e instanceof Error ? e : new Error(String(e && e.message || e))); }).luciIA(q, "{}", []);
+      run.withSuccessHandler(function(r){ clearTimeout(t); r && r.t ? ok(String(r.t)) : no(new Error("vacío")); }).withFailureHandler(function(e){ clearTimeout(t); no(e instanceof Error ? e : new Error(String(e && e.message || e))); }).luciIA(q, ctx ? JSON.stringify(ctx) : "{}", []);
     });
   }
   function porque(e){ var m = String(e && e.message || e); return /429|quota/i.test(m) ? "Hoy ya usamos todas las consultas de IA. Mañana se puede de nuevo." : /apagado/i.test(m) ? "En el tablero de prueba la IA está apagada." : "No pude conectarme. Probá otra vez en un ratito."; }
@@ -109,23 +110,22 @@
   }
   function estacion(f){ var m = +f.slice(5, 7); return m === 12 || m <= 2 ? "verano" : m <= 5 ? "otoño" : m <= 8 ? "invierno" : "primavera"; }
   var EJEMPLOS = "\n\nEJEMPLOS DEL TONO (no copies las frases, copiá la forma):\n«De día es una lámpara. De noche te dibuja toda la pared. La trama de la Parma deja pasar la luz de a poquito, y el comedor queda otro. ¿La pondrías en tostado o en negro?»\n«Si la mesa es larga, una sola queda perdida. Con dos Firenze en línea se ilumina pareja, y nadie come a oscuras en la punta. Mandanos la medida de tu mesa y te decimos cuántas van.»\n«Ese pasillo que siempre queda oscuro tiene arreglo.»";
+  function nombre(f){ return f.n.replace(/\s*\d+(?:[.,]\d+)?\s*(?:cm)?\s*x\s*\d.*$/i, "").trim() || f.n; }
   function pedido(S, tema){
-    return "Escribís el Instagram de Nervo Design.\n" + textoCerebro() + EJEMPLOS +
-      "\n\nES " + estacion(S[0].fecha).toUpperCase() + " en Argentina." + (tema ? " TEMA DE LA SEMANA: " + tema + "." : "") +
+    return { c: { cerebro: textoCerebro() + EJEMPLOS, fichas: S.map(function(s, i){ return { numero: i + 1, producto: nombre(s.f), ficha: s.f.d.slice(0, 750) }; }) }, q: "Escribís el Instagram de Nervo Design. En los datos tenés «cerebro» (cómo hablan y ejemplos del tono) y «fichas» (una por contenido, con su número). No saludes ni te presentes.\n\nES " + estacion(S[0].fecha).toUpperCase() + " en Argentina." + (tema ? " TEMA DE LA SEMANA: " + tema + "." : "") +
       "\n\nEscribí " + S.length + (S.length === 1 ? " contenido" : " contenidos") + ", uno por cada pedido y en este orden:\n" +
-      S.map(function(s, i){ return (i + 1) + ") " + TIPO[s.tipo].toUpperCase() + " sobre " + s.f.n + ". Enfoque: " + s.ang + ".\n   FICHA: " + s.f.d.slice(0, 750); }).join("\n") +
+      S.map(function(s, i){ return (i + 1) + ") " + TIPO[s.tipo].toUpperCase() + " sobre " + nombre(s.f) + ". Enfoque: " + s.ang + "."; }).join("\n") +
       "\n\nREGLAS: escribí como en los ejemplos: una escena o un problema real de la casa, no una ficha técnica. No enumeres medidas ni materiales; como mucho una medida por texto, con números (1,80 m, 50 cm) y solo si ayuda a decidir. Lo que digas del producto tiene que salir de SU ficha, nunca de la de otro; si algo no está, no lo digas. No prometas duración, garantía, precios, promociones ni plazos. Cada contenido arranca distinto y cumple su enfoque. Copy de post, carrusel y reel: 2 a 4 frases cortas y cerrá con una pregunta o invitación suave, distinta cada vez. Copy de historia: una sola frase de menos de 10 palabras. «pasos»: en carrusel, el texto exacto de 4 o 5 placas de menos de 12 palabras, que se lean seguidas como una charla; en reel, 3 o 4 tomas simples para filmar con el celu; en post, qué foto usar; en historia, el sticker y sus opciones. «titulo»: 3 a 6 palabras, solo para que ellas lo reconozcan." +
-      "\nRespondé SOLO un JSON, sin nada antes ni después: [{\"titulo\":\"\",\"copy\":\"\",\"pasos\":[\"\"]}]";
+      "\nRespondé SOLO un JSON, sin nada antes ni después: [{\"titulo\":\"\",\"copy\":\"\",\"pasos\":[\"\"]}]" };
   }
   /* segundo repaso: compara cada texto con su ficha y saca lo que no está */
-  function repaso(S){
-    return ia("Sos quien corrige los textos de Nervo Design antes de publicar. Compará cada texto SOLO con su propia ficha.\nSacá o cambiá cualquier afirmación sobre el producto que su ficha no diga: material, pieza, medida, altura para colgarlo, color, uso o cómo es. Las escenas de la casa y las preguntas están bien. Si un texto ya está bien, devolvelo igual. Mantené el tono, el largo y la cantidad de pasos. Español de Argentina con vos (preferís, tenés, imaginás), nunca tú.\n\n" +
-      S.map(function(s, i){ return (i + 1) + ") " + s.f.n + "\nFICHA: " + s.f.d.slice(0, 750) + "\nTEXTO: " + JSON.stringify({ titulo: s.titulo, copy: s.copy, pasos: s.pasos }); }).join("\n\n") +
-      "\n\nDATOS GENERALES QUE TAMBIÉN VALEN: " + cerebro().datos + "\nRespondé SOLO un JSON con los " + S.length + " textos en el mismo orden: [{\"titulo\":\"\",\"copy\":\"\",\"pasos\":[\"\"]}]").then(function(t){
-      var L = leerJson(t); if (L.length !== S.length) return S;
+  function repaso(S, otra){
+    function fallo(){ if (!otra) return repaso(S, 1); aviso("Esta vez no llegué a repasar los textos: leelos con atención"); return S; }
+    return ia("Sos quien corrige los textos de Nervo Design antes de publicar. En los datos tenés «textos»: cada uno con su ficha. Compará cada texto SOLO con su propia ficha.\nSacá o cambiá cualquier afirmación sobre el producto que su ficha no diga: material, pieza, medida, altura para colgarlo, color, uso o cómo es. Las escenas de la casa y las preguntas están bien. Si un texto ya está bien, devolvelo igual. Mantené el tono, el largo y la cantidad de pasos. Español de Argentina con vos (preferís, tenés, imaginás), nunca tú. También valen los «datos_generales».\nRespondé SOLO un JSON con los " + S.length + " textos en el mismo orden: [{\"titulo\":\"\",\"copy\":\"\",\"pasos\":[\"\"]}]", { datos_generales: cerebro().datos, textos: S.map(function(s, i){ return { numero: i + 1, producto: nombre(s.f), ficha: s.f.d.slice(0, 750), texto: { titulo: s.titulo, copy: s.copy, pasos: s.pasos } }; }) }).then(function(t){
+      var L = leerJson(t); if (L.length !== S.length) return fallo();
       S.forEach(function(s, i){ var c = limpio(L[i].copy), p = [].concat(L[i].pasos || []).map(paso).filter(Boolean); if (c.length > s.copy.length * .35) s.copy = c; if (p.length) s.pasos = p; if (limpio(L[i].titulo)) s.titulo = limpio(L[i].titulo); });
       return S;
-    }).catch(function(){ return S; });
+    }, null).catch(function(){ return fallo(); });
   }
   var MAT = "madera|metal|hierro|rattan|ratan|yute|kraft|algodon|lienzo|lino|seagrass|rafia|bamboo|bambu|mimbre|esterilla|ceramica|vidrio|cuero|terciopelo|cordon".split("|");
   /* control: un número o un «hecho a mano» que no está en la ficha se avisa, no se deja pasar callado */
@@ -141,7 +141,7 @@
   function paso(t){ return limpio(t).replace(/^(placa|toma|foto|sticker|paso)\s*\d*\s*[:.\-]\s*/i, "").replace(/^./, function(x){ return x.toUpperCase(); }); }
   function limpio(t){ return String(t || "").replace(/[a-záéíóúñ]+/gi, function(w){ var v = VOS[w.toLowerCase()]; return v ? (w[0] !== w[0].toLowerCase() ? v[0].toUpperCase() + v.slice(1) : v) : w; }).replace(/\*\*/g, "").replace(/^\s*["«]|["»]\s*$/g, "").replace(/([!?])\1+/g, "$1").trim(); }
   function escribir(S, tema, vez){
-    return ia(pedido(S, tema)).then(function(t){
+    var P = pedido(S, tema); return ia(P.q, P.c).then(function(t){
       var L = leerJson(t); if (L.length < S.length) throw new Error("vacío");
       S.forEach(function(s, i){ var x = L[i] || {}; s.titulo = limpio(x.titulo) || s.f.n; s.copy = limpio(x.copy); s.pasos = [].concat(x.pasos || []).map(paso).filter(Boolean); s.foto = s.foto || 0; });
       if (S.some(function(s){ return !s.copy; })) throw new Error("vacío");
