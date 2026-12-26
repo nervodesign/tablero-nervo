@@ -764,7 +764,7 @@
   var EST0 = { fondo: "#FBF9F6", afuera: "#F2EEE8", tinta: "#1E1B18", texto: "#4A4642", acento: "#8A6E58", linea: "#D9D2C8", logo: "" };
   var COND0 = [["Pedido", "Mínimo 8 unidades, mix libre"], ["Reposición", "Sin mínimo dentro de los 3 meses"], ["Envíos", "Con tu transporte, a todo el país"]];
   var TIT0 = {
-    catalogo: ["Ya está el catálogo", "de {mes}"], novedades: ["Sumamos novedades", "al catálogo de {mes}"],
+    catalogo: ["Ya está el catálogo", "de {mes}"], novedades: ["Sumamos novedades", ""],
     reposicion: ["Hora de reponer", "sin mínimo"], reactivar: ["Volvamos a", "trabajar juntos"], oferta: ["Precios especiales", "por pocos días"], otro: ["", ""]
   };
   var CONDMIN = [["Envíos", "A todo el país"], ["Hecho a mano", "En nuestro taller de Córdoba"], ["Dudas", "Escribinos por WhatsApp"]];
@@ -849,8 +849,30 @@
   };
   function clon(o){ return JSON.parse(JSON.stringify(o)); }
   function hex(v, def){ v = String(v || "").trim(); if (/^[0-9a-f]{6}$/i.test(v)) v = "#" + v; return /^#[0-9a-f]{6}$/i.test(v) ? v : def; }
-  function estilo(d){ var e = d.estilo || {}, o = {}; Object.keys(EST0).forEach(function(k){ o[k] = k === "logo" ? (e.logo || "") : hex(e[k], EST0[k]); }); return o; }
+  /* marca nueva en todo lo que no es automático. d.marca = ya convertido (lo que elijan después se respeta) */
+  var NV0 = { fondo: "#FBF9F6", afuera: "#F2EEE8", tinta: "#35261E", texto: "#5A483D", acento: "#6A4531", linea: "#DDD0C0", logo: "" };
+  function viejo(d){ return !d.auto && !d.marca; }
+  function estilo(d){
+    var e = d.estilo || {}, o = {}, D0 = d.auto ? EST0 : NV0, V = viejo(d);
+    Object.keys(EST0).forEach(function(k){
+      if (k === "logo"){ o.logo = d.auto ? e.logo || "" : !e.logo || /\/logo-n-/.test(e.logo) ? NERVO_PNG : e.logo; return; }
+      var x = hex(e[k], D0[k]); o[k] = V && x.toUpperCase() === EST0[k] ? NV0[k] : x;
+    });
+    return o;
+  }
+  function alDia(B){
+    B = clon(B); var tapa = false;
+    B.forEach(function(b){
+      if (b.t !== "logo" && !tapa){ tapa = true; if (b.t === "banner" && b.lg == null){ b.lg = "menu"; b.ancho = 100; } }
+      if (b.t === "banner" && /^En tapa · /.test(b.pie || "")) b.pie = "";
+      if (b.t === "titulo" && (+b.tam || 40) === 40) b.tam = 30;
+      if (b.t === "botones" && !b.bs) b.bs = "redondo";
+    });
+    return B;
+  }
+  function modernizar(d){ if (!viejo(d)) return; var B = bloquesDe(d), e = estilo(d); d.bloques = B; d.estilo = e; d.marca = 2; }
   function sinEmoji(s){ return String(s || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{1F000}-\u{1F2FF}]/gu, "").replace(/\s+/g, " ").trim(); }
+  var TAPAMAY = { novedades: "col_arezzo_tostado", reposicion: "col_parma_ch" };
   function predet(d){
     if (canalDe(d) === "min") return predetMin(d);
     var t = d.tipo || "otro", P = PLANT[t] || PLANT.blanco, tt = TIT0[t] || TIT0.otro;
@@ -860,7 +882,7 @@
     var prods = (d.productos || []).filter(function(p){ return p && p.foto; }).map(function(p){ return { id: p.id, nombre: p.nombre, foto: p.foto, tag: p.tag || "", link: p.link || "" }; });
     return [
       { t: "logo", al: "izq", sub: "Mayorista\n{Mes} {año}" },
-      { t: "banner", foto: banner(d), ancho: 100, al: "centro", pie: "", link: d.bannerLink || "" },
+      { t: "banner", foto: banner(d) || (TAPAMAY[t] ? WEB + "/" + TAPAMAY[t] + ".webp" : ""), ancho: 100, al: "centro", pie: "", link: d.bannerLink || "" },
       { t: "titulo", et: d.etiqueta || TIPO[t] || "", a: a, b: b, al: "izq", tam: 40 },
       { t: "texto", txt: String(d.texto || "").replace(/no tiene mínimo\.?(\s*)$/, "no tiene mínimo dentro de los 3 meses.$1"), al: "izq", tam: 15 },
       { t: "productos", tit: t === "oferta" ? "En oferta" : "Selección del mes", items: prods, auto: !prods.length, num: true }].concat(t === "oferta" ? [{ t: "cupon", cod: "MAYO10", txt: "10% off en este pedido", hasta: "Válido hasta el viernes" }] : []).concat([
@@ -875,13 +897,13 @@
       logo: { t: "logo", al: "izq", sub: (ED_CANAL === "min" ? "Tienda online" : "Mayorista") + "\n{Mes} {año}" }, banner: { t: "banner", foto: "", ancho: 100, al: "centro", pie: "", link: "", auto: false },
       titulo: { t: "titulo", et: "", a: "Título", b: "en fino", al: "izq", tam: 34 }, texto: { t: "texto", txt: "Escribí acá…", al: "izq", tam: 15 },
       productos: { t: "productos", tit: "Selección del mes", items: [], auto: false, num: ED_CANAL !== "min" }, cupon: { t: "cupon", cod: "NERVO10", txt: "10% off en toda la tienda", hasta: "Válido hasta el domingo" }, frase: { t: "frase", txt: "una frase corta.", al: "centro", tam: 20 },
-      botones: ED_CANAL === "min" ? { t: "botones", b1: "Ver la tienda", l1: TIENDA, b2: "", l2: "", al: "centro" } : { t: "botones", b1: "Ver catálogo", l1: WEB, b2: "", l2: "", al: "centro" }, condiciones: { t: "condiciones", items: clon(ED_CANAL === "min" ? CONDMIN : COND0) },
+      botones: ED_CANAL === "min" ? { t: "botones", b1: "Ver la tienda", l1: TIENDA, b2: "", l2: "", al: "centro", bs: "redondo" } : { t: "botones", b1: "Ver catálogo", l1: WEB, b2: "", l2: "", al: "centro", bs: "redondo" }, condiciones: { t: "condiciones", items: clon(ED_CANAL === "min" ? CONDMIN : COND0) },
       espacio: { t: "espacio", alto: 24 }, linea: { t: "linea" }, pie: { t: "pie" }
     };
     return clon(M[t]);
   }
   function visibles(B){ return B.filter(function(b){ return !b.oculto || b.t === "pie"; }); }
-  function bloquesDe(d){ return (d.bloques && d.bloques.length) ? d.bloques : predet(d); }
+  function bloquesDe(d){ var B = (d.bloques && d.bloques.length) ? d.bloques : predet(d); return viejo(d) ? alDia(B) : B; }
   function fechaTxt(s){ var f = FECHAFIJA || new Date(), M = MES[f.getMonth()]; return String(s || "").replace(/\{Mes\}/g, M.charAt(0).toUpperCase() + M.slice(1)).replace(/\{año\}/g, f.getFullYear()); }
 
   function mailBloques(d, c){
@@ -902,12 +924,12 @@
       }
       if (b.t === "logo"){
         var sub = String(b.sub || "").split(/\n/).map(function(x, j){ return j ? T(x) : '<b style="color:' + E.tinta + ';font-weight:600">' + T(x) + '</b>'; }).join("<br>");
-        var im = '<img src="' + esc(logo) + '" height="36" alt="Nervo Design" style="height:36px;width:auto;display:inline-block">';
+        var RL = d.auto ? E.tinta : E.linea, im = !d.auto ? '<img src="' + esc(logo) + '" width="64" alt="Nervo" style="width:64px;height:auto;display:inline-block">' : '<img src="' + esc(logo) + '" height="36" alt="Nervo Design" style="height:36px;width:auto;display:inline-block">';
         var sb = '<span style="' + F + 'font-size:9.5px;letter-spacing:2.4px;text-transform:uppercase;line-height:1.75;color:' + E.texto + '">' + sub + '</span>';
-        if (b.al === "centro") o.push('<tr><td align="center" style="padding:26px ' + PX + 'px 16px;border-bottom:1px solid ' + E.tinta + '">' + im + (sub ? '<br><div style="margin-top:8px">' + sb + '</div>' : '') + '</td></tr>');
+        if (b.al === "centro") o.push('<tr><td align="center" style="padding:26px ' + PX + 'px 16px;border-bottom:1px solid ' + RL + '">' + im + (sub ? '<br><div style="margin-top:8px">' + sb + '</div>' : '') + '</td></tr>');
         else {
           var L1 = b.al === "der" ? sb : im, R1 = b.al === "der" ? im : sb;
-          o.push('<tr><td class="px" style="padding:24px ' + PX + 'px 16px;border-bottom:1px solid ' + E.tinta + '"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="left" valign="middle">' + L1 + '</td><td align="right" valign="middle" style="text-align:right">' + R1 + '</td></tr></table></td></tr>');
+          o.push('<tr><td class="px" style="padding:24px ' + PX + 'px 16px;border-bottom:1px solid ' + RL + '"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="left" valign="middle">' + L1 + '</td><td align="right" valign="middle" style="text-align:right">' + R1 + '</td></tr></table></td></tr>');
         }
       } else if (b.t === "banner"){
         if (!b.foto) return;
@@ -921,10 +943,11 @@
         if (b.pie) o.push('<tr><td class="px" align="' + al(b) + '" style="padding:8px ' + PX + 'px 0;' + F + 'font-size:9.5px;letter-spacing:2.2px;text-transform:uppercase;color:' + E.acento + '">' + T(b.pie) + '</td></tr>');
       } else if (b.t === "titulo"){
         var tam = +b.tam || 40;
-        mq.push("." + k + "{font-size:" + Math.round(tam * .78) + "px!important}");
+        var lt = T((b.a || "") + " " + (b.b || "")).length;
+        mq.push("." + k + "{font-size:" + (d.auto ? Math.round(tam * .78) : Math.max(19, Math.min(Math.round(tam * .85), Math.floor(335 / (lt * .5))))) + "px!important}");
         o.push('<tr><td class="px" align="' + al(b) + '" style="padding:24px ' + PX + 'px 6px;text-align:' + al(b) + '">' +
           (b.et ? '<p style="margin:0 0 12px;' + F + 'font-size:10px;letter-spacing:2.8px;text-transform:uppercase;color:' + E.texto + ';opacity:.75">' + T(b.et) + '</p>' : '') +
-          '<h1 class="' + k + '" style="margin:0;' + F + 'font-size:' + tam + 'px;line-height:' + (d.auto ? 1.2 : 1.02) + ';letter-spacing:' + (d.auto ? -.3 : -1.2) + 'px;font-weight:600;color:' + hex(b.col, E.tinta) + '">' + T(b.a) +
+          '<h1 class="' + k + '" style="margin:0;' + F + 'font-size:' + tam + 'px;line-height:' + (d.auto ? 1.2 : 1.15) + ';letter-spacing:' + (d.auto ? -.3 : -.5) + 'px;font-weight:' + (d.auto ? 600 : 400) + ';color:' + hex(b.col, E.tinta) + '">' + T(b.a) +
           (b.b ? ' <span style="font-weight:300;letter-spacing:-.6px;color:' + hex(b.col2, E.acento) + '">' + T(b.b) + '</span>' : '') + '</h1></td></tr>');
       } else if (b.t === "texto"){
         var ts = +b.tam || 15;
@@ -1200,7 +1223,7 @@
     // bloques
     var s4 = sec("5 · Partes del mail", btn("q-sec", "Volver al predeterminado", function(){
       if (!confirm("¿Volver al diseño predeterminado? Se pierden los cambios de diseño de este mail.")) return;
-      d.bloques = predet(d); d.estilo = clon(EST0); llenarAuto(); pintarB(); cambio(); toast("Listo, volvió al predeterminado");
+      d.bloques = predet(d); d.estilo = clon(EST0); delete d.marca; modernizar(d); llenarAuto(); pintarB(); cambio(); toast("Listo, volvió al predeterminado");
     }));
     var lb = h("div", "q-bl"); s4.append(lb);
     var add = btn("q-sec q-add", "+ Agregar una parte", function(){
@@ -1401,7 +1424,7 @@
 
   /* ---------- datos ---------- */
   function cargar(){
-    return Promise.all([SB().from("mail_campanas").select("*").order("orden"), cargarProgMay()]).then(function(z){ return z[0]; }).then(function(r){ if (r.error){ toast("No se pudieron leer los mails"); ROWS = []; return; } ROWS = r.data || []; var M = { activos: "act", enfriando: "dor", dormidos: "dor", nuevos: "con" }; ROWS.forEach(function(x){ x.datos = x.datos || {}; if (M[x.datos.para]) x.datos.para = M[x.datos.para]; }); });
+    return Promise.all([SB().from("mail_campanas").select("*").order("orden"), cargarProgMay()]).then(function(z){ return z[0]; }).then(function(r){ if (r.error){ toast("No se pudieron leer los mails"); ROWS = []; return; } ROWS = r.data || []; var M = { activos: "act", enfriando: "dor", dormidos: "dor", nuevos: "con" }; ROWS.forEach(function(x){ x.datos = x.datos || {}; if (!x.datos.tipo) x.datos.tipo = tipoDe(x); if (M[x.datos.para]) x.datos.para = M[x.datos.para]; }); });
   }
   function guardar(row){
     row.cambiado = new Date().toISOString();
@@ -1815,6 +1838,7 @@
     // 3. diseño por bloques
     if (!d.tipo) d.tipo = tipoDe(row);
     if (!d.bloques || !d.bloques.length){ d.bloques = predet(d); d.estilo = d.estilo || clon(EST0); setTimeout(cambio, 0); }
+    modernizar(d);
     var revisar = function(){}, cambio0 = cambio; cambio = function(){ cambio0(); revisar(); };
     editorBloques(ef, d, cambio, sec);
     // antes de enviar: que no caiga en spam
