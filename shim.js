@@ -1942,6 +1942,9 @@ setInterval(chips,800);(window.__nvBaseP = window.__nvBaseP || []).push([22,chip
   document.head.appendChild(st); })();
 
 
+/* nv-contenido: Cerebro de Nervo y Armar la semana */
+(function(){ if(window.__nvContLd) return; window.__nvContLd=1; var s=document.querySelector('script[src*="shim.js"]'); if(!s) return; var v=(s.src.split("v=")[1]||""); var x=document.createElement("script"); x.src=s.src.replace(/shim\.js.*$/,"contenido.js?v="+v); document.head.appendChild(x); })();
+
 /* nv-plan: carga Tareas → Plan y SOPs */
 (function(){ if(window.__nvPlanLd) return; window.__nvPlanLd=1; var s=document.querySelector('script[src*="shim.js"]'); if(!s) return; var v=(s.src.split("v=")[1]||""); var x=document.createElement("script"); x.src=s.src.replace(/shim\.js.*$/,"plan.js?v="+v); document.head.appendChild(x); })();
 

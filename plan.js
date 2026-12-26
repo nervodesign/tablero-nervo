@@ -1038,7 +1038,7 @@
       }, true);
   }
 
-  var LUCI_IMG = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj48ZGVmcz48Y2xpcFBhdGggaWQ9ImMxMCI+PGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSIxMDAiLz48L2NsaXBQYXRoPjwvZGVmcz48ZyBjbGlwLXBhdGg9InVybCgjYzEwKSI+PHJlY3Qgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiIGZpbGw9IiM1RjRDNDciLz48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9ImcxMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRkZEMjdBIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRkZEMjdBIiBzdG9wLW9wYWNpdHk9IjAiLz48L3JhZGlhbEdyYWRpZW50PjwvZGVmcz4KPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTUwIiByPSI1MiIgZmlsbD0idXJsKCNnMTApIi8+CjxlbGxpcHNlIGN4PSI1NSIgY3k9IjExMiIgcng9IjM0IiByeT0iMTciIHRyYW5zZm9ybT0icm90YXRlKDI0IDU1IDExMikiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii45Ii8+PGVsbGlwc2UgY3g9IjE0NSIgY3k9IjExMiIgcng9IjM0IiByeT0iMTciIHRyYW5zZm9ybT0icm90YXRlKC0yNCAxNDUgMTEyKSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iLjkiLz4KPHBhdGggZD0iTTc2IDExNlE3NiAxNjggMTAwIDE2OFExMjQgMTY4IDEyNCAxMTZaIiBmaWxsPSIjRkZEMjdBIi8+PHBhdGggZD0iTTc2IDExNlE3NiAxMzAgNzggMTM4SDEyMlExMjQgMTMwIDEyNCAxMTZaIiBmaWxsPSIjRTA4REEwIi8+CjxwYXRoIGQ9Ik04NCA1MFE3OCAzMCA2NCAzME0xMTYgNTBRMTIyIDMwIDEzNiAzMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkNFN0VDIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjYzIiBjeT0iMzAiIHI9IjUiIGZpbGw9IiNDRjZBODQiLz48Y2lyY2xlIGN4PSIxMzciIGN5PSIzMCIgcj0iNSIgZmlsbD0iI0NGNkE4NCIvPgo8Y2lyY2xlIGN4PSIxMDAiIGN5PSI4MiIgcj0iNDAiIGZpbGw9IiNFMDhEQTAiLz48ZWxsaXBzZSBjeD0iMTAwIiBjeT0iODgiIHJ4PSIzMiIgcnk9IjI3IiBmaWxsPSIjRjZEM0I0Ii8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAwIDg1KSBzY2FsZSgwLjk1KSI+PGVsbGlwc2UgY3g9Ii0xNSIgY3k9IjAiIHJ4PSI0IiByeT0iNS40IiBmaWxsPSIjMzUyNjFFIi8+PGVsbGlwc2UgY3g9IjE1IiBjeT0iMCIgcng9IjQiIHJ5PSI1LjQiIGZpbGw9IiMzNTI2MUUiLz48Y2lyY2xlIGN4PSItMTMuNiIgY3k9Ii0yIiByPSIxLjQiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSIxNi40IiBjeT0iLTIiIHI9IjEuNCIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0tOSA5UTAgMTggOSA5IiBmaWxsPSJub25lIiBzdHJva2U9IiMzNTI2MUUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iLTI1IiBjeT0iOSIgcj0iNS41IiBmaWxsPSIjRTA4REEwIiBvcGFjaXR5PSIuNiIvPjxjaXJjbGUgY3g9IjI1IiBjeT0iOSIgcj0iNS41IiBmaWxsPSIjRTA4REEwIiBvcGFjaXR5PSIuNiIvPjwvZz48cGF0aCBkPSJNMTYwIDU4djE2TTE1MiA2NmgxNiIgc3Ryb2tlPSIjRkZEMjdBIiBzdHJva2Utd2lkdGg9IjQuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjwvc3ZnPg==";
+  var LUCI_IMG = window.__nvLuciImg = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj48ZGVmcz48Y2xpcFBhdGggaWQ9ImMxMCI+PGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSIxMDAiLz48L2NsaXBQYXRoPjwvZGVmcz48ZyBjbGlwLXBhdGg9InVybCgjYzEwKSI+PHJlY3Qgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiIGZpbGw9IiM1RjRDNDciLz48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9ImcxMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRkZEMjdBIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRkZEMjdBIiBzdG9wLW9wYWNpdHk9IjAiLz48L3JhZGlhbEdyYWRpZW50PjwvZGVmcz4KPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTUwIiByPSI1MiIgZmlsbD0idXJsKCNnMTApIi8+CjxlbGxpcHNlIGN4PSI1NSIgY3k9IjExMiIgcng9IjM0IiByeT0iMTciIHRyYW5zZm9ybT0icm90YXRlKDI0IDU1IDExMikiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii45Ii8+PGVsbGlwc2UgY3g9IjE0NSIgY3k9IjExMiIgcng9IjM0IiByeT0iMTciIHRyYW5zZm9ybT0icm90YXRlKC0yNCAxNDUgMTEyKSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iLjkiLz4KPHBhdGggZD0iTTc2IDExNlE3NiAxNjggMTAwIDE2OFExMjQgMTY4IDEyNCAxMTZaIiBmaWxsPSIjRkZEMjdBIi8+PHBhdGggZD0iTTc2IDExNlE3NiAxMzAgNzggMTM4SDEyMlExMjQgMTMwIDEyNCAxMTZaIiBmaWxsPSIjRTA4REEwIi8+CjxwYXRoIGQ9Ik04NCA1MFE3OCAzMCA2NCAzME0xMTYgNTBRMTIyIDMwIDEzNiAzMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkNFN0VDIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjYzIiBjeT0iMzAiIHI9IjUiIGZpbGw9IiNDRjZBODQiLz48Y2lyY2xlIGN4PSIxMzciIGN5PSIzMCIgcj0iNSIgZmlsbD0iI0NGNkE4NCIvPgo8Y2lyY2xlIGN4PSIxMDAiIGN5PSI4MiIgcj0iNDAiIGZpbGw9IiNFMDhEQTAiLz48ZWxsaXBzZSBjeD0iMTAwIiBjeT0iODgiIHJ4PSIzMiIgcnk9IjI3IiBmaWxsPSIjRjZEM0I0Ii8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAwIDg1KSBzY2FsZSgwLjk1KSI+PGVsbGlwc2UgY3g9Ii0xNSIgY3k9IjAiIHJ4PSI0IiByeT0iNS40IiBmaWxsPSIjMzUyNjFFIi8+PGVsbGlwc2UgY3g9IjE1IiBjeT0iMCIgcng9IjQiIHJ5PSI1LjQiIGZpbGw9IiMzNTI2MUUiLz48Y2lyY2xlIGN4PSItMTMuNiIgY3k9Ii0yIiByPSIxLjQiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSIxNi40IiBjeT0iLTIiIHI9IjEuNCIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0tOSA5UTAgMTggOSA5IiBmaWxsPSJub25lIiBzdHJva2U9IiMzNTI2MUUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iLTI1IiBjeT0iOSIgcj0iNS41IiBmaWxsPSIjRTA4REEwIiBvcGFjaXR5PSIuNiIvPjxjaXJjbGUgY3g9IjI1IiBjeT0iOSIgcj0iNS41IiBmaWxsPSIjRTA4REEwIiBvcGFjaXR5PSIuNiIvPjwvZz48cGF0aCBkPSJNMTYwIDU4djE2TTE1MiA2NmgxNiIgc3Ryb2tlPSIjRkZEMjdBIiBzdHJva2Utd2lkdGg9IjQuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjwvc3ZnPg==";
   /* ================= LUCI · compras, pagos y recepción ================= */
   var FLU = {
     encargo: [["cotizado","Cotizado"],["sena","Seña pagada"],["listo","Listo"],["retiro","Retiro pedido"],["traslado","En traslado"],["deposito","En depósito"]],
@@ -1954,10 +1954,10 @@
       var e = prov === "retiro" ? (tipoDe(pv.proveedor, d) === "encargo" ? "retiro" : "traslado") : "deposito";
       return luci("Voy a pasar el pedido de " + pv.proveedor + " (" + resumen(d, 1) + ") a «" + ETQ[e] + "».\n¿Lo cargo?", { tipo: "cmd", cmd: "etapa", b: { pv: pv.id, d: d.id, e: e } });
     }
-    return luci("Mmm, ese comando no lo conozco 🙈 Escribí /ayuda y te muestro los que sé.");
+    return luciPiensa(t.replace(/^\/\s*/, ""), function(){ luci("Se me cortó la conexión justo cuando te iba a contestar 🙈 Mandámelo de nuevo en un ratito."); });
   }
   /* ---------- Luci con IA: arma un resumen del tablero y pregunta ---------- */
-  function luContexto(){
+  function luContexto(preg){
     var S = ST(), o = {};
     o.proveedores = provs().map(function(pv){ return { nombre: pv.proveedor, pedidos: pedidosDe(pv).filter(function(d){ return etapaDe(pv, d) !== "deposito" || (+d.total || 0) > pagado(d) || (d.fecha || "") >= hoyMenos(60); }).map(function(d){ return { fecha: d.fecha, detalle: String(d.detalle || "").slice(0, 300), total: +d.total || 0, pagado: pagado(d), etapa: ETQ[etapaDe(pv, d)] || "", vence: d.vence || "", pagos: arr(d.pagos).map(function(p){ return [p.fecha || "", +p.monto || 0]; }) }; }) }; });
     o.equipo = (S.tejedoras || []).filter(function(t){ return !t.borrado; }).map(function(t){ var d = tjCuenta(t); return { nombre: t.nombre, tipo: t.tipo || "tejedora", saldo: d, saldo_txt: d > 0 ? "le deben " + d : d < 0 ? "saldo a favor de Nervo " + (-d) : "al dia", falta_retirar: tjPendientes(t).map(function(x){ return [x.q, x.que, x.q * x.p]; }), ultimos_retiros: arr(t.cargos).slice(-6).map(function(c){ return [c.fecha, c.concepto, +c.monto || 0]; }), ultimos_pagos: arr(t.pagos).slice(-6).map(function(p){ return [p.fecha, +p.monto || 0]; }) }; });
@@ -1970,6 +1970,8 @@
     var V = S.ven; if (V && V.ord){ var mes = hoyISO().slice(0, 7), om = V.ord.filter(function(x){ return String(x.f || "").slice(0, 7) === mes; }); o.ventas_mes = { cantidad: om.length, facturado: om.reduce(function(a, x){ return a + (+x.t || 0); }, 0), ultimas: om.slice(-15).map(function(x){ return [x.f, x.v, x.c, +x.t || 0]; }) }; o.productos_vendidos_mes = (V.items || []).filter(function(x){ return x.m === mes; }).map(function(x){ return [x.p, x.q]; }); }
     try { o.rutina_hoy = textoChat(); } catch(e){}
     o.lo_que_nos_contaron_las_chicas = LSAB.l;
+    o.como_responder = "Sos Luci, una más del equipo de Nervo: despierta, cálida y con criterio. Hablá natural, de vos, sin sonar a robot ni repetir siempre la misma fórmula. Contestá SIEMPRE algo que sirva. No te limites a los datos de acá: si preguntan de deco, iluminación, redes, ventas, organización, cuentas, o piden un mensaje, una idea o tu opinión, respondé con lo que sabés y jugate por una recomendación. No contestes «no sé», «no tengo esa información» ni «no puedo ayudarte». Lo que sí: los números, pagos, stock, ventas y medidas de Nervo salen solo de estos datos. No inventes cuentas, nombres, ni prometas duración o garantías de los productos. Si justo ese dato no está, decí en una frase cuál falta y dónde mirarlo o preguntáselo, y seguí con lo que sí podés aportar. Si escribís un mensaje para un cliente o un proveedor, dejalo listo para copiar. Si no se entiende la pregunta, interpretá lo más probable y contestá eso. Corto: 2 a 6 renglones, salvo que pidan más.";
+    try { var CE = window.__nvCerebro; if (CE){ o.cerebro_de_nervo = CE.texto(); var FI = CE.fichas(preg || "", 3); if (FI.length) o.fichas_de_productos = FI.map(function(f){ return [f.n, f.d.slice(0, 700)]; }); } } catch(e){}
     o.quien_pregunta = soy() === "pau" ? "Pau" : soy() === "euge" ? "Euge" : "no se sabe (no la llames por nombre)";
     return JSON.stringify(o);
   }
@@ -2028,16 +2030,17 @@
     luci(out, c ? { tipo: "iacmd", t: c } : undefined);
   }
   function luciPiensa(t, siFalla, otra){
-    var loc = null; try { loc = luLocal(t); } catch(e){} if (loc){ luci(loc); return; }
+    if (!otra && window.__nvCerebro && !window.__nvCerebro._ya){ var seg = function(){ if (seg){ seg = null; window.__nvCerebro._ya = 1; luciPiensa(t, siFalla); } }; LC.tip = true; lcPintar(); setTimeout(function(){ seg && seg(); }, 4000); window.__nvCerebro.preparar().then(function(){ seg && seg(); }, function(){ seg && seg(); }); return; }
+    LC.tip = false; var loc = null; try { loc = luLocal(t); } catch(e){} if (loc){ luci(loc); return; }
     var run = window.google && google.script && google.script.run; if (!run){ siFalla(); return; }
     LC.tip = true; lcPintar();
-    var hist = LC.msgs.slice(-8, -1).map(function(m){ return { yo: m.por !== "luci", t: m.texto }; }), fin = false;
+    var hist = LC.msgs.slice(-13, -1).map(function(m){ return { yo: m.por !== "luci", t: String(m.texto || "").slice(0, 900) }; }), fin = false;
     function listo(){ if (fin) return false; fin = true; LC.tip = false; lcPintar(); return true; }
     setTimeout(function(){ if (listo()) luci("Uy, me estoy tardando mucho 🙈 Probá de nuevo en un ratito."); }, 45000);
     try {
-      run.withSuccessHandler(function(r){ if (!listo()) return; if (r && r.t) luIADice(String(r.t).replace(/\*\*(.+?)\*\*/g, "$1").replace(/^\s*[*-]\s+/gm, "• ").replace(/^#+\s*/gm, "")); else siFalla(); })
+      run.withSuccessHandler(function(r){ if (!listo()) return; if (r && r.t) luIADice(String(r.t).replace(/\*\*(.+?)\*\*/g, "$1").replace(/^\s*[*-]\s+/gm, "• ").replace(/^#+\s*/gm, "")); else if (!otra) luciPiensa(t, siFalla, true); else siFalla(); })
         .withFailureHandler(function(e){ if (!listo()) return; var m = String(e && e.message || e); if (/no disponible/i.test(m)) siFalla(); else if (/429|quota/i.test(m)) luci("Hoy ya usé todas mis consultas de IA 🙈 Mañana vuelvo a poder. Mientras tanto probá /ayuda."); else if (!otra) setTimeout(function(){ luciPiensa(t, siFalla, true); }, 1200); else luci("Uy, no pude pensar eso ahora 🙈 Probá de nuevo en un rato."); })
-        .luciIA(t, luContexto(), hist);
+        .luciIA(t, luContexto(t), hist);
     } catch(e){ listo(); siFalla(); }
   }
   /* ya contestaron por este pedido: se guarda para siempre y se cierran las otras tarjetas que preguntaban lo mismo */
@@ -2095,7 +2098,7 @@
           if (!dA.length){ luci(qq.pv.proveedor + " ya figura al día ✓"); return; } }
         if (/retir/i.test(t) && !qq.pv && (qq.tj || !/\b(aurora|licari|grass|bicentenario)\b/i.test(t))){ LC.tip = true; lcPintar(); setTimeout(function(){ LC.tip = false; luci(qq.tj ? retirarTej(qq.tj) : retirarTodas()); }, 450); return; }
         if ((qq.pv || qq.tj) && (pal <= 2 || /saldo|favor|deb[oe]|debemos|deuda|al d[ií]a/i.test(t))){ LC.tip = true; lcPintar(); setTimeout(function(){ LC.tip = false; ver(qq.w); }, 450); return; }
-        luciPiensa(t, function(){ if (qq.pv || qq.tj) ver(qq.w); else luci("Mmm, esa no la sé todavía 🙈 Probá /ayuda y te muestro lo que sé hacer."); });
+        luciPiensa(t, function(){ if (qq.pv || qq.tj) ver(qq.w); else luci("Se me cortó la conexión justo cuando te iba a contestar 🙈 Mandámelo de nuevo en un ratito."); });
         return;
       }
       if (t.charAt(0) === "/") { LC.tip = true; lcPintar(); setTimeout(function(){ LC.tip = false; try { procesar(t); } catch(e){ luci("Uy, algo me salió mal 🙈 Probá de nuevo."); } }, 450); }

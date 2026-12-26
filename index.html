@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1798233240151"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#FEFAF8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo.svg"><link rel="apple-touch-icon" href="img/icon-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1798293238966"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -5122,7 +5122,8 @@ function renderPres(list){
   const ctTipo = k => (CT_TIPOS.find(x=>x[0]===k)||CT_TIPOS[0])[1];
   const ctEst = k => (CT_EST.find(x=>x[0]===k)||CT_EST[0])[1];
   const ctIso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-  const ctThumb = m => m ? ((S.ctLocal&&S.ctLocal[m.id]) || ("https://lh3.googleusercontent.com/d/"+m.id+"=w400")) : "";
+  const ctUrl = m => /^https?:/.test((m&&m.id)||"");
+  const ctThumb = m => m ? ctUrl(m) ? m.id : ((S.ctLocal&&S.ctLocal[m.id]) || ("https://lh3.googleusercontent.com/d/"+m.id+"=w400")) : "";
   const ctCfg = () => { const r=S.config.find(x=>x.id==="ig"); return (r&&r.datos)||{}; };
   const ctSort = (a,b)=>((a.fecha||"9")+(a.hora||"99")).localeCompare((b.fecha||"9")+(b.hora||"99"));
   function ctImg(m, cls){
@@ -5137,6 +5138,7 @@ function renderPres(list){
     const sw=el("div","seg ct-sw"); [["semana","Semana"],["lista","Lista"],["grilla","Grilla"],["ideas","Ideas"]].forEach(([k,l])=>{
       const b=el("button",null,l+(k==="ideas"?" ("+S.contenido.filter(x=>!x.fecha).length+")":"")); b.type="button"; b.setAttribute("aria-pressed",v===k); b.onclick=()=>{ S.ctView=k; S.anim=true; render(); }; sw.append(b); });
     const nb=el("button","btn primary ct-new","+ Nuevo contenido"); nb.type="button"; nb.onclick=()=>ctEditor(null, v==="ideas"?"":todayStr());
+    if(window.__nvCont && (v==="semana"||v==="ideas")) window.__nvCont.barra(list, v==="semana"?(S.ctWeek||ctLunes()):"");
     top.append(sw,nb); list.append(top);
     const fl=el("div","pz-chips ct-fl"); S.ctF=S.ctF||"todos";
     [["todos","Todo"]].concat(CT_TIPOS).forEach(([k,l])=>{ const b=el("button","chipbtn ct-chip-"+k,l); b.type="button"; b.setAttribute("aria-pressed",S.ctF===k); b.onclick=()=>{ S.ctF=k; render(); }; fl.append(b); });
@@ -5332,7 +5334,7 @@ function renderPres(list){
         const bar=el("div","ct-mb");
         const l=el("button",null,"‹"); l.type="button"; l.title="Mover a la izquierda"; l.disabled=i===0; l.onclick=()=>{ st.media.splice(i-1,0,st.media.splice(i,1)[0]); drawMedia(); };
         const r=el("button",null,"›"); r.type="button"; r.title="Mover a la derecha"; r.disabled=i===st.media.length-1; r.onclick=()=>{ st.media.splice(i+1,0,st.media.splice(i,1)[0]); drawMedia(); };
-        const dl=el("a",null,"↓"); dl.href="https://drive.google.com/uc?export=download&id="+m.id; dl.target="_blank"; dl.rel="noopener"; dl.title="Descargar";
+        const dl=el("a",null,"↓"); dl.href=ctUrl(m)?m.id.replace(/-640-0\.(\w+)$/,"-1024-1024.$1"):"https://drive.google.com/uc?export=download&id="+m.id; dl.target="_blank"; dl.rel="noopener"; dl.title="Descargar";
         const x=el("button",null,"×"); x.type="button"; x.title="Quitar"; x.onclick=()=>{ st.media.splice(i,1); drawMedia(); };
         bar.append(l,r,dl,x); w.append(bar); mg.append(w); });
       drop.hidden=st.media.length>=10; };
@@ -5363,12 +5365,12 @@ function renderPres(list){
     const cpb=el("button","btn-link","Copiar"); cpb.type="button"; cpb.onclick=()=>evCopy(ca.value);
     const ctr=el("div","ct-ctr"); ctr.append(ht,cpb);
     const mb=el("button","btn ghost","Armar este mail en Mayoristas"); mb.type="button";
-    mb.onclick=()=>{ S.myCamp=Object.assign(myNew("novedades"),{titulo:ti.value.trim()||MY_TIT.novedades, nota:ca.value.trim(), fotos:st.media.filter(m=>m.tipo==="img").map(m=>m.id)}); mySave(); close(); S.myView="msg"; setTab("mayoristas"); toast("Listo, seguí armándolo acá."); };
+    mb.onclick=()=>{ S.myCamp=Object.assign(myNew("novedades"),{titulo:ti.value.trim()||MY_TIT.novedades, nota:ca.value.trim(), fotos:st.media.filter(m=>m.tipo==="img"&&!ctUrl(m)).map(m=>m.id)}); mySave(); close(); S.myView="msg"; setTab("mayoristas"); toast("Listo, seguí armándolo acá."); };
     cf.append(cl,ca,cc,ctr,mb); right.append(cf);
     updMail=()=>{ const m=st.tipo==="mail"; cl.textContent=m?"Texto del mail":"Copy de Instagram"; ca.placeholder=m?"Idea o texto del mail…":"Escribí el texto del posteo…"; cc.hidden=m; ht.hidden=m; mb.hidden=!m; };
     updMail();
     const rs=el("div","pz-fields"); const rsel=el("select"); rsel.id="ct-resp"; [["ambas","Las dos"],["euge","Euge"],["pau","Pau"]].forEach(([k,l])=>{ const o=el("option",null,l); o.value=k; if(st.resp===k) o.selected=true; rsel.append(o); });
-    rs.append(fld("Quién lo sube",rsel), fld("Nota",inp("ct-nota","text",st.nota,"Ej: musicalizar con tendencia"))); right.append(rs);
+    rs.append(fld("Quién lo sube",rsel), fld("Nota",(()=>{ const a=el("textarea","my-ta"); a.id="ct-nota"; a.value=st.nota||""; a.rows=Math.min(9,Math.max(2,a.value.split(NL).length+1)); a.placeholder="Ej: musicalizar con tendencia"; return a; })())); right.append(rs);
     drawMedia();
     if(editing){ const du=el("button","btn-link","Duplicar"); du.type="button"; du.onclick=async()=>{ if(!(await ensureMe())) return; const now=Date.now(); close(); await write("contenido",Object.assign({},it,{id:newId(), titulo:(it.titulo||"")+" (copia)", estado:it.fecha?"armando":"idea", media:(it.media||[]).slice(), creado:now, cambiado:now, por:S.soy})); toast("Duplicado."); }; right.append(du); }
     actions(sh, editing, box=>deleteRow(box,"contenido",it,close), editing?"Guardar":"Agregar").onclick=close;
