@@ -1467,6 +1467,13 @@
     var L = window.__nvLocal;
     return Promise.resolve(L && L.guardar ? L.guardar([tabla, fila]) : Promise.reject(new Error("sin conexión"))).then(function(){ try { N().render && N().render(); } catch(e){} });
   }
+  /* las tareas nuevas de Luci van al objetivo "Tareas diarias" (sin repetirse). Si no lo encuentra, la tarea se crea igual */
+  function luTareaNueva(o){
+    function dia(L){ return (L || []).filter(function(x){ return x && !x.borrado && x.arch !== "1" && x.arch !== true && (x.tipo === "diario" || nrm(x.nombre) === "tareas diarias"); }).sort(function(a, b){ return (nrm(b.nombre) === "tareas diarias") - (nrm(a.nombre) === "tareas diarias"); })[0]; }
+    var d = dia(ST().objetivos);
+    return (d ? Promise.resolve(d) : Promise.resolve(sb().from("registros").select("data").eq("tabla", "objetivos").eq("borrado", false)).then(function(r){ return dia((r.data || []).map(function(x){ return x.data; })); }).then(null, function(){ return null; }))
+      .then(function(d){ if (d) o.obj = d.id; return guardarFila("tareas", o); });
+  }
   function arr(x){ if (typeof x === "string"){ try { x = JSON.parse(x); } catch(e){ x = []; } } return Array.isArray(x) ? x : []; }
   function plataN(t){ var m = String(t).match(/\$\s*([\d.,]+)/) || String(t).match(/\b(\d{1,3}(?:\.\d{3})+|\d{4,})\b/); return m ? numAR(m[1]) : 0; }
   function cantDe(t){ var m = String(t).match(/(?:^|\s)(\d{1,3})(?:\s*[x×]|\s+(?=[a-záéíóú]))/i); return m ? +m[1] : 0; }
@@ -2144,7 +2151,7 @@
         var prod = String(m.acc.txt || "").replace(/^No hay (stock de|armazón)?\s*/i, "").replace(/ → .*$/, ""), ya = arr(m.acc.v).length && arr(m.acc.v).every(function(v){ return luTareaDe(v, prod); }) ? luTareaDe(m.acc.v[0], prod) : null;
         if (ya) return fin({ tarea: ya.titulo }).then(function(){ return "Esa tarea ya estaba: «" + ya.titulo + "». No la repetí 👍"; });
         tt += (m.acc.v && m.acc.v.length ? " · " + m.acc.v.join(", ") : "");
-        return guardarFila("tareas", { id: "lt-" + luHash(m.id), titulo: tt, fecha: hoyISO(), resp: "ambas", nota: "Lo pidió Luci: " + (m.acc.txt || ""), estado: "pendiente", creado: now2, cambiado: now2 }).then(function(){ return fin({ tarea: tt }); }).then(function(){ return "Listo ✓ Creé la tarea «" + tt + "» en Tareas. No te lo vuelvo a recordar 😉"; });
+        return luTareaNueva({ id: "lt-" + luHash(m.id), titulo: tt, fecha: hoyISO(), resp: "ambas", nota: "Lo pidió Luci: " + (m.acc.txt || ""), estado: "pendiente", creado: now2, cambiado: now2 }).then(function(){ return fin({ tarea: tt }); }).then(function(){ return "Listo ✓ Creé la tarea «" + tt + "» en Tareas. No te lo vuelvo a recordar 😉"; });
       });
       return;
     }
@@ -3229,7 +3236,7 @@
       var ab = (r.data || []).map(function(x){ return x.data; }).filter(function(t){ return t && !t.borrado && t.estado === "pendiente" && t.lut === t.titulo; })[0];
       if (ab){ var vs = String(ab.luv || "").split("|").filter(Boolean); if (vs.indexOf(z.v) >= 0) return; vs.push(z.v); var tot = (+ab.lun || 0) + z.m, ti = skHacer(s, tot).t + " · ventas " + vs.join(", ");
         return guardarFila("tareas", { id: ab.id, titulo: ti, lut: ti, lun: tot, luv: vs.join("|"), nota: (ab.nota ? ab.nota + "\n" : "") + z.nota }); }
-      return guardarFila("tareas", { id: "lt-" + luHash(z.v + "|" + z.sid), titulo: z.tarea, lut: z.tarea, luk: z.sid, lun: z.m, luv: z.v, fecha: hoyISO(), resp: "ambas", nota: z.nota, estado: "pendiente", creado: now, cambiado: now });
+      return luTareaNueva({ id: "lt-" + luHash(z.v + "|" + z.sid), titulo: z.tarea, lut: z.tarea, luk: z.sid, lun: z.m, luv: z.v, fecha: hoyISO(), resp: "ambas", nota: z.nota, estado: "pendiente", creado: now, cambiado: now });
       });
     }).then(null, function(){}); });
     SKTQ = p; return p;
