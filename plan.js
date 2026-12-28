@@ -1577,7 +1577,7 @@
   }
   function luci(t, acc){ return lcEnviar(t, "luci", acc); }
   function lcLeer(){
-    if (!sb() || LC.busy) return; LC.busy = true;
+    if (!sb() || (LC.busy && Date.now() - LC.busy < 25e3)) return; LC.busy = Date.now();
     /* la primera vez baja los últimos 400; después solo lo nuevo o cambiado (y todo de nuevo cada 30 min, por las dudas) */
     var ent = !LC.crudo || Date.now() - LC.crudoF > 30 * 60e3, t0 = Date.now();
     var q = sb().from("registros").select("data,actualizado").eq("tabla", "chat");

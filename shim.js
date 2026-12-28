@@ -773,14 +773,16 @@ window.__nvCambios = async function(tablas, hasta){
   L.chatLeer = function(a){
     var desde = Number(a[0]) || 0;
     return tok().then(function(){
-      var q = SB().from("registros").select("data").eq("tabla", "chat");
+      var q = SB().from("registros").select("data,actualizado").eq("tabla", "chat");
       if (desde) q = q.gt("actualizado", new Date(desde - 3000).toISOString());
       return Promise.all([q.order("actualizado", { ascending: false }).limit(1500), vistos()]);
     }).then(function(R){
       if (R[0].error) throw R[0].error;
-      var m = (R[0].data || []).map(function(r){ return msg(r.data || {}); }).filter(function(x){ return x.cambiado > desde || !desde; });
+      /* h = hasta dónde se leyó, con la hora de la base (no la del celu ni la compu de quien escribió) */
+      var h = desde; (R[0].data || []).forEach(function(r){ h = Math.max(h, Date.parse(r.actualizado) || 0); });
+      var m = (R[0].data || []).map(function(r){ return msg(r.data || {}); });
       m.sort(function(x, y){ return x.creado - y.creado; });
-      return { v: R[1] || {}, m: m };
+      return { v: R[1] || {}, m: m, h: h };
     });
   };
   /* si el chat llega vacío al abrir (todavía entrando), vuelve a probar en vez de quedar vacío */
@@ -788,19 +790,19 @@ window.__nvCambios = async function(tablas, hasta){
     function prueba(){ return base(a).then(function(r){ if (!desde && (!r || !r.m || !r.m.length) && n++ < 6) return new Promise(function(ok){ setTimeout(ok, 1500); }).then(prueba); return r; }); }
     return prueba(); }; })();
   /* el chat completo se guarda en el aparato: al abrir solo se piden los mensajes nuevos o cambiados */
-  (function(){ var base = L.chatLeer, CK = "nv-chat-v1", C = null;
+  (function(){ var base = L.chatLeer, CK = "nv-chat-v2", C = null; try { localStorage.removeItem("nv-chat-v1"); } catch(e){} /* v2: se vuelve a bajar entero una vez, así aparecen los que faltaban */
     try { C = JSON.parse(localStorage.getItem(CK) || "null"); } catch(e){}
     function guardar(){ try { C.m.sort(function(x, y){ return x.creado - y.creado; }); if (C.m.length > 1500) C.m = C.m.slice(-1500); localStorage.setItem(CK, JSON.stringify(C)); } catch(e){} }
-    function sumar(M){ var pos = {}; C.m.forEach(function(x, i){ pos[x.id] = i; }); (M || []).forEach(function(x){ if (pos[x.id] != null) C.m[pos[x.id]] = x; else { pos[x.id] = C.m.length; C.m.push(x); } }); guardar(); }
+    function sumar(M){ var pos = {}; C.m.forEach(function(x, i){ pos[x.id] = i; }); M = (M || []).filter(function(x){ return pos[x.id] == null || C.m[pos[x.id]].cambiado !== x.cambiado; }); if (!M.length) return; (M || []).forEach(function(x){ if (pos[x.id] != null) C.m[pos[x.id]] = x; else { pos[x.id] = C.m.length; C.m.push(x); } }); guardar(); }
     L.chatLeer = function(a){
       var desde = Number(a && a[0]) || 0;
       var sirve = C && C.m && C.m.length && Date.now() - (C.f || 0) < 12 * 3600e3;
       if (desde || !sirve) return base(a).then(function(r){
-        if (r && r.m){ if (!desde && r.m.length){ C = { m: r.m.slice(), f: Date.now() }; guardar(); } else if (desde && sirve) sumar(r.m); }
+        if (r && r.m){ if (!desde && r.m.length){ C = { m: r.m.slice(), f: Date.now(), h: r.h }; guardar(); } else if (desde && sirve){ C.h = Math.max(C.h || 0, r.h || 0); if (r.m.length) sumar(r.m); } }
         return r;
       });
-      var mx = 0; C.m.forEach(function(x){ if (x.cambiado > mx) mx = x.cambiado; });
-      return base([mx - 10 * 60e3]).then(function(r){ sumar(r && r.m); return { v: (r && r.v) || {}, m: C.m.slice() }; });
+      var mx = C.h || 0; if (!mx) C.m.forEach(function(x){ if (x.cambiado > mx) mx = x.cambiado; });
+      return base([mx - 10 * 60e3]).then(function(r){ C.h = Math.max(mx, (r && r.h) || 0); sumar(r && r.m); return { v: (r && r.v) || {}, m: C.m.slice(), h: C.h }; });
     };
   })();
   L.chatEnviar = function(a){
