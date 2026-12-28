@@ -2119,6 +2119,14 @@
       lcHacer(m, "ok", function(){ return (m.acc.tipo === "reparto" ? skRepOk(m) : skSepOk(m)).then(function(r){ return "Listo ✓ " + (m.acc.tipo === "reparto" ? "Cargué:\n" + r : r); }); });
       return;
     }
+    /* sacar el aviso: se va de la lista y no se vuelve a preguntar por ese pedido. La venta no se toca */
+    if (m.acc && m.acc.tipo === "visto" && x === "fuera"){
+      luContestado(m, "No preguntar más");
+      m.est = "ok"; m.elegido = "No preguntar más"; m.porResp = soy() || ""; m.borrado = true; m.resAt = m.cambiado = Date.now();
+      LC.msgs = LC.msgs.filter(function(z){ return z.id !== id; }); lcPintar(); try { luRepintar(); } catch(e){}
+      sb().from("registros").upsert({ tabla: "chat", id: id, data: m, borrado: true, actualizado: new Date().toISOString(), por: soy() || "luci" }, { onConflict: "tabla,id" }).then(function(r){ toast(r && r.error ? "No se pudo guardar" : "Aviso sacado. No pregunto más por " + m.acc.q); }, function(){ toast("No se pudo guardar"); });
+      return;
+    }
     if (m.acc && m.acc.tipo === "visto"){
       var mot = x === "ok" && i != null && i !== "" && LUMOT[+i] ? LUMOT[+i] : "";
       if (mot) m.elegido = mot;
@@ -2296,7 +2304,7 @@
         else if (a.tipo === "reparto") bt = skRepHtml(m);
         else if (a.tipo === "sep") bt = skSepHtml(m);
         else if (a.tipo === "iacmd") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Sí, preparalo</button><button data-lc="' + m.id + '" data-x="no">No</button></div>';
-        else if (a.tipo === "visto") bt = luPedido(a.q) + '<div class="bt">' + LUMOT.map(function(t, k){ return (k > 3) !== luDevo(m) ? "" : '<button data-lc="' + m.id + '" data-x="ok" data-i="' + k + '">' + t + '</button>'; }).join("") + '</div>';
+        else if (a.tipo === "visto") bt = luPedido(a.q) + '<div class="bt">' + LUMOT.map(function(t, k){ return (k > 3) !== luDevo(m) ? "" : '<button data-lc="' + m.id + '" data-x="ok" data-i="' + k + '">' + t + '</button>'; }).join("") + '<button data-lc="' + m.id + '" data-x="fuera">✕ Sacar aviso</button></div>';
         else if (a.tipo === "pedok") bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Ya lo pedimos ✓</button><button data-lc="' + m.id + '" data-x="tarea">📝 Crear tarea</button><button data-lc="' + m.id + '" data-x="no">Todavía no</button></div>';
         else if (lcSuma(m)) bt = lcCuantos(m);
         else bt = '<div class="bt"><button class="dk" data-lc="' + m.id + '" data-x="ok">Sí, cargalo</button><button data-lc="' + m.id + '" data-x="no">No</button></div>';
