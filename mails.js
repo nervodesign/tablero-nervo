@@ -245,7 +245,8 @@
     if (!d.para || d.para === "todos") return L;
     return L.filter(function(c){ return grupoDe(c) === d.para; });
   }
-  function primerNombre(c){ var k = String((c && c.cont) || "").trim(); if (!k){ var m = String((c && c.nombre) || "").match(/\(([^)]+)\)/); k = m ? m[1] : ""; } k = k.split(/\s+/)[0] || ""; return k ? k.charAt(0).toUpperCase() + k.slice(1).toLowerCase() : ""; }
+  var NOMBRE_NO = /^(clientes?|an[oó]nim[oa]|consumidor|consumidora|usuari[oa]|invitad[oa]|sin|test|prueba|null|undefined)$/i;
+  function primerNombre(c){ var k = String((c && c.cont) || "").trim(); if (!k){ var m = String((c && c.nombre) || "").match(/\(([^)]+)\)/); k = m ? m[1] : ""; } k = (k.split(/\s+/)[0] || "").replace(/[,.;:]+$/, ""); if (NOMBRE_NO.test(k) || !/^\p{L}[\p{L}'’\/-]{1,24}$/u.test(k)) k = ""; return k ? k.charAt(0).toUpperCase() + k.slice(1).toLowerCase() : ""; }
   function guardarCli(c, campos){
     campos.id = c.id; campos.cambiado = String(Date.now()); campos.por = SOY || c.por;
     Object.keys(campos).forEach(function(k){ c[k] = campos[k]; });
@@ -709,7 +710,7 @@
 
   /* ---------- el mail (HTML que se ve bien en Gmail, Outlook y celu) ---------- */
   var MESFIJO = "", FECHAFIJA = null;
-  function reemplazar(s, c){ var hoyD = FECHAFIJA || new Date(); return String(s || "").replace(/\{nombre\}/g, primerNombre(c) || "").replace(/\{mes\}/g, MESFIJO || MES[hoyD.getMonth()]).replace(/\s+([,!?.])/g, "$1").replace(/,([!?.])/g, "$1").replace(/^,\s*/, ""); }
+  function reemplazar(s, c){ var hoyD = FECHAFIJA || new Date(); s = String(s || ""); if (!primerNombre(c)) s = s.replace(/^\{nombre\}\s*,\s*([¡¿]?)(\p{Ll})/u, function(_, a, l){ return a + l.toUpperCase(); }); return s.replace(/\{nombre\}/g, primerNombre(c) || "").replace(/\{mes\}/g, MESFIJO || MES[hoyD.getMonth()]).replace(/\s+([,!?.])/g, "$1").replace(/,([!?.])/g, "$1").replace(/^,\s*/, ""); }
   function banner(d){ if (d.banner) return d.banner; var B = (d.banners || []).filter(Boolean); if (!B.length) return ""; var f = new Date(); return B[(f.getFullYear() * 12 + f.getMonth()) % B.length]; }
   function mailHTML(d, c){ return mailBloques(d, c); }
   function mailHTMLviejo(d, c){
