@@ -242,7 +242,7 @@
   function css(id, href){ var l = document.createElement("link"); l.id = id; l.rel = "stylesheet"; l.href = href + "?v=" + V; pend++;
     l.onload = l.onerror = function(){ pend--; }; document.head.appendChild(l); }
   css("nv-tema-l", "tema.css"); css("nv-chat-l", "chat.css"); css("nv-hoy-l", "hoy.css"); css("nv-perfil-l", "perfil.css"); css("nv-mov-l", "movs.css");
-  function js(){ ["sin-titileo.js","hoy-mas.js","estilo.js","chat-plus.js","hoy-plus.js","perfil.js","movs.js","mayflow.js","historial.js","fichas.js","chat-nuevo-estilo.js","chat-nuevo.js","tamano.js","buscar-nervo.js","nervo-pro.js"].forEach(function(f){ var s = document.createElement("script"); s.src = f + "?v=" + V; document.body.appendChild(s); });
+  function js(){ ["sin-titileo.js","hoy-mas.js","estilo.js","chat-plus.js","hoy-plus.js","perfil.js","movs.js","mayflow.js","historial.js","fichas.js","chat-nuevo-estilo.js","chat-nuevo.js","tamano.js","buscar-nervo.js","nervo-pro.js"].forEach(function(f){ var s = document.createElement("script"); s.async = false; /* en orden: si no, Hoy a veces quedaba a medio armar */ pend++; s.onload = s.onerror = function(){ pend--; }; s.src = f + "?v=" + V; document.body.appendChild(s); });
     var b = document.getElementById("themeBtn"); if (b) b.style.display = "none"; }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", js); else js();
 })();
