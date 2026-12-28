@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#A83258"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/n-nuevo.svg"><link rel="apple-touch-icon" href="img/icon-n-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1798461962431"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#A83258"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/n-nuevo.svg"><link rel="apple-touch-icon" href="img/icon-n-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1798464003756"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -5023,12 +5023,12 @@ function renderPres(list){
     const tw=(t,cs)=>doc.getTextWidth(t)+cs*(t.length-1);
     const ctr=(t,y,cs)=>doc.text(t,W/2-tw(t,cs)/2,y,{charSpace:cs});
     const lab=(t,y)=>{ f(8,"b"); tc(G); doc.text(t,LX,y,{charSpace:1}); };
-    let logo=null; try{ logo=pzLogoPNG("#FFFFFF","#000000"); }catch(e){}
+    let logo=null; try{ logo=pzNervoPNG("#FFFFFF","#000000"); }catch(e){}
     arr.forEach((o,i)=>{ if(i>0 && i%2===0) doc.addPage(); const y0=(i%2)*HH; const p=o.p;
       if(i%2===1){ doc.setDrawColor(...L); doc.setLineWidth(0.2); doc.setLineDashPattern([1.5,1.5],0); doc.line(6,HH,W-6,HH); doc.setLineDashPattern([],0); }
       
-      const lh=15, lw=lh*501/425;
-      if(logo) try{ doc.addImage(logo,"JPEG",M,y0+12,lw,lh); }catch(e){}
+      const lh=15, gh=6.71, gw=30;
+      if(logo) try{ doc.addImage(logo,"JPEG",M,y0+12+(lh-gh)/2,gw,gh); }catch(e){}
       f(10,"l"); tc(K); const nd="NERVO DESIGN"; doc.text(nd,W-M-tw(nd,2.2),y0+12+lh/2+1.6,{charSpace:2.2});
       hr(y0+33);
       
@@ -9678,12 +9678,12 @@ const BZHOY=()=>String(new Date().getFullYear());
     const hr=y=>{ doc.setDrawColor(...L); doc.setLineWidth(0.2); doc.line(M,y,W-M,y); };
     const tw=(t,cs)=>doc.getTextWidth(t)+cs*(t.length-1);
     const lab=(t,y)=>{ f(8,"b"); tc(G); doc.text(t,LX,y,{charSpace:1}); };
-    let logo=null; try{ logo=pzLogoPNG("#FFFFFF","#000000"); }catch(e){}
+    let logo=null; try{ logo=pzNervoPNG("#FFFFFF","#000000"); }catch(e){}
     const money0=s=>{ const n=numAR(s); return n>0?money(n):s; };
     ["ORIGINAL","DUPLICADO"].forEach((copia,i)=>{ const y0=i*HH;
       if(i===1){ doc.setDrawColor(...L); doc.setLineWidth(0.2); doc.setLineDashPattern([1.5,1.5],0); doc.line(6,HH,W-6,HH); doc.setLineDashPattern([],0); }
-      const lh=14, lw=lh*501/425;
-      if(logo) try{ doc.addImage(logo,"JPEG",M,y0+10,lw,lh); }catch(e){}
+      const gh=6.71, gw=30;
+      if(logo) try{ doc.addImage(logo,"JPEG",M,y0+14.6,gw,gh); }catch(e){}
       f(12,"b"); tc(K); const t="REMITO DE RETIRO"; doc.text(t,W-M-tw(t,1.2),y0+16,{charSpace:1.2});
       f(9); tc(G); const s2="Nº "+num+" · "+fecha+" · "+copia; doc.text(s2,W-M-doc.getTextWidth(s2),y0+22);
       hr(y0+29);
@@ -9708,8 +9708,8 @@ const BZHOY=()=>String(new Date().getFullYear());
     const ctr=(t,y,cs)=>doc.text(t,W/2-tw(t,cs)/2,y,{charSpace:cs});
     for(let i=0;i<nb;i++){ if(i%2===0) doc.addPage(); const y0=(i%2)*HH;
       if(i%2===1){ doc.setDrawColor(...L); doc.setLineWidth(0.2); doc.setLineDashPattern([1.5,1.5],0); doc.line(6,HH,W-6,HH); doc.setLineDashPattern([],0); }
-      const lh=15, lw=lh*501/425;
-      if(logo) try{ doc.addImage(logo,"JPEG",M,y0+12,lw,lh); }catch(e){}
+      const lh=15, gh=6.71, gw=30;
+      if(logo) try{ doc.addImage(logo,"JPEG",M,y0+12+(lh-gh)/2,gw,gh); }catch(e){}
       f(10,"l"); tc(K); const nd="NERVO DESIGN"; doc.text(nd,W-M-tw(nd,2.2),y0+12+lh/2+1.6,{charSpace:2.2});
       hr(y0+33);
       lab2("BULTO",y0+41); f(13,"b"); tc(K); doc.text((i+1)+" de "+nb,CX,y0+41.5);
