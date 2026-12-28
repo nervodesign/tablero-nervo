@@ -7,25 +7,25 @@
   "theme_color": "#F1E4E6",
   "icons": [
     {
-      "src": "img/icon-n-192.png",
+      "src": "img/icon-nervo-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "img/icon-n-512.png",
+      "src": "img/icon-nervo-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "img/icon-n-192-full.png",
+      "src": "img/icon-nervo-192-full.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "img/icon-n-512-full.png",
+      "src": "img/icon-nervo-512-full.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
