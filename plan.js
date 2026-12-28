@@ -1495,26 +1495,24 @@
   }
   function pedAbierto(pv){ var ds = pedidosDe(pv).filter(function(d){ return !d.borrado && etapaDe(pv, d) !== "deposito"; }); ds.sort(function(a, b){ return String(b.fecha || "").localeCompare(String(a.fecha || "")); }); return ds[0] || null; }
   function pedsPago(pv){
-    var ds = pedidosDe(pv).filter(function(d){ if (d.borrado) return false; var tot = +d.total || 0; return tot ? tot - pagado(d) > 0 : etapaDe(pv, d) !== "deposito"; });
+    var ds = pedidosDe(pv).filter(function(d){ if (d.borrado) return false; var tot = +d.total || 0; return tot ? tot - pagado(d) > 0 : !/^(deposito|pagado)$/.test(etapaDe(pv, d)); });
     ds.sort(function(a, b){ return String(a.fecha || "").localeCompare(String(b.fecha || "")); }); return ds;
   }
-  /* para preguntar: los que tienen deuda o están abiertos + los últimos de los 2 meses (aunque figuren pagados) */
-  function pedsPreg(pv){
-    var c = pedsPago(pv), ids = c.map(function(d){ return d.id; }), lim = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
-    var otros = pedidosDe(pv).filter(function(d){ return !d.borrado && ids.indexOf(d.id) < 0 && String(d.fecha || "") >= lim; }).sort(function(a, b){ return String(b.fecha || "").localeCompare(String(a.fecha || "")); }).slice(0, 2);
-    return c.concat(otros).sort(function(a, b){ return String(a.fecha || "").localeCompare(String(b.fecha || "")); });
-  }
+  /* para preguntar: solo los que se deben (los que ya figuran pagados no se ofrecen) */
+  function pedsPreg(pv){ return pedsPago(pv); }
+  /* una pregunta que quedó sin contestar: se sacan los pedidos que se pagaron mientras tanto */
+  function pedSigue(a, o){ var pv = provs().find(function(p){ return p.id === (a.b || {}).pv; }); if (!pv) return true; var d = pedidosDe(pv).find(function(x){ return x.id === o[0]; }); return !d || pedsPago(pv).indexOf(d) >= 0; }
   function pedOps(pv, ds){ return ds.slice(-6).map(function(d){ var tot = +d.total || 0, deb = Math.max(0, tot - pagado(d)); return [d.id, "Pedido del " + fcorta(d.fecha) + " · " + resumen(d, 1) + (tot ? (deb ? " · debe " + plata(deb) : " · ya figura pagado") : " · sin total")]; }); }
   /* herrero: los pagos van del pedido más viejo al más nuevo (montos sueltos hasta completar) */
   function esFifo(pv){ return /herrer|gabriel/i.test(String(pv && pv.proveedor || "")); }
   function pagoFifo(pv, monto){
     var ds = pedsPago(pv), out = [], r = +monto || 0;
     ds.filter(function(d){ return +d.total; }).forEach(function(d){ if (r <= 0) return; var deb = Math.max(0, (+d.total || 0) - pagado(d)), x = Math.min(deb, r); if (x > 0){ out.push({ d: d.id, f: d.fecha, m: x, salda: x >= deb }); r -= x; } });
-    if (r > 0){ var sin = ds.filter(function(d){ return !(+d.total); })[0] || (out.length ? null : pedAbierto(pv)); if (sin) out.push({ d: sin.id, f: sin.fecha, m: r, salda: false }); else if (out.length) out[out.length - 1].m += r; }
+    if (r > 0){ var sin = ds.filter(function(d){ return !(+d.total); })[0] || null; if (sin) out.push({ d: sin.id, f: sin.fecha, m: r, salda: false }); else if (out.length) out[out.length - 1].m += r; }
     return out;
   }
   function fifoTxt(rp){ return rp.map(function(x){ return "• " + plata(x.m) + " al pedido del " + fcorta(x.f) + (x.salda ? " (queda saldado ✓)" : ""); }).join("\n"); }
-  function pedConDeuda(pv){ var ds = pedidosDe(pv).filter(function(d){ return !d.borrado && Math.max(0, (+d.total || 0) - pagado(d)) > 0; }); ds.sort(function(a, b){ return String(a.fecha || "").localeCompare(String(b.fecha || "")); }); return ds[0] || pedAbierto(pv); }
+  function pedConDeuda(pv){ var ds = pedidosDe(pv).filter(function(d){ return !d.borrado && Math.max(0, (+d.total || 0) - pagado(d)) > 0; }); ds.sort(function(a, b){ return String(a.fecha || "").localeCompare(String(b.fecha || "")); }); return ds[0] || pedsPago(pv)[0] || null; }
   function plataN2(t){ var v = plataN(t); if (v) return v; var m = String(t).match(/\b(\d{2,3})\s*(?:mil|k)\b/i); if (m) return +m[1] * 1000; m = String(t).match(/\b(\d{1,3}(?:[.,]\d{3})+|\d{4,})\b/); return m ? numAR(m[1]) : 0; }
 
   /* ---- mensajes ---- */
@@ -1951,9 +1949,9 @@
       }
       if (!pv) return luci("¿De qué proveedor? No encontré «" + (pp[0] || "") + "» 🙈");
       if (prov === "pedido") return luci("Voy a anotar un pedido nuevo a " + pv.proveedor + ":\n" + (resto || "(sin detalle)") + (plataN(resto) ? "\nTotal " + plata(plataN(resto)) : "") + "\n¿Lo cargo?", { tipo: "cmd", cmd: "pedido", b: { pv: pv.id, det: resto.replace(/\$\s*[\d.,]+/, "").trim() || "Pedido", total: plataN(resto) } });
-      var d = (prov === "pague" || prov === "pago") ? pedConDeuda(pv) : pedAbierto(pv);
+      var d = (prov === "pague" || prov === "pago" || prov === "sena") ? pedConDeuda(pv) : pedAbierto(pv);
       if (!d && (prov === "pague" || prov === "pago")){ var mo = plataN2(resto); if (!mo) return luci("¿De cuánto fue? Ej: /pagué " + pp[0] + " $200.000"); return luci(pv.proveedor + " no tiene pedidos con deuda. ¿Anoto un pedido nuevo ya pagado de " + plata(mo) + "?", { tipo: "cmd", cmd: "pedido", b: { pv: pv.id, det: "Pago a " + pv.proveedor, total: mo, pagado: mo } }); }
-      if (!d) return luci(pv.proveedor + " no tiene pedidos abiertos. Si es nuevo, usá /pedido " + pp[0] + " …");
+      if (!d) return luci(pv.proveedor + (prov === "sena" ? " no tiene pedidos por pagar." : " no tiene pedidos abiertos.") + " Si es nuevo, usá /pedido " + pp[0] + " …");
       if (prov === "sena" || prov === "pague" || prov === "pago"){
         var monto = plataN2(resto); if (!monto) return luci("¿De cuánto fue? Ej: /" + m[1] + " " + pp[0] + " $200.000");
         if (esFifo(pv) && prov !== "sena"){ var rpf = pagoFifo(pv, monto); if (rpf.length) return luci("Voy a cargar " + plata(monto) + " a " + pv.proveedor + ", del pedido más viejo al más nuevo:\n" + fifoTxt(rpf) + "\n¿Lo cargo?", { tipo: "cmd", cmd: "pagofifo", b: { pv: pv.id, rep: rpf.map(function(x){ return { d: x.d, m: x.m }; }) } }); }
@@ -2227,7 +2225,7 @@
           });
           return;
         }
-        var cps2 = pedsPreg(pv), d = pedsPago(pv)[0] || pedAbierto(pv); if (!d) return;
+        var cps2 = pedsPreg(pv), d = cps2[0]; if (!d) return; /* si no se le debe nada, no pregunta */
         if (yaPagado({ cmd: "pagopv", b: { pv: pv.id, monto: +mv.monto } }, mv.creado)) return;
         var id = "luci-mv-" + mv.id;
         sb().from("registros").select("id").eq("tabla", "chat").eq("id", id).then(function(x){
@@ -2304,7 +2302,7 @@
     var a = m.acc, bt = "";
       if (a && m.est === "haciendo") return '<div class="est">⏳ Guardando…</div>';
       if (a && !m.est){
-        if (a.tipo === "elegir" || a.tipo === "pedsel") bt = '<div class="bt">' + a.ops.map(function(o, i){ return '<button data-lc="' + m.id + '" data-x="ok" data-i="' + i + '">' + esc(o[1]) + '</button>'; }).join("") + '<button data-lc="' + m.id + '" data-x="no">Ninguno</button></div>';
+        if (a.tipo === "elegir" || a.tipo === "pedsel") bt = '<div class="bt">' + a.ops.map(function(o, i){ if (a.tipo === "pedsel" && !pedSigue(a, o)) return ""; return '<button data-lc="' + m.id + '" data-x="ok" data-i="' + i + '">' + esc(o[1]) + '</button>'; }).join("") + '<button data-lc="' + m.id + '" data-x="no">Ninguno</button></div>';
         else if (a.tipo === "presu") bt = '<div class="bt">' + a.ops.map(function(o, i){ return '<button' + (i ? "" : ' class="dk"') + ' data-lc="' + m.id + '" data-x="ok" data-i="' + i + '">' + esc(o[0]) + '</button>'; }).join("") + '<button data-lc="' + m.id + '" data-x="no">No</button></div>';
         else if (a.tipo === "tejstk"){ var oo = []; for (var k = a.n; k >= 0; k--) oo.push('<button' + (k === a.n ? ' class="dk"' : "") + ' data-lc="' + m.id + '" data-x="ok" data-i="' + k + '">' + (k === a.n ? "Todas a stock (" + k + ")" : k === 0 ? "Ninguna (todas a pedidos)" : k + " a stock · " + (a.n - k) + " a pedidos") + '</button>'); bt = '<div class="bt">' + oo.join("") + '</div>'; }
         else if (a.tipo === "grass") bt = grBt(m);
