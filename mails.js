@@ -29,6 +29,7 @@
     C + " .q-pe{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.5fr) minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 18px;border-top:1px solid #F3EEE9;font-size:13.5px;color:#6E625B}" + C + " .q-pe:first-child{border-top:0}" + C + " .q-pe b{display:block;font-size:15px;font-weight:500;color:#2A211C}" + C + " .q-pe>div{min-width:0;overflow-wrap:anywhere}" + C + " .q-pe .q-si{color:#3F6B47}" + C + " .q-pe .q-nom{display:inline-block;margin-top:3px;padding:3px 9px;border-radius:999px;background:#F9E3E3;color:#9B2C2C;font-size:12px;font-weight:500;line-height:1.3}" + C + " .q-pe .q-nop{color:#8A4F65}",
     C + " .q-pd{grid-column:1/-1;background:#FBF8F5;border-radius:var(--qcb,12px);padding:10px 14px;color:#2A211C}" + C + " .q-pl{display:flex;justify-content:space-between;gap:14px;padding:5px 0}" + C + " .q-pl span:last-child{color:#6E625B;white-space:nowrap}" + C + " .q-pa{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #EFE9E3;margin-top:8px;padding-top:10px;color:#6E625B}",
     "@media(max-width:760px){" + C + " .q-canal{display:flex}" + C + " .q-canal button{flex:1}" + C + " .q-mes{flex-wrap:wrap}" + C + " .q-mes>div:first-child{flex-basis:100%}" + C + " .q-fil{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}" + C + " .q-fil::-webkit-scrollbar{display:none}" + C + " .q-pe{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 14px}" + C + " .q-pe>div:not(.q-pd){grid-column:1}" + C + " .q-pe>button{grid-column:2;grid-row:1/4}" + C + " .q-pe .q-pd{margin-top:8px}}",
+    C + " .q-res,.nvml-pop .q-res,.q-preg .q-res{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}.q-preg .q-res div{background:#F7EFF1;border-radius:var(--qcb,12px);padding:12px 14px;min-width:0}.q-preg .q-res b{display:block;font-size:21px;font-weight:500;line-height:1.2;color:#2A211C}.q-preg .q-res span{font-size:13px;color:#6E625B}",
     C + " .q-box h4{margin:0 0 6px;font-size:16px;font-weight:600;color:#3B2418}",
     C + " .q-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}",
     C + " .q-seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:#ECE6DF;box-shadow:inset 2px 2px 5px rgba(120,100,85,.14),inset -2px -2px 5px rgba(255,255,255,.8)}",
@@ -486,17 +487,18 @@
     var L = [], ok = 0, ya = 0, err = 0, corte = "", rot = env.textContent;
     function suelta(){ MANDANDO = false; env.disabled = false; env.textContent = rot; cerrar.disabled = false; window.removeEventListener("beforeunload", avisoCerrar); }
     function avisoCerrar(e){ e.preventDefault(); e.returnValue = ""; }
-    Promise.all([servicio({ accion: "estado" }), guardar(row), paginas(function(){ return SB().from("mail_envios").select("email,estado").eq("campana", row.id).neq("estado", "error").order("id"); })]).then(function(r){
+    var PH; preciosDeHoy(d).then(function(x){ PH = x; return Promise.all([servicio({ accion: "estado" }), guardar(row), paginas(function(){ return SB().from("mail_envios").select("email,estado").eq("campana", row.id).neq("estado", "error").order("id"); })]); }).then(function(r){
       ESTMAIL = r[0]; if (!puedeEnviar()) throw new Error(textoEstado());
       return cargarCont().then(function(){
-        var H = {}; r[2].forEach(function(x){ H[x.email] = 1; }); var T = destMin(d); L = T.filter(function(c){ return !H[c.email]; }); var rep = T.length - L.length;
+        var H = {}; r[2].forEach(function(x){ H[x.email] = 1; }); var T = destMin(d); L = T.filter(function(c){ return !H[c.email]; }).sort(function(a, b){ return b.ult - a.ult || a.email.localeCompare(b.email); }); var rep = T.length - L.length;
         if (!L.length) throw new Error(rep ? "Ya la recibieron todos. Para volver a mandar, duplicá la campaña." : "Ese grupo no tiene a nadie que haya aceptado recibir mails");
         var cupo = ESTMAIL.modo === "listo" ? Math.max(0, Math.floor((ESTMAIL.porDia || 0) - (ESTMAIL.hoy || 0))) : Infinity, n = L.length;
-        return preguntar("¿Mandamos este mail?", ["Asunto: " + reemplazar(d.asunto, L[0]), "Le llega a " + n + " persona" + (n > 1 ? "s" : "") + " · " + (GRMIN[d.para] || "Todos") + ".", rep ? rep + " ya la recibieron: no se les repite." : "", cupo < n ? "Hoy Amazon te deja mandar " + cupo + ". El resto lo seguís mañana con el mismo botón." : "", ESTMAIL.modo === "prueba" ? "Tablero de prueba: no sale ningún mail de verdad." : "Sale desde hola@nervodesign.com. Una vez que salió no se puede deshacer."],
-          [["Sí, mandar a " + n + " persona" + (n > 1 ? "s" : ""), 1, "q-pri"], ["Todavía no", null]]);
+        return preguntar("¿Mandamos este mail?", ["Asunto: " + reemplazar(d.asunto, L[0]), (n > 50 ? "Faltan " : "Le llega a ") + n + " persona" + (n > 1 ? "s" : "") + " · " + (GRMIN[d.para] || "Todos") + ".", n > 50 ? "Podés mandar de a tandas: arranca por quienes compraron hace menos. Después apretás Enviar de nuevo y sigue con las que faltan, sin repetir." : "", sinStock(PH), rep ? rep + " ya la recibieron: no se les repite." : "", cupo < n ? "Hoy Amazon te deja mandar " + cupo + ". El resto lo seguís mañana con el mismo botón." : "", ESTMAIL.modo === "prueba" ? "Tablero de prueba: no sale ningún mail de verdad." : "Sale desde hola@nervodesign.com. Una vez que salió no se puede deshacer."],
+          (n > 50 ? [["Mandar a 50", 50, "q-pri"]].concat(n > 300 ? [["Mandar a 300", 300]] : [], [["Mandar a las " + n, n]]) : [["Sí, mandar a " + n + " persona" + (n > 1 ? "s" : ""), n, "q-pri"]]).concat([["Todavía no", null]]));
       });
     }).then(function(si){
       if (!si) return suelta();
+      var faltan = Math.max(0, L.length - si); L = L.slice(0, si);
       cerrar.disabled = true; window.addEventListener("beforeunload", avisoCerrar);
       var dd = Object.assign({}, d, { bajaLink: "{{BAJA}}" }), i = 0;
       function lote(){
@@ -509,7 +511,7 @@
         if (ok) d.historial.unshift({ f: hoy(), n: ok, por: SOY, para: d.para || "todos", err: err || undefined, sim: ESTMAIL.modo === "prueba" || undefined });
         return guardar(row).then(function(){ return ok ? avisarMin(row) : null; }, function(){}).then(function(){
           suelta();
-          preguntar(corte ? "El envío quedó por la mitad" : "Listo", [(ESTMAIL.modo === "prueba" ? "Simulacro: " : "") + "se mandó a " + ok + " persona" + (ok === 1 ? "" : "s") + ".", ya ? ya + " ya la tenían: no se repitió." : "", err ? err + " no salieron. En Historial está el motivo." : "", corte ? corte + " Apretá Enviar de nuevo y sigue con las que faltan, sin repetir." : ""], [["Entendido", 1, "q-pri"]]);
+          preguntar(corte ? "El envío quedó por la mitad" : "Listo", [(ESTMAIL.modo === "prueba" ? "Simulacro: " : "") + "se mandó a " + ok + " persona" + (ok === 1 ? "" : "s") + ".", ya ? ya + " ya la tenían: no se repitió." : "", err ? err + " no salieron. En Enviados está el motivo." : "", !corte && faltan ? "Quedan " + faltan + " personas. Cuando quieras seguir, apretá Enviar de nuevo: no se repite a nadie." : "", corte ? corte + " Apretá Enviar de nuevo y sigue con las que faltan, sin repetir." : ""], [["Entendido", 1, "q-pri"]]);
         });
       });
     }).catch(function(e){ suelta(); toast(e && e.message && !/fetch|Edge|network/i.test(e.message) ? e.message : "No se pudo mandar. Fijate la conexión y probá de nuevo."); });
@@ -537,8 +539,9 @@
     var H = row.datos.historial || [], P = progDe(row).filter(function(x){ return +x.enviados > 0; });
     return P.length ? H.concat(P.map(function(x){ return { f: diaCba(x.cuando), n: x.enviados, por: x.por, para: x.grupo, err: x.errores || undefined, sim: (canalDe(row.datos) === "min" ? ESTMAIL && ESTMAIL.modo === "prueba" : EN_PRUEBA) || undefined, prog: 1 }; })).sort(function(a, b){ return a.f < b.f ? 1 : a.f > b.f ? -1 : 0; }) : H;
   }
+  function precioVivo(){ return false; }
   function plantillaProg(d, cuando){
-    var x = clon(d); if (canalDe(d) === "min") x.bajaLink = "{{BAJA}}";
+    var x = clon(d); if (canalDe(d) === "min"){ x.bajaLink = "{{BAJA}}"; (x.bloques || []).forEach(function(b){ if (b.t === "productos") (b.items || []).forEach(sacaPrecio); }); }
     function una(n){ var c = { nombre: "", cont: n }, z = function(t){ return t.split("Zznombrezz").join("ZZNOMBREZZ"); }; return { asunto: z(reemplazar(x.asunto, c).replace(/^([¡¿]?)([a-záéíóúñ])/, function(_, a, l){ return a + l.toUpperCase(); })), html: z(mailHTML(x, c)), texto: z(mailTexto(x, c)) }; }
     return enFecha(cuando, function(){ return { con: una("Zznombrezz"), sin: una("") }; });
   }
@@ -590,11 +593,11 @@
   function programar(row, t, viejo){ if (canalDe(row.datos) !== "min") return programarMay(row, t, viejo); /* viejo: reemplaza a la que ya estaba programada */
     var d = row.datos, f = faltaProg(d, t), iso = t ? new Date(t).toISOString() : "", L = [];
     if (f){ toast(f); return Promise.resolve(false); }
-    return ((d.estilo || {}).logo ? Promise.resolve() : logoPNG().then(function(u){ (d.estilo = d.estilo || clon(EST0)).logo = u; }, function(){})).then(function(){ return Promise.all([servicio({ accion: "estado" }), guardar(row), paginas(function(){ return SB().from("mail_envios").select("email,estado").eq("campana", row.id).neq("estado", "error").order("id"); }), cargarCont()]); }).then(function(r){
+    var PH; return preciosDeHoy(d).then(function(x){ PH = x; return (d.estilo || {}).logo ? null : logoPNG().then(function(u){ (d.estilo = d.estilo || clon(EST0)).logo = u; }, function(){}); }).then(function(){ return Promise.all([servicio({ accion: "estado" }), guardar(row), paginas(function(){ return SB().from("mail_envios").select("email,estado").eq("campana", row.id).neq("estado", "error").order("id"); }), cargarCont()]); }).then(function(r){
       ESTMAIL = r[0]; if (!puedeEnviar()) throw new Error(textoEstado());
       var H = {}; r[2].forEach(function(x){ H[x.email] = 1; }); var T = destMin(d), n, rep; L = T.filter(function(c){ return !H[c.email]; }); n = L.length; rep = T.length - n;
       if (!n) throw new Error(rep ? "Ya la recibieron todos. Para volver a mandar, duplicá la campaña." : "Ese grupo no tiene a nadie que haya aceptado recibir mails");
-      return preguntar(viejo ? "¿Usamos los cambios?" : "¿La programamos?", ["Sale sola el " + cuandoTxt(iso) + ".", "Asunto: " + enFecha(iso, function(){ return reemplazar(d.asunto, L[0]); }), "Le llega a " + n + " persona" + (n > 1 ? "s" : "") + " · " + (GRMIN[d.para] || "Todos") + ". Si alguna se da de baja antes, no le llega.", rep ? rep + " ya la recibieron: no se les repite." : "", ESTMAIL.modo === "prueba" ? "Tablero de prueba: no sale ningún mail de verdad." : "Sale desde hola@nervodesign.com, aunque el tablero esté cerrado. Podés cancelarla hasta que salga."],
+      return preguntar(viejo ? "¿Usamos los cambios?" : "¿La programamos?", ["Sale sola el " + cuandoTxt(iso) + ".", "Asunto: " + enFecha(iso, function(){ return reemplazar(d.asunto, L[0]); }), "Le llega a " + n + " persona" + (n > 1 ? "s" : "") + " · " + (GRMIN[d.para] || "Todos") + ". Si alguna se da de baja antes, no le llega.", precioVivo(d) ? "Los precios salen con los que haya en la tienda en ese momento." : "", sinStock(PH), rep ? rep + " ya la recibieron: no se les repite." : "", ESTMAIL.modo === "prueba" ? "Tablero de prueba: no sale ningún mail de verdad." : "Sale desde hola@nervodesign.com, aunque el tablero esté cerrado. Podés cancelarla hasta que salga."],
         [[viejo ? "Sí, usar los cambios" : "Sí, programar", 1, "q-pri"], ["Todavía no", null]]);
     }).then(function(si){
       if (!si) return false;
@@ -647,11 +650,28 @@
     if (!MODO || document.hidden || !(PROG || []).concat(PROGM || []).some(function(x){ return x.estado === "mandando" || (x.estado === "programado" && !pasada(x) && Date.parse(x.cuando) <= Date.now()); })) return;
     var a = JSON.stringify([PROG, PROGM]); cargarProg().then(function(){ if (JSON.stringify([PROG, PROGM]) !== a && !document.querySelector(".nvme,.nvmp")) pintar(); });
   }, 60000);
+  function resultadoMin(L){
+    var M = {}, r = { ok: 0, mal: 0, baja: 0, comp: 0, tot: 0, quien: {} }; contactosMin().forEach(function(c){ M[c.email] = c; });
+    L.forEach(function(x){
+      if (x.estado !== "enviado" && x.estado !== "simulado"){ r.mal++; return; }
+      r.ok++; var c = M[String(x.email).toLowerCase()]; if (!c) return;
+      if (c.baja && Date.parse(c.baja) >= Date.parse(x.creado)) r.baja++;
+      var d0 = Date.parse(diaCba(x.creado)), V = c.cs.filter(function(v){ return v.k >= d0 && v.k <= d0 + 15 * 864e5; });
+      if (V.length){ r.comp++; r.quien[x.email] = 1; V.forEach(function(v){ r.tot += v.t; }); }
+    });
+    return r;
+  }
   function detalleMin(id, nombre){
     var P = popup(nombre), b = h("div", "q-preg", "Cargando…"); P.i.append(b); b.style.overflow = "auto";
     paginas(function(){ return SB().from("mail_envios").select("email,estado,error,creado").eq("campana", id).order("id"); }).then(function(L){
       b.innerHTML = ""; if (!L.length) b.append(h("p", null, "Solo hubo pruebas."));
-      L.forEach(function(x){ var r = h("div", "q-det"); r.append(h("span", null, x.email), h("small", null, x.estado === "enviado" ? "Enviado " + fc(x.creado) : x.estado === "simulado" ? "Simulacro " + fc(x.creado) : x.estado === "tomado" ? "No sabemos si llegó a salir" : "No salió: " + x.error)); b.append(r); });
+      var R = resultadoMin(L);
+      if (L.length){
+        var k = h("div", "q-res"); [[R.ok, R.ok === 1 ? "enviado" : "enviados"], [R.comp, R.comp === 1 ? "compró después" : "compraron después"], [R.tot ? pesos(R.tot) : "$ 0", "en esas compras"], [R.baja + R.mal, "bajas o rebotes"]].forEach(function(x){ var c = h("div"); c.append(h("b", null, String(x[0])), h("span", null, x[1])); k.append(c); });
+        b.append(k, h("p", null, S().bzData ? "Compras hechas hasta 15 días después de recibirlo. No siempre son por el mail, pero sirve para comparar una campaña con otra." : "Las ventas todavía se están cargando: volvé a abrirlo en un ratito."));
+        L = L.slice().sort(function(a, c){ return (R.quien[c.email] || 0) - (R.quien[a.email] || 0); });
+      }
+      L.forEach(function(x){ var r = h("div", "q-det"); r.append(h("span", null, x.email), h("small", null, (R.quien[x.email] ? "Compró después · " : "") + (x.estado === "enviado" ? "Enviado " + fc(x.creado) : x.estado === "simulado" ? "Simulacro " + fc(x.creado) : x.estado === "tomado" ? "No sabemos si llegó a salir" : "No salió: " + x.error))); b.append(r); });
     }, function(){ b.textContent = "No se pudo leer. Probá de nuevo."; });
   }
 
@@ -661,12 +681,12 @@
     catalogo: { ic: "📒", nombre: "Catálogo del mes", desc: "Principio de mes, con productos destacados", d: { tipo: "catalogo", para: "todos", dia: 1, asunto: "Catálogo de {mes} · Nervo Design", preheader: "Ya está el catálogo actualizado", etiqueta: "Catálogo de {mes}", titulo: "Ya está el catálogo de {mes}", texto: "Hola {nombre}! Les dejamos el catálogo actualizado con todo lo que tenemos para este mes.", boton1: "Ver catálogo", link1: WEB, boton2: "Hacer un pedido por WhatsApp", link2: WA, recordar: "Reposición sin mínimo\nEl envío lo coordinan ustedes con su transporte\nRetiro en Córdoba: martes y jueves de 9:30 a 14 h" } },
     reposicion: { ic: "🔁", nombre: "Reposición", desc: "Para los que compraron hace un tiempo", d: { tipo: "reposicion", para: "act", dia: 25, asunto: "Cómo vienen con el stock, {nombre}?", preheader: "La reposición no tiene mínimo", etiqueta: "Reposición", titulo: "Hora de reponer?", texto: "Hola {nombre}! Si ya se les están terminando los productos, les recordamos que la reposición no tiene mínimo. Les armamos el pedido?", boton1: "Armar mi pedido", link1: WA, boton2: "Ver catálogo", link2: WEB } },
     reactivar: { ic: "🤎", nombre: "Reactivar", desc: "Para los que hace meses que no compran", d: { tipo: "reactivar", para: "dor", dia: "", asunto: "Hace rato que no nos vemos, {nombre} 🤎", preheader: "Les dejamos lo nuevo y una propuesta", etiqueta: "Los extrañamos", titulo: "Volvamos a trabajar juntos", texto: "Hola {nombre}! Hace un tiempo que no nos hacen un pedido y queríamos contarles todo lo nuevo que sumamos. Si quieren, les armamos una propuesta para volver a tener Nervo en su local.", boton1: "Ver lo nuevo", link1: WEB, boton2: "Hablemos por WhatsApp", link2: WA } },
-    oferta: { ic: "🏷", nombre: "Oferta / fecha especial", desc: "Precios tachados y un cupón", d: { tipo: "oferta", para: "todos", dia: "", asunto: "Precios especiales para su local, {nombre}", preheader: "Solo por pocos días", etiqueta: "Precios especiales", titulo: "", texto: "Hola {nombre}! Elegimos algunas lámparas con precio especial para reponer o sumar al local. Son por pocos días.", boton1: "Ver catálogo", link1: WEB, boton2: "Hacer el pedido", link2: WA } },
+    oferta: { ic: "🏷", nombre: "Oferta / fecha especial", desc: "Una promo o un cupón", d: { tipo: "oferta", para: "todos", dia: "", asunto: "Precios especiales para su local, {nombre}", preheader: "Solo por pocos días", etiqueta: "Precios especiales", titulo: "", texto: "Hola {nombre}! Elegimos algunas lámparas con precio especial para reponer o sumar al local. Son por pocos días.", boton1: "Ver catálogo", link1: WEB, boton2: "Hacer el pedido", link2: WA } },
     blanco: { ic: "📝", nombre: "En blanco", desc: "Arrancar de cero", d: { tipo: "otro", para: "todos", dia: "", asunto: "", preheader: "", etiqueta: "", titulo: "", texto: "Hola {nombre}!", boton1: "Ver catálogo", link1: WEB, boton2: "", link2: "" } }
   };
   var PLANTMIN = {
-    novedades: { ic: "✨", nombre: "Novedades del mes", desc: "Lo nuevo de la tienda, con fotos y precios", d: { tipo: "novedades", asunto: "Lo nuevo de {mes} en Nervo 🤎", preheader: "Piezas tejidas a mano para tu casa" } },
-    oferta: { ic: "🏷", nombre: "Oferta / fecha especial", desc: "Precios tachados y un cupón", d: { tipo: "oferta", asunto: "{nombre}, hay precios especiales en Nervo", preheader: "Solo por pocos días" } },
+    novedades: { ic: "✨", nombre: "Novedades del mes", desc: "Lo nuevo de la tienda, con fotos", d: { tipo: "novedades", asunto: "Lo nuevo de {mes} en Nervo 🤎", preheader: "Piezas tejidas a mano para tu casa" } },
+    oferta: { ic: "🏷", nombre: "Oferta / fecha especial", desc: "Una promo o un cupón", d: { tipo: "oferta", asunto: "{nombre}, hay precios especiales en Nervo", preheader: "Solo por pocos días" } },
     carrito: { ic: "🛒", nombre: "Carrito abandonado", desc: "Para quien dejó la compra sin terminar", d: { tipo: "carrito", auto: "carrito", asunto: "{nombre}, ¡estos productos te siguen esperando! 🛒", preheader: "¡No te los pierdas!" } },
     visita: { ic: "👀", nombre: "Miró y no compró", desc: "Le recuerda los productos que estuvo viendo", d: { tipo: "visita", auto: "visita", asunto: "{nombre}, elegir con calma también está bien 😉", preheader: "Creá tu propio refugio ✨" } },
     primera: { ic: "✨", nombre: "Primera compra", desc: "Gracias, cómo llega el pedido y su historia", d: { tipo: "primera", auto: "primera", asunto: "{nombre}, ¡gracias por confiar en nosotras! ✨", preheader: "¡Estamos felices de poder ser parte!" } },
@@ -963,17 +983,18 @@
         o.push('<tr><td class="px gp" style="padding:14px ' + (PX - 6) + 'px 0">');
         P.forEach(function(p, j){
           var l = esc(p.link || (canalDe(d) === "min" ? TIENDA : (p.id ? WEB + "/?p=" + encodeURIComponent(p.id) : "") || d.link1 || WEB));
-          var prH = !p.pm || !p.precio ? "" : '<p style="margin:4px 0 0;' + F + 'font-size:12.5px;line-height:1.3;color:' + E.tinta + '">' + (p.pm === "o" && p.antes ? '<s style="color:' + E.texto + ';opacity:.75">' + esc(p.antes) + '</s>&nbsp; <b style="color:' + E.acento + ';font-weight:600">' + esc(p.precio) + '</b>' : esc(p.precio)) + '</p>';
+          /* SIN PRECIOS en ningún mail, aunque la campaña los tenga guardados de antes */
+          var tgH = p.tag && !(p.tag === "Oferta" && p.antes) ? '<p style="margin:3px 0 0;' + F + 'font-size:9.5px;letter-spacing:2px;text-transform:uppercase;color:' + E.acento + '">' + esc(p.tag) + '</p>' : '';
           o.push('<div class="pc" style="display:inline-block;vertical-align:top;width:' + cw + '%;max-width:' + (iw + 12) + 'px;box-sizing:border-box;padding:0 6px 16px">' +
             '<a href="' + l + '"><img src="' + esc(p.foto) + '" width="' + iw + '" alt="' + esc(p.nombre) + '" style="width:100%;height:auto;display:block;background:' + E.linea + '"></a>' +
             '<p style="margin:9px 0 0;' + F + 'font-size:12.5px;line-height:1.3;font-weight:600;color:' + E.tinta + '">' + (b.num ? '<span style="font-weight:400;font-size:10px;color:' + E.texto + ';opacity:.7">' + (j < 9 ? "0" : "") + (j + 1) + '&nbsp;&nbsp;</span>' : '') + esc(p.nombre) + '</p>' +
-            (p.tag ? '<p style="margin:3px 0 0;' + F + 'font-size:9.5px;letter-spacing:2px;text-transform:uppercase;color:' + E.acento + '">' + esc(p.tag) + '</p>' : '') + prH + '</div>');
+            tgH + '</div>');
         });
         o.push('</td></tr>');
       } else if (b.t === "pedido"){ /* los productos de esa persona; en la vista previa van de ejemplo */
         var PD = ((c && c.items && c.items.length ? c.items : b.ej) || []).filter(function(p){ return p && p.nombre; }); if (!PD.length) return;
         o.push('<!--PEDIDO--><tr><td class="px" style="padding:26px ' + PX + 'px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td colspan="2" align="left" style="border-bottom:1px solid ' + E.tinta + ';padding:0 0 9px;' + F + 'font-size:10px;letter-spacing:2.2px;text-transform:uppercase;font-weight:600;color:' + E.tinta + '">' + T(b.tit) + '</td><td align="right" style="border-bottom:1px solid ' + E.tinta + ';padding:0 0 9px;' + F + 'font-size:10px;letter-spacing:1.6px;color:' + E.texto + ';white-space:nowrap">' + (d.tipo === "primera" ? "N° " + esc(c && c.pedido || "1234") : "") + '</td></tr>');
-        PD.forEach(function(p){ if (d.tipo === "opinion" || d.tipo === "seguimiento") p = Object.assign({}, p, { precio: "" });
+        PD.forEach(function(p){ p = Object.assign({}, p, { precio: "" });
           var vi = d.tipo === "visita", A = vi ? '<a href="' + esc(p.link || TIENDA) + '" style="color:' + E.tinta + ';text-decoration:none">' : "", Z = vi ? "</a>" : "";
           o.push('<!--ITEM--><tr><td width="92" valign="middle" style="width:92px;padding:14px 0;border-bottom:1px solid ' + E.linea + '">' + A + '<img src="' + esc(p.foto) + '" width="76" height="92" alt="' + esc(p.nombre) + '" style="width:76px;height:92px;object-fit:cover;display:block;background:' + E.linea + '">' + Z + '</td><td valign="middle" style="padding:14px 8px 14px 0;border-bottom:1px solid ' + E.linea + ';' + F + 'font-size:15px;line-height:1.35;font-weight:400;color:' + E.tinta + '">' + A + esc(p.nombre) + '<br><span style="font-size:12.5px;color:' + E.texto + (vi ? ';text-decoration:underline' : '') + '">' + (vi ? "Ver producto" : p.cantTxt || (+p.cant || 1) + ((+p.cant || 1) === 1 ? ' unidad' : ' unidades')) + '</span>' + Z + '</td><td align="right" valign="middle" style="padding:14px 0;border-bottom:1px solid ' + E.linea + ';' + F + 'font-size:14px;color:' + E.tinta + ';white-space:nowrap">' + esc(p.precio || "") + (p.precio && +p.cant > 1 ? ' <span style="font-size:11.5px;color:' + E.texto + '">c/u</span>' : '') + '</td></tr><!--/ITEM-->');
         });
@@ -1044,16 +1065,35 @@
   /* catálogo completo del tablero (con todas las fotos de cada lámpara) */
   var CAT2 = null;
   var CAT3 = null;
-  function catMin(){
-    if (CAT3) return Promise.resolve(CAT3);
-    return fetch(CATMIN + "?t=" + Date.now()).then(function(r){ return r.json(); }).then(function(j){
-      CAT3 = (j && j.p || []).map(function(p){
-        var g = (p.fotos || []).map(function(u){ return u + "-640-0.webp"; });
-        return { id: p.id, nombre: p.nombre, fotos: g, foto: g[0] || "", tag: p.antes ? "Oferta" : "", precio: (p.desde ? "Desde " : "") + (p.precio || ""), antes: p.antes || "", link: p.link || TIENDA, stock: p.stock };
-      }).filter(function(p){ return p.foto; });
-      CAT3.fecha = j && j.f; if (!CAT3.length){ CAT3 = null; return []; } return CAT3;
-    }).catch(function(){ return []; });
+  function filaMin(p, vivo){
+    var g = (p.fotos || []).map(function(u){ return u + "-640-0.webp"; }), a = vivo ? p.antes || "" : "";
+    return { id: String(p.id), nombre: p.nombre, fotos: g, foto: g[0] || "", tag: a ? "Oferta" : "", precio: vivo && p.precio ? (p.desde ? "Desde " : "") + p.precio : "", antes: a, link: p.link || TIENDA, stock: p.stock };
   }
+  function tiendaHoy(ids){ /* productos como están ahora en la tienda; sin ids, todos */
+    return SB().functions.invoke("automaticos", { body: ids ? { accion: "catalogo", ids: ids } : { accion: "catalogo" } }).then(function(r){
+      var x = r.data || {}; if (r.error || x.modo !== "listo" || !Array.isArray(x.p)) throw new Error("sin tienda");
+      return x.p.map(function(p){ return filaMin(p, true); });
+    });
+  }
+  function catMin(){
+    if (CAT3 && Date.now() - CAT3.t < 3e5) return Promise.resolve(CAT3);
+    return tiendaHoy().then(function(L){ L = L.filter(function(p){ return p.foto; }); if (!L.length) throw new Error("vacío"); L.t = Date.now(); return CAT3 = L; }).catch(function(){
+      return fetch(CATMIN).then(function(r){ return r.json(); }).then(function(j){ return (j && j.p || []).map(function(p){ return filaMin(p, false); }).filter(function(p){ return p.foto; }); }).catch(function(){ return []; });
+    });
+  }
+  function sacaPrecio(p){ if (!p) return; if (p.tag === "Oferta" && p.antes) p.tag = ""; delete p.precio; delete p.antes; delete p.pm; delete p.mano; }
+  /* mira en la tienda que lo elegido siga a la venta. Si no contesta, no frena nada */
+  function preciosDeHoy(d){
+    var I = [], R = { cambio: 0, sin: [] };
+    if (canalDe(d) !== "min") return Promise.resolve(R);
+    visibles(d.bloques || []).forEach(function(b){ if (b.t === "productos") (b.items || []).forEach(function(p){ if (p && /^\d+$/.test(p.id || "")) I.push(p); }); });
+    if (!I.length) return Promise.resolve(R);
+    return tiendaHoy(I.map(function(p){ return p.id; }).filter(function(x, i, L){ return L.indexOf(x) === i; })).then(function(L){
+      I.forEach(function(p){ var q = L.filter(function(x){ return x.id === p.id; })[0]; if (!q || q.stock === 0) R.sin.push(p.nombre); });
+      return R;
+    }, function(){ return R; });
+  }
+  function sinStock(R){ return R.sin.length ? "Ojo: " + R.sin.join(", ") + (R.sin.length > 1 ? " no están" : " no está") + " a la venta ahora en la tienda." : ""; }
   function catalogo2(){
     if (ED_CANAL === "min") return catMin();
     if (CAT2) return Promise.resolve(CAT2);
@@ -1072,7 +1112,7 @@
   }
   function itemDe(p){
     var o = { id: p.id, nombre: p.nombre, foto: p.foto, tag: p.tag || "", link: "" };
-    if (ED_CANAL === "min"){ o.link = p.link || ""; o.precio = p.precio || ""; o.antes = p.antes || ""; o.pm = p.antes ? "o" : (p.precio ? "p" : ""); o.tag = p.antes ? "Oferta" : ""; }
+    if (ED_CANAL === "min"){ o.link = p.link || ""; o.tag = ""; }
     return o;
   }
   function porDefecto(L, tipo){
@@ -1325,13 +1365,8 @@
             var mid = h("div"), nmI = h("input"); nmI.type = "text"; nmI.value = p.nombre || ""; nmI.oninput = function(){ p.nombre = nmI.value; cambio(); };
             var tg = h("input"); tg.type = "text"; tg.placeholder = "Etiqueta (Nuevo, Best seller…)"; tg.value = p.tag || ""; tg.oninput = function(){ p.tag = tg.value; cambio(); };
             var fb = btn("q-mini", "Cambiar foto", function(){ elegirFoto(function(u){ p.foto = u; pp2(); cambio(); }, p.id); });
-            var pm = h("select"); [["", "Sin precio"], ["p", "Precio"], ["o", "Oferta (precio tachado)"]].forEach(function(o){ var op = h("option", null, o[1]); op.value = o[0]; if ((p.pm || "") === o[0]) op.selected = true; pm.append(op); });
-            var pr1 = h("input"); pr1.type = "text"; pr1.placeholder = "Precio (ej: $ 45.900)"; pr1.value = p.precio || ""; pr1.oninput = function(){ p.precio = pr1.value; cambio(); };
-            var pr0 = h("input"); pr0.type = "text"; pr0.placeholder = "Precio de antes (tachado)"; pr0.value = p.antes || ""; pr0.oninput = function(){ p.antes = pr0.value; cambio(); };
-            function verPr(){ pr1.style.display = p.pm ? "" : "none"; pr0.style.display = p.pm === "o" ? "" : "none"; }
-            pm.onchange = function(){ p.pm = pm.value; verPr(); cambio(); }; verPr();
             var lk = h("input"); lk.type = "url"; lk.placeholder = "Link (vacío = la ficha de este producto)"; lk.value = p.link || ""; lk.oninput = function(){ p.link = lk.value.trim(); cambio(); };
-            mid.append(nmI, tg, pm, pr0, pr1, lk, fb);
+            mid.append(nmI, tg, lk, fb);
             var mv = h("div", "q-ba");
             mv.append(btn("", "↑", function(){ if (!j) return; b.items.splice(j - 1, 0, b.items.splice(j, 1)[0]); pp2(); cambio(); }),
               btn("", "↓", function(){ if (j >= b.items.length - 1) return; b.items.splice(j + 1, 0, b.items.splice(j, 1)[0]); pp2(); cambio(); }),
@@ -1345,14 +1380,11 @@
         var r2 = h("div", "q-pc"); r2.append(btn("", "+ Sumar lámpara", function(){
           elegirProd2(function(p){ b.items.push(itemDe(p)); pp2(); pintarB(); cambio(); });
         }));
-        if (ED_CANAL === "min") r2.append(btn("", "Traer precios de la tienda", function(){
-          catMin().then(function(L){ var n = 0; b.items.forEach(function(p){ var q = L.filter(function(x){ return x.id === p.id; })[0]; if (!q) return; p.precio = q.precio; p.antes = q.antes; p.pm = q.antes ? "o" : (q.precio ? "p" : p.pm); p.link = p.link || q.link; n++; }); pp2(); cambio(); toast(n ? "Precios actualizados" : "No encontré estos productos en la tienda"); });
-        }));
-        bd.append(r2, sw, h("p", "q-hint", ED_CANAL === "min" ? "Cada producto lleva a su página en la tienda. Tocá la foto para elegir otra. Precio: elegí sin precio, precio o tachado." : "Tocá la foto para elegir otra de esa lámpara. En la compu salen 4 por fila y en el celu 2."));
+        bd.append(r2, sw, h("p", "q-hint", ED_CANAL === "min" ? "Cada producto lleva a su página en la tienda. Tocá la foto para elegir otra. Los mails salen sin precios." : "Tocá la foto para elegir otra de esa lámpara. En la compu salen 4 por fila y en el celu 2."));
       } else if (b.t === "guia"){
         bd.append(txt("Título", b, "tit", false), h("p", "q-hint", "El código y el transporte se completan solos con los de cada persona. Lo que ves ahora es un ejemplo."));
       } else if (b.t === "pedido"){
-        bd.append(txt("Título", b, "tit", false), h("p", "q-hint", d.tipo === "visita" ? "Acá van hasta 3 productos que miró cada persona, con su precio y el link. Lo que ves ahora es un ejemplo." : "Acá van la foto, el nombre, la cantidad y el precio de lo que eligió cada persona. Lo que ves ahora es un ejemplo."));
+        bd.append(txt("Título", b, "tit", false), h("p", "q-hint", d.tipo === "visita" ? "Acá van hasta 3 productos que miró cada persona, con el link. Lo que ves ahora es un ejemplo." : "Acá van la foto, el nombre y la cantidad de lo que eligió cada persona. Lo que ves ahora es un ejemplo."));
       } else if (b.t === "espacio"){
         var l2 = h("label", null, "Alto: " + (b.alto || 24) + " px"), rg2 = h("input"); rg2.type = "range"; rg2.min = 4; rg2.max = 120; rg2.step = 4; rg2.value = b.alto || 24;
         rg2.oninput = function(){ b.alto = +rg2.value; l2.firstChild.textContent = "Alto: " + rg2.value + " px"; cambio(); }; l2.append(rg2); bd.append(l2);
@@ -1375,7 +1407,7 @@
           g.innerHTML = ""; var qq = N(q.value);
           L.filter(function(p){ return !qq || N(p.nombre).indexOf(qq) >= 0; }).forEach(function(p){
             var b = btn("", null, function(){ P.p.remove(); listo(p); }), im = h("img"); im.src = p.foto; im.loading = "lazy";
-            b.append(im, h("span", null, p.nombre + (p.tag ? " · " + p.tag : "") + (p.precio ? " · " + p.precio : ""))); g.append(b);
+            b.append(im, h("span", null, p.nombre + (p.tag ? " · " + p.tag : ""))); g.append(b);
           });
         }
         q.oninput = lleno; lleno();
@@ -1701,7 +1733,7 @@
   function prendido(row){ var a = AUT && AUT[row.datos.auto]; return !!(a && a.encendido && a.campana === row.id); }
   function plantillaAuto(d){
     var x = clon(d); x.bajaLink = "{{BAJA}}";
-    x.bloques.forEach(function(b){ if (b.t === "productos") (b.items || []).forEach(function(p){ if (p.tag === "Oferta") p.tag = ""; if (p.pm && /^\d+$/.test(p.id || "")){ p.pm = "p"; p.antes = ""; p.precio = "ZZP" + p.id + "ZZ"; } }); });
+    x.bloques.forEach(function(b){ if (b.t === "productos") (b.items || []).forEach(sacaPrecio); });
     var base = { items: [{ nombre: "ZZPRODZZ", foto: "ZZFOTOZZ", precio: "ZZPRECIOZZ", cantTxt: "ZZCANTZZ", link: "ZZLINKZZ" }], pedido: "ZZPEDIDOZZ", carrito: "ZZCARRITOZZ", lista: "ZZLISTAZZ", guia: "ZZGUIAZZ", transporte: "ZZTRANSPORTEZZ", seguir: "ZZSEGUIRZZ" };
     function una(n){ var c = Object.assign({ nombre: "", cont: n }, base), z = function(s){ return s.split("Zznombrezz").join("ZZNOMBREZZ"); }; return { asunto: z(mayus(reemplazar(x.asunto, c))), html: z(mailHTML(x, c)), texto: z(mailTexto(x, c)) }; }
     function mayus(s){ return s.replace(/^([¡¿]?)([a-záéíóúñ])/, function(_, a, l){ return a + l.toUpperCase(); }); }
@@ -1838,9 +1870,14 @@
     // 3. diseño por bloques
     if (!d.tipo) d.tipo = tipoDe(row);
     if (!d.bloques || !d.bloques.length){ d.bloques = predet(d); d.estilo = d.estilo || clon(EST0); setTimeout(cambio, 0); }
-    modernizar(d);
+    modernizar(d); d.bloques.forEach(function(b){ if (b.t === "productos") (b.items || []).forEach(sacaPrecio); });
     var revisar = function(){}, cambio0 = cambio; cambio = function(){ cambio0(); revisar(); };
     editorBloques(ef, d, cambio, sec);
+    if (ES_MIN) preciosDeHoy(d).then(function(R){
+      if (!R.cambio || !E.isConnected || MANDANDO) return;
+      d.bloques.forEach(function(b){ if (b.t === "productos" && b._pintar) b._pintar(); });
+      if (d.auto || progVivo(row)) refrescar(); else { cambio(); toast("Precios actualizados con los de la tienda"); }
+    }, function(e){ if (E.isConnected) toast(e.message); });
     // antes de enviar: que no caiga en spam
     var sx = sec("6 · Antes de enviar"), chk = h("div", "q-chk"); sx.append(chk);
     revisar = function(){
@@ -1899,9 +1936,8 @@
       d.productos.forEach(function(p, ix){
         var r = h("div", "q-pi"), im = h("img"); im.src = p.foto;
         var mid = h("div"); mid.append(h("b", null, p.nombre));
-        var pr = h("input"); pr.type = "text"; pr.placeholder = "Precio (opcional)"; pr.value = p.precio || ""; pr.oninput = function(){ p.precio = pr.value; cambio(); };
         var lk = h("input"); lk.type = "url"; lk.placeholder = "Link (si lo dejás vacío, va al catálogo)"; lk.value = p.link || ""; lk.oninput = function(){ p.link = lk.value.trim(); cambio(); };
-        mid.append(pr, lk);
+        mid.append(lk);
         r.append(im, mid, btn("q-rm", "×", function(){ d.productos.splice(ix, 1); pintarProd(); cambio(); })); pl.append(r);
       });
     }
