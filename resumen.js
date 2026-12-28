@@ -37,6 +37,9 @@
   function mejoras(D){
     var T = D.T, L = [];
     function va(peso, t, x, q, tarea){ L.push({ peso: peso, t: t, x: x, q: q, tarea: tarea }); }
+    var nc = D.cer[D.cer.length - 1].m, pa = res(D.y - 1, 1), p1 = 0, p0 = 0; if (pa && pa.ventas) for (var i = 1; i <= nc; i++){ p1 += res(D.y, i).tot; p0 += res(D.y - 1, i).tot; }
+    var u1 = p0 ? enUsd(D.y, "tot", nc) : null, u0 = p0 ? enUsd(D.y - 1, "tot", nc) : null;
+    if (u1 && u0 && p1 > p0 && u1 < u0 * .99) va(95, "Vendimos " + pct(p1 - p0, p0) + "% más en pesos, pero " + pct(u0 - u1, u0) + "% menos en dólares", "El dólar subió más rápido que lo vendido" + (nc < 12 ? ", de enero a " + MESL[nc - 1] : "") + ".", "Revisar los precios cada vez que sube el dólar y mirar las ventas también en dólares.", "Revisar precios según el dólar oficial");
     var neg = D.cer.filter(function(x){ return x.r.fi.length && x.r.res < 0; });
     var may = Object.keys(T.grp).sort(function(a, b){ return T.grp[b] - T.grp[a]; })[0];
     if (neg.length >= 2 && may) va(100, neg.length + " de " + D.cer.length + " meses cerraron en rojo", "Se gastó más de lo que quedó de las ventas. Lo que más pesa: " + may.toLowerCase() + ", " + pct(T.grp[may], T.gas) + "% del gasto.", "Poner un tope de gastos por mes según lo vendido el mes anterior.", "Definir el tope de gastos mensual para " + (D.y + 1));
@@ -74,7 +77,8 @@
       var top = x.r.top.filter(function(z){ return !esKit(z); })[0], L = [[x.r.ventas + " ventas", x.a ? "En " + (D.y - 1) + ": " + x.a.ventas : ""]];
       if (x.a && x.a.tot && D.ab && x.m === 12) L.push(["Diciembre de " + (D.y - 1) + ", completo", plata(x.a.tot)]); else if (x.a && x.a.tot) L.push([Math.abs(pct(x.r.tot - x.a.tot, x.a.tot)) + "% " + (x.r.tot >= x.a.tot ? "más" : "menos") + " que " + MESL[x.m - 1] + " de " + (D.y - 1), plata(x.a.tot)]);
       if (top) L.push(["Lo más vendido: " + top.p, top.q + " u."]);
-      if (x.r.fi.length) L.push(["Gastos del mes", plata(x.r.gas)], ["Lo que quedó", plata(x.r.res)]);
+      var du = dol() && dol().mes(D.y, x.m); if (du) L.push(["En dólares", dol().fmt(x.r.tot / du)], ["Dólar oficial promedio", plata(du)]);
+      if (x.r.fi.length) L.push(["Gastos del mes", plata(x.r.gas)], ["Lo que quedó", plata(x.r.res) + (du ? " · " + dol().fmt(x.r.res / du) : "")]);
       L.forEach(function(z){ var r = h("div", "li"); r.append(h("span", null, z[0]), h("b", null, z[1])); det.append(r); });
     }
     for (var i = 1; i <= 12; i++) (function(m){
@@ -107,6 +111,16 @@
     var c = h("div", "ca"); G.forEach(function(k){ c.append(barra(k, T.grp[k], T.grp[G[0]], plata(T.grp[k]))); }); s.append(c);
     var q = h("div", "ca cu"); [["Vendido", T.tot], ["Comisiones", -T.com], ["Gastos y sueldos", -T.gas], ["Quedó", T.res]].forEach(function(x, i){ var r = h("div", "li" + (i === 3 ? " to" : "")); r.append(h("span", null, x[0]), h("b", null, plata(x[1]))); q.append(r); }); s.append(q); if (D.ab) s.append(h("p", "no", "Diciembre todavía no cerró: puede faltar cargar gastos y sueldos."));
   }
+  function dol(){ return window.__nvDolar; }
+  function enUsd(y, k, n, m){ return dol() ? dol().usd(res, y, m || 0, k, n) : null; }
+  function pDolar(s, D){
+    var O = dol(), v = enUsd(D.y, "tot", D.n); if (v == null || !v) return false; var T = D.T, a = D.comp && D.comp.tot ? enUsd(D.y - 1, "tot", D.n) : null, F = O.fmt;
+    titulo(s, "En dólares vendimos " + F(v), (a ? Math.abs(pct(v - a, a)) + "% " + (v >= a ? "más" : "menos") + " que en " + (D.ab ? "todo " + (D.y - 1) : D.n === 12 ? D.y - 1 : "los mismos meses de " + (D.y - 1)) + ". " : "") + "Cada mes está pasado a su dólar oficial promedio.");
+    if (T.fi.length){ var q = h("div", "ca cu"); [["Vendido", v], ["Comisiones", -enUsd(D.y, "com", D.n)], ["Gastos y sueldos", -enUsd(D.y, "gas", D.n)], ["Quedó", enUsd(D.y, "res", D.n)]].forEach(function(x, i){ var r = h("div", "li" + (i === 3 ? " to" : "")); r.append(h("span", null, x[0]), h("b", null, F(x[1]))); q.append(r); }); s.append(q); }
+    var c = h("div", "ca dt"), t = h("table"), th = h("tr"), N = function(z){ z = Math.round(z); return (z < 0 ? "−" : "") + Math.abs(z).toLocaleString("es-AR"); }; ["Mes", "Dólar", "Vendido US$", "Quedó US$"].forEach(function(x){ th.append(h("th", null, x)); }); t.append(th);
+    D.M.forEach(function(x){ var d = O.mes(D.y, x.m), r = h("tr"); if (!d) return; r.append(h("td", null, cap(MESL[x.m - 1])), h("td", null, plata(d)), h("td", null, N(x.r.tot / d)), h("td", x.r.res < 0 && x.r.fi.length ? "ne" : null, x.r.fi.length ? N(x.r.res / d) : "—")); t.append(r); });
+    c.append(t); s.append(c, h("p", "no", "Dólar oficial minorista, precio de venta, según el Banco Central." + (D.ab ? " Diciembre va con el promedio hasta hoy." : "")));
+  }
   function pMejorar(s, D){
     var L = mejoras(D); if (!L.length) return false;
     titulo(s, "Para mejorar en " + (D.y + 1), "Sale de nuestros propios números. Lo que quieras hacer, pasalo a tareas.");
@@ -116,7 +130,7 @@
       s.append(c);
     });
   }
-  var PG = [pTotal, pMeses, pProductos, pClientes, pPlata, pMejorar];
+  var PG = [pTotal, pMeses, pProductos, pClientes, pPlata, pDolar, pMejorar];
 
   /* ---------- pantalla ---------- */
   var CSS = ":host{all:initial}*{box-sizing:border-box;margin:0}" +
@@ -133,6 +147,7 @@
     ".eg{display:flex;gap:4px;background:var(--su);border-radius:12px;padding:4px;align-self:flex-start;max-width:100%}.eg button{min-height:40px;padding:0 16px;border-radius:9px;font-size:15px;color:var(--fo)}.eg .on{background:var(--f);color:#fff}" +
     ".me{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:190px}.me button{display:flex;flex-direction:column;gap:6px;padding:0;height:100%;border-radius:8px}.co{flex:1;display:flex;align-items:flex-end;width:100%;min-height:0}.co i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:#D9A3B4}.mj .co i{background:var(--f)}.pe .co i{background:#8A776C}.me small{font-size:13px;line-height:24px;width:100%;text-align:center;border-radius:6px;color:var(--mu)}.me [aria-pressed=true] small{background:var(--in);color:#fff}.me .va{cursor:default}.va small{opacity:.45}" +
     ".mt{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}.mt b{font-size:20px}.li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 0;font-size:15px;border-top:1px solid #F1E4E6}.cu .li:first-child{border-top:0;padding-top:0}.li span{color:var(--mu);min-width:0}.to{padding-bottom:0}.to span{color:var(--in);font-weight:500}.to b{font-size:20px}" +
+    ".dt{overflow:hidden}.dt table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}.dt th{font-weight:400;font-size:13px;color:var(--mu);text-align:right;padding:0 0 8px;vertical-align:bottom;line-height:1.25}.dt td{text-align:right;padding:8px 0;border-top:1px solid #F1E4E6;white-space:nowrap}.dt th:first-child,.dt td:first-child{text-align:left}.dt td:first-child{color:var(--mu)}.dt th+th,.dt td+td{padding-left:10px}.dt .ne{color:#A3242F}" +
     ".mo p{font-size:15px;color:var(--mu);margin-top:4px}.mo .qh{color:var(--in);margin-top:8px}.ta{margin-top:12px;min-height:44px;padding:0 16px;border-radius:10px;background:var(--su);color:var(--fo);font-size:15px;font-weight:500}.ta.ok{background:#E3ECDD;color:#36522C;cursor:default}" +
     ".ft{flex:none;width:100%;max-width:760px;margin:0 auto;padding:10px 20px calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:10px}.ft button{min-height:48px;border-radius:12px;padding:0 20px;font-weight:500}.at{background:var(--su);color:var(--fo)}.si{flex:1;background:var(--f);color:#fff}.o .si{background:#fff;color:var(--fo)}" +
     "@media(min-width:760px){.pg{padding-top:26px;gap:18px}h2{font-size:34px}.ds{grid-template-columns:repeat(4,auto);justify-content:space-between}.me{height:240px;gap:8px}.ft{justify-content:flex-end}.si{flex:none;min-width:180px}}";
@@ -149,6 +164,7 @@
     var f = h("div", "f"); f.setAttribute("role", "dialog"); f.setAttribute("aria-modal", "true"); f.setAttribute("aria-label", "Resumen de " + D.y);
     var hd = h("div", "hd"), pr = h("div", "pr"), hr = h("div", "hr"), x = h("button", "x"), sc = h("div", "sc"), ft = h("div", "ft"), at = h("button", "at", "Volver"), si = h("button", "si");
     x.type = at.type = si.type = "button"; x.setAttribute("aria-label", "Cerrar"); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'; x.onclick = cerrar;
+    if (dol()) dol().traer(function(){ if (U && U.pg[P] === pDolar) ir(P); });
     var pg = PG.filter(function(k){ return k(h("div"), D) !== false; });
     pg.forEach(function(k, i){ var b = h("button"); b.type = "button"; b.setAttribute("aria-label", "Parte " + (i + 1) + " de " + pg.length); b.append(h("i")); b.onclick = function(){ ir(i); }; pr.append(b); });
     hr.append(logo(), x); hd.append(pr, hr); ft.append(at, si); f.append(hd, sc, ft); R.append(st, f);

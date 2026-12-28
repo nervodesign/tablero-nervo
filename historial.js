@@ -267,6 +267,7 @@
     "#nhist .nh-g{gap:12px;margin-bottom:12px}#nhist .nh-g.a{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}#nhist .nh-g.c{grid-template-columns:repeat(3,minmax(0,1fr))}#nhist .nh-ct h3{font-size:18px}#nhist .nh-ct span{font-size:13px}",
     "#nhist .nh-f{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px}#nhist .nh-ct+.nh-f{border-top:0}#nhist .nh-f>span{min-width:0;overflow-wrap:anywhere}#nhist .nh-f small{display:block;color:var(--mut);font-size:13px}#nhist .nh-f>b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}",
     "#nhist button:focus-visible,#nhist select:focus-visible,#nhist input:focus-visible{outline:2px solid var(--rosa);outline-offset:2px}",
+    "#nhist .nh-do{margin:14px 0}#nhist .nh-dg{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}#nhist .nh-dg div{padding:8px 4px;text-align:center;border-radius:var(--nh-dr,8px)}#nhist .nh-dg span{display:block;font-size:13px;color:var(--mut)}#nhist .nh-dg b{display:block;font-size:15px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}#nhist .nh-dg .on{background:#F9DCE4}#nhist .nh-dg .on span,#nhist .nh-dg .on b{color:#8E2447}@media (max-width:1100px){#nhist .nh-dg{grid-template-columns:repeat(6,minmax(0,1fr))}}@media (max-width:760px){#nhist .nh-dg{grid-template-columns:repeat(4,minmax(0,1fr))}}",
     "@media (max-width:1100px){#nhist .nh-g.a{grid-template-columns:1fr}#nhist .nh-g.c{grid-template-columns:1fr 1fr}}@media (max-width:760px){#nhist .nh-g.c{grid-template-columns:1fr}#nhist .nh-k{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#nhist .nh-kv{font-size:20px}#nhist .nh-cmp{font-size:12.5px}#nhist .nh-kt{padding:14px}#nhist .nh-fil .nh-sel{display:none}#nhist .nh-yrs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}#nhist .nh-yrs .nh-pill{padding:8px 2px}#nhist select,#nhist .nh-q{font-size:16px;min-height:44px}}"
   ].join("");
   function estilos(){ if (document.getElementById("nh-css")) return; var s = h("style"); s.id = "nh-css"; s.textContent = CSS; document.head.append(s); }
@@ -417,6 +418,7 @@
     Ms.forEach(function(m){ var r = RM[m]; var o = h("option", null, cap(MESL[m - 1]) + (r && r.tot ? " · " + corta(r.tot) : "")); o.value = m; if (V.m === m) o.selected = true; sm.append(o); });
     sy.onchange = function(){ V.y = +sy.value; V.m = 0; pintar(); }; sm.onchange = function(){ V.m = +sm.value; pintar(); };
     sel.append(sy, sm); fil.append(yrs, ms, sel); W.append(fil);
+    var DO = window.__nvDolar; if (DO) DO.traer(pintar);
     if (!V.m && window.__nvResumen){ var TJ = window.__nvResumen.tarjeta(y); if (TJ) W.append(TJ); }
     /* números */
     var R = V.m ? RM[V.m] : RA, CO = [];
@@ -429,14 +431,16 @@
       var ult = Ms[Ms.length - 1], entero = ult === 12; CO.push({ n: entero ? String(y - 1) : "enero a " + MESL[ult - 1] + " de " + (y - 1), r: resumen(y - 1, 1).ventas ? resumen(y - 1, 0, entero ? 0 : ult) : null });
     }
     CO = CO.filter(function(c){ return c.r; });
+    /* lo mismo en dólares: cada mes con su dólar oficial promedio */
+    var enD = function(k){ var u = DO && R[k] ? DO.usd(resumen, y, V.m, k, Ms[Ms.length - 1]) : null; return u == null ? [] : [h("b", null, DO.fmt(u))]; };
     /* k: qué se compara · malo: subir no es bueno */
     var comp = function(k, malo){ return CO.map(function(c){ var p = c.r[k], a = R[k]; if (!p || (k === "gas" ? !c.r.fi.length : !c.r.ventas)) return null; var d = Math.round((a - p) / Math.abs(p) * 100), x = h("span"); if (d > 300){ x.textContent = c.n.charAt(0).toUpperCase() + c.n.slice(1) + ": " + (p > 9999 ? plata(p) : p); return x; } x.append(h("b", d === 0 || malo ? null : d > 0 ? "up" : "dn", d === 0 ? "Igual" : (d > 0 ? "▲ " : "▼ ") + Math.abs(d) + "%"), document.createTextNode((d === 0 ? " que " : " contra ") + c.n)); return x; }).filter(Boolean); };
     var txt = function(t){ return h("span", null, t); };
     var masG = Object.keys(R.grp).sort(function(a, b){ return R.grp[b] - R.grp[a]; })[0];
     var K = [
-      ["Vendido", plata(R.tot), comp("tot").concat(R.tot ? [txt("Minorista " + corta(R.fac) + " · mayorista " + corta(R.mayT))] : [])],
-      ["Gastos", plata(R.gas), comp("gas", 1).concat(masG && R.gas > 0 ? [txt("Lo que más pesa: " + masG.toLowerCase() + ", " + Math.round(R.grp[masG] / R.gas * 100) + "%")] : [])],
-      ["Resultado", plata(R.res), CO.filter(function(c){ return c.r.ventas && c.r.fi.length; }).map(function(c){ return txt(c.n.charAt(0).toUpperCase() + c.n.slice(1) + ": " + plata(c.r.res)); }).concat([txt("Con sueldos y comisiones ya restados")])],
+      ["Vendido", plata(R.tot), enD("tot").concat(comp("tot")).concat(R.tot ? [txt("Minorista " + corta(R.fac) + " · mayorista " + corta(R.mayT))] : [])],
+      ["Gastos", plata(R.gas), enD("gas").concat(comp("gas", 1)).concat(masG && R.gas > 0 ? [txt("Lo que más pesa: " + masG.toLowerCase() + ", " + Math.round(R.grp[masG] / R.gas * 100) + "%")] : [])],
+      ["Resultado", plata(R.res), (R.fi.length ? enD("res") : []).concat(CO.filter(function(c){ return c.r.ventas && c.r.fi.length; }).map(function(c){ return txt(c.n.charAt(0).toUpperCase() + c.n.slice(1) + ": " + plata(c.r.res)); }).concat([txt("Con sueldos y comisiones ya restados")]))],
       ["Ventas", R.ventas.toLocaleString("es-AR"), comp("ventas").concat([txt(R.mi.length + " minoristas · " + R.ma.length + " mayoristas")])],
       ["Ticket minorista", R.ticket ? plata(R.ticket) : "—", comp("ticket").concat(R.unidades ? [txt(R.unidades.toLocaleString("es-AR") + " unidades vendidas")] : [])],
       ["Clientes", R.clientes.toLocaleString("es-AR"), comp("clientes").concat(R.nuevos == null ? [] : y === D.anios[0] ? [txt("El registro empieza este año")] : [txt(R.nuevos.toLocaleString("es-AR") + (R.nuevos === 1 ? " nuevo · " : " nuevos · ") + R.vuelven + (R.vuelven === 1 ? " ya había comprado" : " ya habían comprado"))])]
@@ -444,6 +448,11 @@
     var kp = h("div", "nh-k");
     K.forEach(function(k){ var c = h("div", "nh-card nh-kt"), cm = h("div", "nh-cmp"); k[2].forEach(function(x){ cm.append(x); }); c.append(h("div", "nh-kl", k[0]), h("div", "nh-kv", k[1]), cm); kp.append(c); });
     W.append(kp);
+    if (DO && DO.mes(y, 1)){
+      var cd = h("div", "nh-card nh-do"), c0 = h("div", "nh-ct"), gd = h("div", "nh-dg"); c0.append(h("h3", null, "dólar oficial promedio"), h("span", null, "Banco Central")); cd.append(c0, gd);
+      for (var q = 1; q <= 12; q++){ var dv = DO.mes(y, q), dc = h("div", V.m === q ? "on" : ""); dc.append(h("span", null, MES[q - 1]), h("b", null, dv ? plata(dv) : "—")); gd.append(dc); }
+      W.append(cd);
+    }
     /* gráfico + lo más vendido */
     var g1 = h("div", "nh-g a"), cb = h("div", "nh-card"), ct = h("div", "nh-ct"), C = tema();
     var lg = h("div", "nh-lg"); (D.anios.indexOf(y - 1) >= 0 ? [[String(y), C.ro], [String(y - 1), C.ant]] : [[String(y), C.ro]]).forEach(function(z){ var s = h("span"), ii = h("i"); ii.style.background = z[1]; s.append(ii, document.createTextNode(z[0])); lg.append(s); });
