@@ -4,7 +4,7 @@ self.addEventListener("activate", function(e){ e.waitUntil(self.clients.claim())
 self.addEventListener("push", function(e){
   var d = {};
   try { d = e.data.json(); } catch (_) { d = { title: "Nervo Design", body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Nervo Design", { body: d.body || "", tag: d.tag || undefined, icon: "img/icon-192.png", badge: "img/icon-192.png", data: { url: d.url || "./" } }));
+  e.waitUntil(self.registration.showNotification(d.title || "Nervo Design", { body: d.body || "", tag: d.tag || undefined, icon: "img/icon-n-192.png", badge: "img/icon-n-192.png", data: { url: d.url || "./" } }));
 });
 self.addEventListener("notificationclick", function(e){
   e.notification.close();

@@ -14,7 +14,15 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   var GRUPOS_FIN = { "1": "1.0 INGRESOS", "2": "2.0 MANO DE OBRA", "3": "3.0 PRODUCCIÓN E INSUMOS", "4": "4.0 LOGÍSTICA Y ENVÍOS", "5": "5.0 GASTOS FIJOS", "6": "6.0 GASTOS VARIABLES OPERATIVOS", "7": "7.0 MOVIMIENTOS FINANCIEROS" };
   function catLimpia(c){ c = String(c || "").trim(); if (!c) return null; var k = c.split(" ")[0]; return CATS.find(function(x){ return x === c; }) || CATS.find(function(x){ return x.split(" ")[0] === k; }) || null; }
   function catCorta(c){ return String(c || "").replace(/^\d+\.\d+\s*/, ""); }
-  function esBorradorVenta(r){ return r.tipo === "venta" && !/^venta:/.test(r.msg_id || ""); }
+  /* "/venta mayorista …" o "/nueva venta … a Fulana cliente mayorista": es mayorista aunque empiece con /venta */
+  window.__nvEsTextoMay = function(t){ var l = String(t || "").split("\n")[0]; return /^\s*\/?\s*(?:nueva\s+)?venta\b.*\bmayorista\b/i.test(l) && !/presup|prepus|ppto/i.test(l); };
+  function esBorradorVenta(r){ if (/^venta:/.test(r.msg_id || "")) return false; return r.tipo === "venta" || esPedidoMay(r); }
+  /* un mayorista escrito en el chat con su pedido se revisa como venta y pasa a Mayoristas. Sin pedido (solo plata) sigue como movimiento. Lo que ya se aprobó como plata no se mueve */
+  function esPedidoMay(r){
+    if (r.tipo !== "mayorista" || (r.cargado && !/^base_may/.test(r.cargado)) || (r.estado === "aprobado" && !r.cargado)) return false;
+    if (r.cliente && r.cliente.presu) return true;
+    var L = window.__nvLector; if (!L || !L.leerMay) return false; if (r.__mt !== r.texto){ r.__mt = r.texto; r.__mp = !!L.leerMay(r.texto).pedido; } return r.__mp;
+  }
   var ROWS = [], SOY = null, LISTO = false, ENCURSO = {}, FILTRO = "pend", RECIEN = {}, COLAP = { ventas: true, plata: true }; /* siempre arranca contraído: se ve cuántos hay y se abre a mano */
   function h(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function plata(n){ n = Number(n) || 0; return "$" + Math.round(n).toLocaleString("es-AR"); }
@@ -934,7 +942,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     });
     return sw;
   }
-  function tipoVentaDe(it){ var c = (it.mov && it.mov.cliente) || {}; if (c.tipoV) return c.tipoV; return it.mov && it.mov.tipo === "mayorista" ? "may" : "min"; }
+  function tipoVentaDe(it){ var c = (it.mov && it.mov.cliente) || {}; if (c.tipoV) return c.tipoV; return it.mov && (it.mov.tipo === "mayorista" || (!c.venta && window.__nvEsTextoMay(it.mov.texto))) ? "may" : "min"; }
   function guardarCliVenta(it, campos){
     if (!it.mov) return;
     var cl = Object.assign({}, it.mov.cliente || {}, campos); it.mov.cliente = cl;
@@ -1005,7 +1013,9 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
   function filaMayorista(it){
     var v = it.row || {}, c = (it.mov && it.mov.cliente) || {};
     var hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-    var m = Object.assign({ cliente: v.cliente || "", pedido: v.cant || "", total: Number(v.cobrado) || Number(v.facturar) || (it.mov && Number(it.mov.monto)) || "", sena: "", cobra: quienDeCobro(v.cobro) || "", fecha: v.fecha || hoy, limite: "", facturas: "no", canal: "WHATS" }, c.may || {});
+    var y = it.mov && !(it.mov.cliente && it.mov.cliente.presu) && window.__nvLector && window.__nvLector.leerMay ? window.__nvLector.leerMay(it.mov.texto) : null;
+    if (y && !v.cant && !/productos?\s*:/i.test(it.mov.texto || "")) y = { cliente: y.cliente || v.cliente || "", pedido: y.pedido, total: y.total || (y.sena ? "" : Number(v.facturar) || ""), sena: y.sena || "", cobra: y.cobra || quienDeCobro(v.cobro) || "", facturas: y.facturas || "no" }; else y = null;
+    var m = Object.assign({ cliente: v.cliente || "", pedido: v.cant || "", total: Number(v.cobrado) || Number(v.facturar) || (it.mov && Number(it.mov.monto)) || "", sena: "", cobra: quienDeCobro(v.cobro) || "", fecha: v.fecha || hoy, limite: "", facturas: "no", canal: "WHATS" }, y || {}, c.may || {});
     var w = h("div", "nvmov-it nvvm");
     function set(k, val){ m[k] = val; guardarCliVenta(it, { may: Object.assign({}, m) }); revisar(); }
     function fFecha(x){ return x ? x.split("-").reverse().slice(0, 2).join("/") : ""; }
@@ -1063,7 +1073,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
       var f = faltan(), conSena = Number(m.sena) > 0;
       ok.disabled = !!f.length;
       msg.classList.toggle("mal", !!f.length);
-      msg.textContent = f.length ? "Falta " + f.join(" y ") : (conSena ? "Al aprobar pasa a Mayoristas, y la seña entra en Finanzas " + (m.cobra === "pau" ? "Pau" : "Euge") + "." : "Al aprobar pasa a Mayoristas (sin seña).");
+      msg.textContent = f.length ? "Falta " + f.join(" y ") : (conSena ? "Al aprobar pasa a Mayoristas, y la seña entra en Finanzas " + (m.cobra === "pau" ? "Pau" : "Euge") + "." : "Al aprobar pasa a Mayoristas (sin seña" + (Number(m.total) > 0 ? "" : " y sin total: conviene ponerlo antes") + ").");
       cl.classList.toggle("falta", !m.cliente);
       qu.disabled = !conSena; qu.classList.toggle("falta", conSena && !m.cobra);
       lqu.style.opacity = conSena ? "" : ".55";
@@ -1713,16 +1723,18 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
     { c: "/cobro Pau", d: "Entró plata a la cuenta de Pau" },
     { c: "/seña", d: "Seña de un mayorista: /seña Pau Valeria Damonte $200000 · va sola a su pedido" },
     { c: "/saldo", d: "Saldo de un mayorista: /saldo Pau Valeria Damonte $500000 · va solo a su pedido" },
-    { c: "/mayorista", d: "Venta mayorista" },
+    { c: "/mayorista", d: "Venta mayorista. Ej: /mayorista MCJR 4 mini firenze invertidas total $480000", top: 1 },
     { c: "/sueldo", d: "Pago de sueldo (Damián, tejedoras…)" },
     { c: "/envío", d: "Pago de un envío o flete" }
   ];
   function N(s){ return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+  function esTextoMay(t){ return window.__nvEsTextoMay(t); }
   function leerCmd(txt){
     var t = String(txt || ""), m = /^\s*\/\s*([a-záéíóúñ]+)(?:\s+(venta))?(?:\s+(euge|pau))?\b\s*/i.exec(t);
     if (!m) return null;
     var k = N(m[1]), quien = m[3] ? m[3].toLowerCase() : "", resto = t.slice(m[0].length);
     if (k === "nueva" && m[2]) k = "venta";
+    if (k === "venta" && esTextoMay(t)){ k = "mayorista"; resto = t.replace(/^\s*\/\s*/, ""); }
     var ok = { pago: 1, venta: 1, ojo: 1, nota: 1, cobro: 1, sena: 1, saldo: 1, mayorista: 1, sueldo: 1, envio: 1 };
     if (!ok[k]) return null;
     if (k === "cobro"){ var l1 = resto.split("\n")[0]; if (/\bsaldo\b/i.test(l1)) k = "saldo"; else if (/\bse[ñn]a(?![a-zñ])/i.test(l1)) k = "sena"; }
@@ -1755,7 +1767,7 @@ window.TACHO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
         res = res || {};
         if (c.k === "pago"){ res.tipo = "pago"; res.signo = "egreso"; }
         if (c.k === "venta"){ res.tipo = "venta"; res.signo = "ingreso"; }
-        if (c.k === "mayorista"){ res.tipo = "mayorista"; res.signo = "ingreso"; }
+        if (c.k === "mayorista"){ res.tipo = "mayorista"; res.signo = "ingreso"; if (!res.presupuesto && window.__nvLector.ponerMay){ window.__nvLector.ponerMay(res, c.resto); res.falta = res.contraparte ? [] : ["el nombre del mayorista"]; if (!res.cat) res.cat = CATS_MAY; } }
         if (c.k === "sena" || c.k === "saldo"){ res.tipo = "sena"; res.signo = "ingreso"; if (!res.cat) res.cat = CATS_MAY; if (res.falta) res.falta = res.falta.filter(function(f){ return !/categor/i.test(f); }); }
         if (c.k === "sueldo"){ res.tipo = "sueldo"; res.signo = "egreso"; }
         if (c.k === "envio"){ res.tipo = "envio"; res.signo = "egreso"; }

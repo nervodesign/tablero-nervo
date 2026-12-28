@@ -42,7 +42,7 @@
   document.addEventListener("keydown", function(e){ if (e.key === "Escape") panel(null); });
   function viejo(s){ return $("nav.tabs " + s); }
   function cuenta(b){ if (!b) return 0; var n = 0; [].forEach.call(b.querySelectorAll(".n,.nvmov-n,.g-lb"), function(x){ n = Math.max(n, parseInt(x.textContent, 10) || 0); }); return n; }
-  function nombre(b){ var l = $(".lb", b), t = l ? l.cloneNode(true) : null; if (!t) return b.title || ""; [].forEach.call(t.querySelectorAll(".n,.g-lb"), function(x){ x.remove(); }); t = t.textContent.trim(); return b.id === "tab-base" ? "Nervo Design 2026" : t; }
+  function nombre(b){ var l = $(".lb", b), t = l ? l.cloneNode(true) : null; if (!t) return b.title || ""; [].forEach.call(t.querySelectorAll(".n,.g-lb"), function(x){ x.remove(); }); t = t.textContent.trim(); return b.id === "tab-base" ? "Nervo Design " + new Date().getFullYear() : t; }
   function menu(){
     var nav = $("nav.tabs"); if (!nav || !viejo("#tab-hoy")) return;
     if (!L){
@@ -100,7 +100,7 @@
       function fuera(){ B.__n = null; var q = $(".npg-q", g0); if (q) q.style.opacity = 0; B.classList.remove("ve"); }
       g0.addEventListener("pointermove", ver); g0.addEventListener("pointerdown", ver); g0.addEventListener("pointerleave", fuera); g0.addEventListener("pointercancel", fuera);
     }
-    var V = ventas(S, 0), P = ventas(S, 1), g = $(".npg-g", B), w = Math.round(g.clientWidth), hh = window.innerWidth < 760 ? 150 : 220, ahora = new Date(), M = window.__nvMetas, meta = M ? Number(M[ahora.getFullYear() + "-" + p2(ahora.getMonth() + 1)]) || 0 : 0;
+    var V = ventas(S, 0), P = ventas(S, 1), g = $(".npg-g", B), w = Math.round(g.clientWidth), hh = window.innerWidth < 760 ? 150 : 220, ahora = new Date(), M = window.__nvMetas, meta = M ? Number(M[ahora.getFullYear() + "-" + p2(ahora.getMonth() + 1)]) || 0 : 0; if (meta < 1e5) meta = 0;
     pon($(".a b", B), MES[ahora.getMonth()]); pon($(".p b", B), MES[(ahora.getMonth() + 11) % 12]);
     var k = JSON.stringify([V, P, w, hh, meta, ahora.getDate()]); if (!w || B.__k === k) return; B.__k = k; if (!V){ g.replaceChildren(); return; }
     var A = acum(V), Q = acum(P), hoy = ahora.getDate(), hayP = Q[Q.length - 1] > 0, tope = Math.max(A[A.length - 1], Q[Q.length - 1], meta, 1), L0 = [1e5, 2e5, 5e5, 1e6, 2e6, 5e6, 1e7, 2e7, 5e7, 1e8], paso = L0.filter(function(z){ return tope / z <= 4.2; })[0] || tope / 4, alto = Math.max(tope * 1.04, paso), x0 = 40, dx = (w - x0 - 10) / (Math.max(V.length, 31) - 1);
@@ -126,6 +126,7 @@
     if (li.length) o.push({ t: "Despachar a " + cli(li[0].r), s: "Listo, compró hace " + dias(li[0].d) + mas(li.length), v: "Abrir", f: abre(li[0]) });
     if (ta.length) o.push({ t: "Avanzar lo de " + cli(ta[0].r), s: "Compró hace " + dias(ta[0].d) + mas(ta.length), v: "Abrir", f: abre(ta[0]) });
     var pg = H && H.pagos[0]; if (pg) o.push({ t: "Pagarle a " + pg.p.proveedor, s: (pg.d < 0 ? "Venció hace " + dias(-pg.d) : pg.d === 0 ? "Vence hoy" : pg.d === 1 ? "Vence mañana" : "Vence en " + dias(pg.d)) + mas(H.pagos.length), v: "Ver", f: function(){ N().setTab("proveedores"); } });
+    if (window.__nvServ) o = o.concat(window.__nvServ.pendientes());
     var co = ((S.bzData || {}).may || []).filter(function(r){ var p = une(r.pago).toUpperCase(); return !r.borrado && Number(r.saldo) > 0 && /NO ABONADO|SE[ÑN]A/.test(p) && !/COMPLETO/.test(p) && !/CANCEL/i.test(une(r.estado)); }).sort(function(a, b){ return b.saldo - a.saldo; });
     if (co.length) o.push({ t: "Cobrarle a " + cli(co[0]), s: "Debe " + pesos(co[0].saldo) + mas(co.length), v: "Abrir", f: function(){ V.venta("may", cli(co[0])); } });
     return o;
@@ -137,20 +138,12 @@
     var l = $("ol", X); l.replaceChildren(); if (!o.length) l.append(el("li", "ok", listo ? "Nada urgente. Está todo al día." : "Cargando…"));
     o.forEach(function(p, i){ var li = el("li"), b = el("button"), d = el("span", "d"); b.type = "button"; b.dataset.i = i; d.append(el("b", null, p.t), el("small", null, p.s)); b.append(d, el("span", "v", p.v)); li.append(b); l.append(li); });
   }
-  function nuevaVenta(){
-    var s = N().S; if (s.bzUI){ s.bzUI.tab = "min"; s.bzUI.q = ""; } else s.bzWant = "min"; viejo("#tab-base").click(); var n = 0;
-    (function ir(){ var h = $(".bz-host"), b = h && h.shadowRoot && [].filter.call(h.shadowRoot.querySelectorAll("button"), function(x){ return /nueva venta/i.test(x.textContent); })[0]; if (b) b.click(); else if (n++ < 50) setTimeout(ir, 100); })();
-  }
-  function barra(H){
-    var a = $(".nvh3-act", H); if (!a || $(".np-nv", a)) return;
-    var v = el("button", "np-nv"); v.type = "button"; v.innerHTML = ic(I.mas) + "<span>Nueva venta</span>"; v.onclick = nuevaVenta; a.append(v);
-  }
   function abiertosKpi(K, S){
     var c = $(".kp", K); if (!c){ c = el("button", "nvk kp"); c.type = "button"; c.append(el("small", null, "Pedidos abiertos"), el("b"), el("span")); c.onclick = function(){ var b = $(".nvpk-ver"); if (b) b.click(); }; K.append(c); }
     var o = S && S.bzData ? abiertos(S) : null, t = o ? o.filter(function(x){ return x.d > 12; }).length : 0; pon(c.children[1], o ? String(o.length) : "…"); pon(c.children[2], !o ? "" : t ? t + " con demora" : "ninguno demorado");
   }
   var antes = window.__nvHoyMas;
-  window.__nvHoyMas = function(H, list){ if (antes) antes(H, list); var K = $(".nvh3-kpis", H), W = $(".nvh-main", H), S = N().S; if (!K || !W) return; barra(H); abiertosKpi(K, S); resolver(K, S); grafico(W, S); var em = $(".k3 em", W), bj = !!em && /^\s*[▼↓]/.test(em.textContent); if (em && em.hasAttribute("data-baja") !== bj) em.toggleAttribute("data-baja", bj); };
+  window.__nvHoyMas = function(H, list){ if (antes) antes(H, list); var K = $(".nvh3-kpis", H), W = $(".nvh-main", H), S = N().S; if (!K || !W) return; abiertosKpi(K, S); resolver(K, S); grafico(W, S); var em = $(".k3 em", W), bj = !!em && /^\s*[▼↓]/.test(em.textContent); if (em && em.hasAttribute("data-baja") !== bj) em.toggleAttribute("data-baja", bj); };
   /* cada pedido abre su venta */
   document.addEventListener("click", function(e){ var r = e.target.closest && e.target.closest("#nvHoy .nvp-r"); if (!r || !window.__nvBuscar) return; var n = /(WEB|WHATS)\s?\d+/i.exec(($("small", r) || {}).textContent || ""), c = $("b", r); e.stopPropagation(); window.__nvBuscar.venta("min", n ? n[0] : c ? c.textContent.trim() : ""); }, true);
   var ta = 0; window.addEventListener("resize", function(){ clearTimeout(ta); ta = setTimeout(function(){ if (window.__nvHoy3Run) window.__nvHoy3Run(); }, 150); });

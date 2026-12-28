@@ -1474,6 +1474,8 @@
     return (d ? Promise.resolve(d) : Promise.resolve(sb().from("registros").select("data").eq("tabla", "objetivos").eq("borrado", false)).then(function(r){ return dia((r.data || []).map(function(x){ return x.data; })); }).then(null, function(){ return null; }))
       .then(function(d){ if (d) o.obj = d.id; return guardarFila("tareas", o); });
   }
+  /* tarea que sale del resumen del año (solo cuando tocan "Pasar a tareas") */
+  window.__nvTareaNueva = function(x){ var a = Date.now(); return luTareaNueva({ id: "ra-" + a.toString(36), titulo: x.titulo, fecha: hoyISO(), resp: "ambas", nota: x.desc || "", estado: "pendiente", creado: a, cambiado: a }); };
   function arr(x){ if (typeof x === "string"){ try { x = JSON.parse(x); } catch(e){ x = []; } } return Array.isArray(x) ? x : []; }
   function plataN(t){ var m = String(t).match(/\$\s*([\d.,]+)/) || String(t).match(/\b(\d{1,3}(?:\.\d{3})+|\d{4,})\b/); return m ? numAR(m[1]) : 0; }
   function cantDe(t){ var m = String(t).match(/(?:^|\s)(\d{1,3})(?:\s*[x×]|\s+(?=[a-záéíóú]))/i); return m ? +m[1] : 0; }
@@ -3606,11 +3608,11 @@
     var list0 = document.getElementById("list"); if (!list0) return;
     if (!GS){
       GS = document.createElement("div"); GS.id = "gSeg"; GS.setAttribute("role", "tablist");
-      GS.innerHTML = '<button type="button" data-k="pagar">A pagar</button><button type="button" data-k="prov">Proveedores</button><button type="button" data-k="prod">Producción propia</button>';
-      GS.onclick = function(e){ var b = e.target.closest("button"); if (b) gIr(b.dataset.k); };
+      GS.innerHTML = '<button type="button" data-k="pagar">A pagar</button><button type="button" data-k="prov">Proveedores</button><button type="button" data-k="prod">Producción propia</button><button type="button" data-k="serv">Servicios</button>';
+      GS.onclick = function(e){ var b = e.target.closest("button"), sv = window.__nvServ; if (!b) return; if (b.dataset.k === "serv"){ if (sv) sv.abrir(); } else { if (sv) sv.cerrar(); gIr(b.dataset.k); } };
     }
     var ref = document.getElementById("gGrH") || list0; if (GS.nextSibling !== ref) list0.parentNode.insertBefore(GS, ref);
-    var act = modo === "grass" ? "prov" : modo;
+    var act = window.__nvServ && window.__nvServ.on() ? "serv" : modo === "grass" ? "prov" : modo;
     [].forEach.call(GS.children, function(b){ b.classList.toggle("on", b.dataset.k === act); });
   }
   function gGrassHead(on){

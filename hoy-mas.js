@@ -82,13 +82,13 @@
       W = el("div", "nvh-main"); K.insertBefore(W, K.firstChild); W.append(k3);
       var m = el("button", "nvh-meta"); m.type = "button"; m.innerHTML = "<i><u></u></i><span></span><em></em>"; m.onclick = editarMeta; W.append(m);
     }
-    var M = W.querySelector(".nvh-meta"), v = vendido(S, mm), meta = METAS && Number(METAS[mm]) || 0, u = M.querySelector("u"), pc = meta && v !== null ? v / meta : 0;
+    var M = W.querySelector(".nvh-meta"), v = vendido(S, mm), meta = METAS && Number(METAS[mm]) || 0, u = M.querySelector("u"), rara = meta > 0 && meta < 1e5, pc = meta && !rara && v !== null ? v / meta : 0;
     M.classList.toggle("sin", !meta); M.style.visibility = METAS ? "" : "hidden";
     var an = (Math.min(1, pc) * 100).toFixed(1) + "%"; if (u.style.width !== an) u.style.width = an;
     if (pc && !creceMeta){ creceMeta = true; u.classList.add("crece"); }
     var faltan = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate() - hoy.getDate();
-    pon(M.querySelector("span"), !meta ? "Poner la meta de " + MES[hoy.getMonth()] : v === null ? "…" : pc >= 1 ? "¡Meta cumplida! " + Math.round(pc * 100) + "%" : Math.floor(pc * 100) + "% · faltan " + corto(meta - v) + (faltan ? " y " + faltan + (faltan === 1 ? " día" : " días") : ""));
-    pon(M.querySelector("em"), meta ? "Meta " + corto(meta) : "");
+    pon(M.querySelector("span"), !meta ? "Poner la meta de " + MES[hoy.getMonth()] : rara ? "Revisá la meta: quedó en " + pesos(meta) + ". Tocá para corregirla" : v === null ? "…" : pc >= 1 ? "¡Meta cumplida! " + Math.round(pc * 100) + "%" : Math.floor(pc * 100) + "% · faltan " + corto(meta - v) + (faltan ? " y " + faltan + (faltan === 1 ? " día" : " días") : ""));
+    pon(M.querySelector("em"), meta && !rara ? "Meta " + corto(meta) : "");
 
     var C = K.querySelector(".k5");
     if (!C){ C = el("button", "nvk k5"); C.type = "button"; C.append(el("small", null, "Falta cobrar"), el("b"), el("span")); C.onclick = function(){ var s = St(); if (!s) return; if (s.bzUI) s.bzUI.tab = "may"; else s.bzWant = "may"; window.__nv.setTab("base"); }; K.insertBefore(C, K.querySelector(".k2")); }

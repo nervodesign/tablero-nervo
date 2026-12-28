@@ -23,7 +23,8 @@
   function cap(s){ s = String(s || "").toLowerCase().trim(); return s.replace(/(^|\s)\S/g, function(x){ return x.toUpperCase(); }); }
   function hoyYM(){ var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); }
   /* solo meses cerrados: el mes en curso entra cuando termina */
-  function cerrado(f){ return String(f || "").slice(0, 7) < hoyYM(); }
+  var CONMES = false; /* el resumen del año sí cuenta el mes en curso (diciembre, hasta hoy) */
+  function cerrado(f){ var k = String(f || "").slice(0, 7); return k < hoyYM() || (CONMES && k === hoyYM()); }
 
   /* ---------- datos (lectura directa de la base) ---------- */
   function SB(){ return window.__sb; }
@@ -179,7 +180,7 @@
     if (/^kit\b/.test(k)) return { k: "kit electrico", tipo: true, nom: "Kit eléctrico" };
     return { k: k, tipo: tipo, nom: cap(w.join(" ")) };
   }
-  function resumen(y, m, hasta){ var k = y + "|" + (m || 0) + "|" + (hasta || 0) + "|" + hoyYM(); return D.memo[k] || (D.memo[k] = calcular(y, m, hasta)); }
+  function resumen(y, m, hasta){ var k = y + "|" + (m || 0) + "|" + (hasta || 0) + "|" + hoyYM() + (CONMES ? "+" : ""); return D.memo[k] || (D.memo[k] = calcular(y, m, hasta)); }
   /* hasta: para comparar un año contra los mismos meses del anterior */
   function calcular(y, m, hasta){
     var va = function(r){ return enP(r.f, y, m) && (!hasta || +r.f.slice(5, 7) <= hasta); }, mi = D.min.filter(va), ma = D.may.filter(va), fi = D.fin.filter(va);
@@ -416,6 +417,7 @@
     Ms.forEach(function(m){ var r = RM[m]; var o = h("option", null, cap(MESL[m - 1]) + (r && r.tot ? " · " + corta(r.tot) : "")); o.value = m; if (V.m === m) o.selected = true; sm.append(o); });
     sy.onchange = function(){ V.y = +sy.value; V.m = 0; pintar(); }; sm.onchange = function(){ V.m = +sm.value; pintar(); };
     sel.append(sy, sm); fil.append(yrs, ms, sel); W.append(fil);
+    if (!V.m && window.__nvResumen){ var TJ = window.__nvResumen.tarjeta(y); if (TJ) W.append(TJ); }
     /* números */
     var R = V.m ? RM[V.m] : RA, CO = [];
     if (V.m){
@@ -493,5 +495,5 @@
   setInterval(menu, 1500); menu();
   window.addEventListener("resize", function(){ if (document.body.classList.contains("nh-on")) lado(); });
   try { new ResizeObserver(function(){ if (document.body.classList.contains("nh-on")) lado(); }).observe(document.querySelector("nav.tabs")); } catch(e){}
-  window.__nvHist = { archivo: function(){ return traerTodo().then(function(b){ var o = { min: [], may: [] }; (b.h_pack || []).forEach(function(p){ if (o[p.tipo]) o[p.tipo] = o[p.tipo].concat(p.rows || []); }); return o; }); }, abrir: abrir, cerrar: cerrar, recargar: function(){ D = null; cargar(); }, _datos: function(){ return D; }, _resumen: function(y, m, h){ return D ? resumen(y, m, h) : null; } };
+  window.__nvHist = { _conMes: function(y, m, h){ CONMES = true; try { return resumen(y, m, h); } finally { CONMES = false; } }, archivo: function(){ return traerTodo().then(function(b){ var o = { min: [], may: [] }; (b.h_pack || []).forEach(function(p){ if (o[p.tipo]) o[p.tipo] = o[p.tipo].concat(p.rows || []); }); return o; }); }, abrir: abrir, cerrar: cerrar, recargar: function(){ D = null; cargar(); }, _datos: function(){ return D; }, _resumen: function(y, m, h){ return D ? resumen(y, m, h) : null; } };
 })();

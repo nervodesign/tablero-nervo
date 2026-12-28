@@ -1,7 +1,7 @@
 /* Mayoristas · Mails: plataforma de email marketing (campañas, editor con vista previa, destinatarios con bajas, historial) */
 (function(){
   if (window.__nvMails) return; window.__nvMails = 1;
-  var LOGO = "https://nervomayorista.com/logo_nervo.png";
+  var LOGO = "https://nervodesign.github.io/tablero-nervo/img/nervo-mail.png";
   var WEB = "https://nervomayorista.com", WA = "https://wa.me/5493518622392", TIENDA = "https://www.nervodesign.com";
   var BAJA = "mailto:nervodesigncordoba@gmail.com?subject=No%20quiero%20recibir%20m%C3%A1s%20mails";
   var CAT = null, ROWS = null, MODO = false, SOY = "", VISTA = "camp", VER_ARCH = false;
@@ -366,7 +366,7 @@
       var b = btn("q-sec", ab ? "Cerrar" : "Ver", function(){ ABRE[c.id] = !ab; r.replaceWith(una(c)); }); b.setAttribute("aria-expanded", ab); r.append(a, p, u, b);
       if (ab){
         var d = h("div", "q-pd");
-        if (!c.cs.length) d.append(h("div", "q-pl", "Sin compras cargadas en 2026."));
+        if (!c.cs.length) d.append(h("div", "q-pl", "Sin compras cargadas desde 2026."));
         c.cs.forEach(function(y){ var l = h("div", "q-pl"); l.append(h("span", null, y.p.join(", ") || "Sin productos cargados"), h("span", null, fc(y.f) + " · " + pesos(y.t))); d.append(l); });
         if (c.cs.length > 1){ var tt = h("div", "q-pl"); tt.append(h("span", null, "Total · " + c.cs.length + " compras"), h("span", null, pesos(c.tot))); d.append(tt); }
         var ac = h("div", "q-pa"); ac.append(h("span", null, on ? "Aceptó recibir mails" + (c.fuente ? ": " + c.fuente : "") + "." : c.baja ? "No se le manda nada." : "En la tienda marcó que no quiere novedades, o todavía no sabemos."), btn("q-sec", on ? "No quiere más mails" : c.baja ? "Vuelve a recibir" : "Me dijo que sí", function(){ tocarMin(c); })); d.append(ac); r.append(d);

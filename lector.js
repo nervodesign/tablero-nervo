@@ -59,7 +59,35 @@
     if (r.tipo !== "sueldo") l1 = l1.replace(/\b(euge|eugenia|pau|paula|pali)\b/ig, " ").replace(/\s+/g, " ").trim();
     if (l1) r.contraparte = l1.split(" ").map(function(w){ return w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
     r.datos = s.split(/\n/).slice(1).join("\n").trim();
+    if (r.tipo === "mayorista" && !r.presupuesto) ponerMay(r, s);
     return r;
+  }
+
+  /* ---------- 1b. venta mayorista escrita de corrido: "venta mayorista MCJR 4 mini firenze invertidas total $480.000 seña $200.000 Pau" ---------- */
+  function leerMay(t){
+    var s = String(t || "").replace(/^\s*\/\s*mayorista\b/i, " ").replace(/^\s*(?:nueva\s+)?(?:venta\s+)?(?:a\s+|al\s+)?mayorista\b\s*[:\-–]?/i, " ").replace(/^\s*venta\b\s*[:\-–]?/i, " ");
+    var o = { cliente: "", pedido: "", total: 0, sena: 0, cobra: "", facturas: "" };
+    s = s.replace(/^\s*\/\s*(?:nueva\s+)?(?:venta\s+)?(?:mayorista\b)?/i, " ").replace(/^\s*nueva\s+venta\b/i, " ").replace(/\s+(?:a|para)\s+([^\n\d$]{2,60}?)\s+(?:cliente\s+)?mayorista\b[ .]*/i, function(z, n){ o.cliente = n.trim(); return "\n"; });
+    var N = "\\$?\\s*(\\d[\\d.,]*)(\\s*mil\\b)?";
+    function plata(a, b){ return (numAR(a) || 0) * (b ? 1000 : 1); }
+    s = s.replace(/\b(?:no\s+(?:lleva\s+)?factura(?:da|do|r)?|sin\s+factura)(?![a-z])/ig, function(){ o.facturas = "no"; return "\n"; }).replace(/\b(?:con\s+|lleva\s+)?factura(?:da|do|r)?(?![a-z])/ig, function(){ if (!o.facturas) o.facturas = "si"; return "\n"; });
+    s = s.replace(new RegExp("(?:^|\\b)(?:dej[oó]\\s+)?se[ñn]a(?:\\s+de)?\\s*:?\\s*(?:a\\s+)?(euge|eugenia|pau|paula|pali)?\\s*" + N + "(?:\\s*(?:a|por)?\\s*(euge|eugenia|pau|paula|pali)\\b)?", "ig"), function(z, q1, n, mil, q2){ o.sena = plata(n, mil); o.cobra = quien(q1 || q2); return "\n"; });
+    s = s.replace(new RegExp("\\btotal(?:\\s+de)?\\s*:?\\s*" + N, "ig"), function(z, n, mil){ o.total = plata(n, mil); return "\n"; });
+    s = s.replace(/\$\s*(\d[\d.,]*)(\s*mil\b)?/ig, function(z, n, mil){ if (!o.total) o.total = plata(n, mil); return "\n"; }).replace(/\b\d{1,3}(?:\.\d{3})+\b/g, function(n){ if (!o.total) o.total = plata(n); return "\n"; });
+    /* cada producto arranca con su cantidad. "35 cm", "65x40" o "Liguria 02" son parte del nombre */
+    var Q = /(^|[\s,;+])(?:y\s+|e\s+)?(?=[1-9]\d{0,2}\s*(?:x\s+|u\.?\s+|unid\w*\.?\s+)?(?!(?:cm|mm|mts?|metros?|w|watts?|luces|x|y|de|cuotas?|d[ií]as?)\b)[a-záéíóúñ]{3,})/ig;
+    var L = s.replace(Q, "$1\n").split(/\n/).map(function(x){ return x.replace(/^\s*[•·\-*–,;+:]+\s*/, "").replace(/[\s,;+:.]+(?:y|e)?\s*$/i, "").replace(/\s+/g, " ").trim(); }).filter(Boolean), P = [];
+    L.forEach(function(x){
+      var c = x.match(/^(?:cliente|nombre|mayorista)\s*:\s*(.+)$/i); if (c){ o.cliente = c[1]; return; }
+      x = x.replace(/^(?:pedido|productos?)\s*:?\s*/i, ""); if (!x) return;
+      if (!o.cliente && !/^\d/.test(x)){ o.cliente = x; return; }
+      P.push(x.replace(/^(\d{1,3})\s*(?:x|u\.?|unid\w*\.?)?\s+(.)/i, function(z, n, l){ return n + " " + l.toUpperCase(); }));
+    });
+    o.cliente = o.cliente.replace(/^(?:de|para|a)\s+/i, "").replace(/\s+mayorista$/i, "").trim();
+    if (o.cliente && o.cliente === o.cliente.toLowerCase()) o.cliente = o.cliente.split(" ").map(function(w){ return !/[aeiouáéíóú]/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
+    /* si ya es clienta, con el nombre que tiene en Mayoristas */
+    try { var k = norm(o.cliente), S = root.__nv.S, ya = ((S.bzData || {}).may || []).concat(S.mayclientes || []).map(function(x){ return String(x.cliente || x.nombre || "").trim(); }).filter(function(x){ return x && norm(x) === k; })[0]; if (ya) o.cliente = ya; } catch(e){}
+    o.pedido = P.join("\n"); return o;
   }
 
   /* ---------- 2. el texto de un comprobante (sale del OCR) ---------- */
@@ -261,6 +289,7 @@
       if (!r.monto) r.falta.push("monto");
       if (!r.por) r.falta.push("a quién se carga");
       if (!r.cat) r.falta.push("categoría");
+      if (r.may && !(conPre && r.presupuesto)) r.falta = r.may.cliente ? [] : ["el nombre del mayorista"];
       return conPre && r.presupuesto ? conPresupuesto(m, r, dicho) : r;
     });
   }
@@ -282,5 +311,6 @@
   /* el texto manda sobre el comprobante, salvo campos vacíos */
   function mezclar(r, x){ for (var k in x) if (x[k] && !r[k]) r[k] = x[k]; if (x.cuenta) r.cuenta = x.cuenta; }
 
-  root.__nvLector = { leer: leer, armarIndice: armarIndice, leerTexto: leerTexto, leerComprobante: leerComprobante, leerPresupuestoTexto: leerPresupuestoTexto, catDe: catDe };
+  function ponerMay(r, t){ var y = leerMay(t); if (y.cliente) r.contraparte = y.cliente; if (y.total) r.monto = y.total; else if (y.sena) delete r.monto; if (y.cobra) r.por = y.cobra; r.may = y; return r; }
+  root.__nvLector = { leerMay: leerMay, ponerMay: ponerMay, leer: leer, armarIndice: armarIndice, leerTexto: leerTexto, leerComprobante: leerComprobante, leerPresupuestoTexto: leerPresupuestoTexto, catDe: catDe };
 })(typeof window !== "undefined" ? window : globalThis);

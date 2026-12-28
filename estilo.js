@@ -177,7 +177,7 @@
     var P = L.querySelector(":scope > .nvh3-ped");
     if (!P){
       P = el("section", "nvh3-ped");
-      P.innerHTML = '<div class="nvp-h"><b>pedidos en camino</b><span></span></div><div class="nvp-bar"></div><div class="nvp-leg"></div><div class="nvp-ls"></div><button type="button" class="nvp-ver">Ver todos en Nervo 2026</button>';
+      P.innerHTML = '<div class="nvp-h"><b>pedidos en camino</b><span></span></div><div class="nvp-bar"></div><div class="nvp-leg"></div><div class="nvp-ls"></div><button type="button" class="nvp-ver">Ver todos en Nervo ' + new Date().getFullYear() + '</button>';
       P.addEventListener("click", function(ev){ if (ev.target.closest(".nvp-ver, .nvp-r")){ var b = document.querySelector(".nvpk-ver"); if (b) b.click(); } });
     }
     poner(L, P);
@@ -1124,4 +1124,14 @@
     return true;
   }
   var n = 0, t = setInterval(function(){ if (enganchar() || ++n > 120) clearInterval(t); }, 500);
+})();
+
+/* ---------- Si la app quedó abierta desde el año pasado, se renueva sola al volver a ella (nunca mientras escribís) ---------- */
+(function(){ if (window.__nvAnio) return; var Y = window.__nvAnio = new Date().getFullYear();
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden || new Date().getFullYear() === Y) return;
+    var L = [document]; [].forEach.call(document.querySelectorAll(".bz-host"), function(e){ if (e.shadowRoot) L.push(e.shadowRoot); });
+    var escribe = L.some(function(r){ return [].some.call(r.querySelectorAll("textarea,input:not([type=checkbox]):not([type=radio])"), function(i){ return i.offsetParent && i.value !== i.defaultValue; }) || [].some.call(r.querySelectorAll("dialog[open],[role=dialog]"), function(e){ return e.offsetParent; }); });
+    if (!escribe) location.reload();
+  });
 })();

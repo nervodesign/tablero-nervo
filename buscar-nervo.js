@@ -30,7 +30,7 @@
   function solapas(){
     return [].filter.call(document.querySelectorAll("nav.tabs button.tab"), function(b){ return b.id && b.id !== "nnBuscar" && b.id !== "tab-mas" && b.style.display !== "none" && !b.hidden && b.id !== "nluNav"; }).map(function(b){
       var c = b.cloneNode(true); [].forEach.call(c.querySelectorAll(".ic,.badge,.nvmov-n,.g-lb,b,em,i"), function(x){ x.remove(); });
-      var t = (b.id === "tab-base" ? "Nervo Design 2026" : c.textContent.replace(/\d+/g, "").trim());
+      var t = (b.id === "tab-base" ? "Nervo Design " + new Date().getFullYear() : c.textContent.replace(/\d+/g, "").trim());
       return { g: "Ir a", t: t, s: "", x: t, f: function(){ b.click(); } };
     }).filter(function(x){ return x.t; });
   }

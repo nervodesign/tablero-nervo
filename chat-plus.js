@@ -241,7 +241,7 @@
     var t = n.querySelector(".chnt b"), c = n.querySelector(".chnt span");
     var titulo = t ? t.textContent : "Nervo", cuerpo = c ? c.textContent.replace(/\*\*|__|~~|`/g, "").replace(/^>\s?/, "") : "";
     try {
-      var no = new Notification(titulo, { body: cuerpo, icon: "img/icon-192.png", badge: "img/icon-192.png", tag: "nv-chat", renotify: true });
+      var no = new Notification(titulo, { body: cuerpo, icon: "img/icon-n-192.png", badge: "img/icon-n-192.png", tag: "nv-chat", renotify: true });
       no.onclick = function(){ window.focus(); n.click(); no.close(); };
     } catch(e){}
   }
@@ -253,7 +253,7 @@
     b.onclick = function(){
       if (Notification.permission === "granted"){ toastita("Los avisos ya están activados en este dispositivo."); return; }
       if (Notification.permission === "denied"){ toastita("Los avisos están bloqueados. Activalos desde el candado de la barra de direcciones."); return; }
-      Notification.requestPermission().then(function(){ pintar(); if (Notification.permission === "granted"){ sonido(); try { new Notification("Listo", { body: "Así te van a llegar los mensajes del chat.", icon: "img/icon-192.png" }); } catch(e){} } });
+      Notification.requestPermission().then(function(){ pintar(); if (Notification.permission === "granted"){ sonido(); try { new Notification("Listo", { body: "Así te van a llegar los mensajes del chat.", icon: "img/icon-n-192.png" }); } catch(e){} } });
     };
     tt.appendChild(b);
   }
