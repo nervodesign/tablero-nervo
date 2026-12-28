@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#A83258"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/n-nuevo.svg"><link rel="apple-touch-icon" href="img/icon-n-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1798466717000"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Nervo Design</title><meta name="theme-color" content="#A83258"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nervo"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/n-nuevo.svg"><link rel="apple-touch-icon" href="img/icon-n-192.png"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="shim.js?v=1798484787527"></script>
 <base target="_top">
 <meta charset="utf-8">
 <title>Nervo Design</title>
@@ -6315,7 +6315,7 @@ const BZHOY=()=>String(new Date().getFullYear());
     [["euge",se],["pau",sp]].forEach(([k,v])=>{ let x=(DB[k]||[]).find(z=>z.id==="si2027-"+k); if(!x){ x={id:"si2027-"+k, concepto:"SALDO INICIAL 2027", fecha:"2027-01-01", cat:SIc, total:v, cuenta:"", notas:"Traído del cierre de 2026", creado:Date.now()}; DB[k].push(x); } else { x.total=v; x.cat=SIc; x.fecha="2027-01-01"; } SAVE(k,x); });
     toast("Listo ✓ Saldo inicial 2027 cargado: Euge "+money(se)+" · Pau "+money(sp)); render(); }
   const COLN_={min:"base_min",may:"base_may",euge:"fin_euge",pau:"fin_pau",usd:"fin_usd"};
-  function SAVE(k,rs){ rs=Array.isArray(rs)?rs:[rs]; if(!rs.length) return; G.ven=null; if(k==="min"||k==="may"){ G.envios=null; G.evF1=true; const fin=rs.filter(r=>BZPAS.has(r.id)&&bzFin(k,r)); if(fin.length){ fin.forEach(r=>BZPAS.delete(r.id)); setTimeout(()=>toast("Listo ✓ "+nm(fin[0].cliente||fin[0].num||"El pedido")+" queda guardado en "+bzYr(fin[0])+"."),2700); } } ensureMe().then(ok=>{ if(!ok) return; const now=Date.now(); const send=rs.map(r=>{ r.cambiado=now; r.por=G.soy||""; return bzCambios(r); });
+  function SAVE(k,rs){ rs=Array.isArray(rs)?rs:[rs]; if(!rs.length) return; G.ven=null; if(k==="may"&&window.__nvMayAbona) rs.forEach(r=>{ const f=BZF.get(r); window.__nvMayAbona(r,f?f.estado:""); }); if(k==="min"||k==="may"){ G.envios=null; G.evF1=true; const fin=rs.filter(r=>BZPAS.has(r.id)&&bzFin(k,r)); if(fin.length){ fin.forEach(r=>BZPAS.delete(r.id)); setTimeout(()=>toast("Listo ✓ "+nm(fin[0].cliente||fin[0].num||"El pedido")+" queda guardado en "+bzYr(fin[0])+"."),2700); } } ensureMe().then(ok=>{ if(!ok) return; const now=Date.now(); const send=rs.map(r=>{ r.cambiado=now; r.por=G.soy||""; return bzCambios(r); });
     call("baseGuardarVarios",COLN_[k],send).catch(()=>{ if(window.__nvCola) window.__nvCola.agregar(COLN_[k],send); else toast("No se pudo guardar. Revisá la conexión y probá de nuevo."); }); }); }
   /* antes de borrar una venta: ¿se había restado stock? ¿tiene factura? */
   const vKey=r=>r.venta||r.num||r.cliente||"";

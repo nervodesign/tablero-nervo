@@ -62,9 +62,28 @@
     if (!prods.length) w.append(h("div", "mf-ckn", "Sin productos cargados")); else w.append(h("div", "mf-ckc", hechos + " de " + prods.length + " listos"));
     return w; }
 
+  /* ---------- entregada = abonada ----------
+     Si el pedido pasa a ENTREGADA o RETIRADO, queda con el pago COMPLETO. Solo cambia el pedido: no carga nada en Finanzas.
+     Si se vuelve atrás enseguida (se movió sin querer), recupera el pago que tenía. */
+  var ANTES = new WeakMap(), SALIO = /ENTREGADA|RETIRADO/;
+  function abonarSiSale(r, antes){
+    var ya = SALIO.test(A(r.estado).join(" ").toUpperCase()), era = SALIO.test(String(antes || "").toUpperCase()), K = ["pago", "total", "saldo"];
+    if (ya === era) return [];
+    if (!ya){ var a = ANTES.get(r); if (!a) return []; ANTES.delete(r); K.forEach(function(k){ r[k] = a[k]; }); return K; }
+    if (/COMPLETO/i.test(A(r.pago).join(" "))) return [];
+    var f = falta(r), tot = totalPed(r), prod = totalProd(r), cam = ["pago"];
+    ANTES.set(r, { pago: A(r.pago), total: r.total == null ? "" : r.total, saldo: r.saldo });
+    if (envSuma(r) > 0){ if (!num(r.total)) r.total = String(prod); r.saldo = Math.max(0, tot - num(r.sena)); cam.push("total", "saldo"); }
+    r.pago = ["COMPLETO"];
+    setTimeout(function(){ toast("✓ " + limpio(r.cliente) + " quedó abonada" + (f > 0 && !pend(r) ? ". Revisá que los " + plata(f) + " estén en Movimientos" : "")); }, 3300);
+    return cam;
+  }
+  window.__nvMayAbona = abonarSiSale;
+
   /* ---------- guardar ---------- */
   function guardarParcial(r, campos){
-    var S = ST(); Object.keys(campos).forEach(function(k){ r[k] = campos[k]; });
+    var S = ST(), eraEst = A(r.estado).join(" "); Object.keys(campos).forEach(function(k){ r[k] = campos[k]; });
+    if (campos.estado) abonarSiSale(r, eraEst).forEach(function(k){ campos[k] = r[k]; });
     r.cambiado = Date.now(); r.por = soy(); if (window.__nvFoto) window.__nvFoto(r, Object.keys(campos).concat(["cambiado", "por"]));
     var env = { id: r.id, cambiado: r.cambiado, por: r.por };
     Object.keys(campos).forEach(function(k){ var v = campos[k]; env[k] = Array.isArray(v) ? JSON.stringify(v) : (v && typeof v === "object" ? v : v); });
@@ -171,7 +190,8 @@
           var pp2 = pend(r); c.pend = pp2 && String(pp2.mov) !== String(m.id) ? JSON.stringify(pp2) : "";
           var tot = totalPed(r);
           if (!num(r.total)) c.total = String(totalProd(r));
-          if (ref.t === "sena"){
+          if (/COMPLETO/i.test(A(r.pago).join(" "))){ /* ya figuraba pagado: se anota el cobro, sin volver a sumar el importe al pedido */ delete c.total; }
+          else if (ref.t === "sena"){
             var sena = num(r.sena) + monto;
             c.sena = String(sena); c.saldo = String(Math.max(0, tot - sena)); c.pago = JSON.stringify([sena >= tot ? "COMPLETO" : "SÓLO SEÑA"]);
             if (/POR REVISAR|ESPERANDO SE/.test(est(r))) c.estado = JSON.stringify(["PARA HACER"]);
@@ -189,7 +209,7 @@
           if (local){ Object.keys(c).forEach(function(k){ var v = c[k]; local[k] = /^(estado|pago|cobrado)$/.test(k) ? A(v) : (k === "sena" || k === "saldo") ? num(v) : v; }); }
           try { S.ven = null; S.envios = null; S.evF1 = true; } catch(e){}
           syncWeb(local || d);
-          if (m.estado === "aprobado") toast("✓ " + (ref.t === "sena" ? "Seña" : "Saldo") + " aprobada · " + limpio(r.cliente) + (ref.t === "sena" ? (c.estado ? " pasó a Para hacer" : "") : /COMPLETO/.test(c.pago || "") ? " · pago completo" : " · falta " + plata(c.saldo)));
+          if (m.estado === "aprobado") toast("✓ " + (ref.t === "sena" ? "Seña" : "Saldo") + " aprobada · " + limpio(r.cliente) + (ref.t === "sena" ? (c.estado ? " pasó a Para hacer" : "") : /COMPLETO/.test(c.pago || A(r.pago).join(" ")) ? " · pago completo" : " · falta " + plata(c.saldo)));
           setTimeout(repintar, 300);
         });
       }).then(null, soltar);
@@ -304,11 +324,11 @@
 
     /* números */
     var mes = hoy().slice(0, 7), todos = ctx.rows || [];
-    var conf = todos.filter(function(r){ return num(r.sena) > 0 && String(r.fecha || "").slice(0, 7) === mes && !/CANCEL|NUNCA/.test(est(r)); });
+    var conf = todos.filter(function(r){ return pagado(r) > 0 && String(r.fecha || "").slice(0, 7) === mes && !/CANCEL|NUNCA/.test(est(r)); });
     var rev = todos.filter(function(r){ return est(r) === "POR REVISAR"; }), esp = todos.filter(function(r){ return est(r) === "ESPERANDO SEÑA"; });
     var prod = todos.filter(function(r){ return /^(PARA HACER|EN PROCESO|PARA EMBALAR)$/.test(est(r)); });
     var sal = todos.filter(function(r){ return num(r.sena) > 0 && !/ENTREGADA|RETIRADO|CANCEL|NUNCA/.test(est(r)) && falta(r) > 0; });
-    var K = [["Vendido este mes", plata(conf.reduce(function(a, r){ return a + totalPed(r); }, 0)), conf.length + " pedidos con seña aprobada", "#2B211C", "#FBF8F4"],
+    var K = [["Vendido este mes", plata(conf.reduce(function(a, r){ return a + totalPed(r); }, 0)), conf.length + (conf.length === 1 ? " pedido señado o abonado" : " pedidos señados o abonados"), "#2B211C", "#FBF8F4"],
       ["Por revisar", String(rev.length), "entraron de la web", "#FFF3C7", "#4A3807"],
       ["Señas por cobrar", plata(esp.reduce(function(a, r){ return a + Math.round(totalProd(r) * 0.6); }, 0)), esp.length + " esperando seña", "#F7DDE5", "#4A1F31"],
       ["En producción", String(prod.length), "para hacer · en proceso · embalar", "#DCE6F4", "#1D3050"],
