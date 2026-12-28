@@ -479,7 +479,9 @@
 (function(){
   if (window.__nvMovSinHoy) return; window.__nvMovSinHoy = 1;
   var s = document.createElement("style"); s.id = "nvtema-keep";
-  s.textContent = "html:not(#a1):not(#a2):not(#a3):not(#a4) body.nvmov-on .wrap > main#list{display:none!important}";
+  /* Movimientos, Facturación, Contenido, Servicios y Luci tapan la pantalla de abajo. Con más fuerza que cualquier diseño propio de esa pantalla (Stock quedaba pegado) */
+  var F = "html"; for (var i = 1; i < 13; i++) F += ":not(#a" + i + ")";
+  s.textContent = ["nvmov-on", "nvf-on", "nmw-on", "nfi-on", "npl-on"].map(function(c){ return F + " body." + c + " .wrap > main#list"; }).join(",") + "{display:none!important}";
   document.head.appendChild(s);
 })();
 
