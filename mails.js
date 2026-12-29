@@ -482,7 +482,7 @@
 
   /* recordatorio: deja una tarea el día elegido. El mail NO sale solo */
   function avisarMin(row){
-    var d = row.datos, id = "tmail_" + row.id, may = canalDe(d) !== "min", viva = !!d.fecha && !d.archivado && !(may ? histDe(row).some(function(x){ return !x.prueba && x.f >= d.fecha; }) : enviadosMin(row)) && !progVivo(row);
+    var d = row.datos, id = "tmail_" + row.id, may = canalDe(d) !== "min", viva = !!d.fecha && !d.archivado && !esBase(row) && !(may ? histDe(row).some(function(x){ return !x.prueba && x.f >= d.fecha; }) : enviadosMin(row)) && !progVivo(row);
     if (!viva && !d.avisada) return Promise.resolve();
     var L = S().tareas || [], t = L.filter(function(x){ return x.id === id; })[0], ya = String(Date.now()), yo = S().soy || "";
     var c = { id: id, titulo: "Mandar el mail: " + (d.nombre || "campaña"), fecha: d.fecha || (t && t.fecha) || "", estado: viva ? "pendiente" : "hecha", cambiado: ya, por: yo };
@@ -606,7 +606,8 @@
       }).then(function(){ return true; });
     }).catch(function(e){ toast(e && e.message && !/fetch|network/i.test(e.message) ? e.message : "No se pudo programar. Fijate la conexión y probá de nuevo."); return cargarProgMay().then(function(){ return true; }); });
   }
-  function programar(row, t, viejo){ if (canalDe(row.datos) !== "min") return programarMay(row, t, viejo); /* viejo: reemplaza a la que ya estaba programada */
+  var NOBASE = "Es una base: no se manda ni se programa. Duplicala para el mes que quieras.";
+  function programar(row, t, viejo){ if (esBase(row)){ toast(NOBASE); return Promise.resolve(false); } if (canalDe(row.datos) !== "min") return programarMay(row, t, viejo); /* viejo: reemplaza a la que ya estaba programada */
     var d = row.datos, f = faltaProg(d, t), iso = t ? new Date(t).toISOString() : "", L = [];
     if (f){ toast(f); return Promise.resolve(false); }
     var PH; return preciosDeHoy(d).then(function(x){ PH = x; return (d.estilo || {}).logo ? null : logoPNG().then(function(u){ (d.estilo = d.estilo || clon(EST0)).logo = u; }, function(){}); }).then(function(){ return Promise.all([servicio({ accion: "estado" }), guardar(row), paginas(function(){ return SB().from("mail_envios").select("email,estado").eq("campana", row.id).neq("estado", "error").order("id"); }), cargarCont()]); }).then(function(r){
@@ -640,7 +641,7 @@
     }).catch(function(){ toast("No se pudo cancelar. Probá de nuevo ahora."); return cargarProg().then(function(){ return true; }); });
   }
   /* el cuadro de día y hora dentro de la campaña */
-  function cuadroCuando(row, cambio, ver){
+  function cuadroCuando(row, cambio, ver, dup){
     var d = row.datos, box = h("div");
     function pinta(){
       box.innerHTML = ""; var p = progVivo(row), x = progFallo(row); if (ver) ver();
@@ -650,6 +651,7 @@
         if (p.estado === "programado"){ var u = btn("q-sec", "Usar los cambios", function(){ u.disabled = true; programar(row, Date.parse(p.cuando), p).then(function(){ pinta(); }); }); u.title = "Si cambiaste algo después de programarla"; a.append(u); }
         a.append(btn("q-sec", p.estado === "mandando" ? "Frenar" : "Cancelar envío", function(){ cancelarProg(row).then(function(si){ if (si){ pinta(); } }); })); c.append(a); box.append(c); return;
       }
+      if (esBase(row)){ box.append(h("p", "q-hint q-aire", "Es una base: no se manda ni se programa. Para mandarla, duplicala: la copia va a la carpeta del mes que elijas y ahí le ponés día y hora."), btn("q-pri q-ancho", "Duplicar para un mes", function(){ if (dup) dup(); })); return; }
       if (x) box.append(h("p", "q-hint q-mal", (x.estado === "vencido" || pasada(x) ? "No salió el " + cuandoTxt(x.cuando) + "." : "El envío del " + cuandoTxt(x.cuando) + " no se completó" + (x.enviados ? ": les llegó a " + x.enviados + " de " + x.n : "") + ".") + (x.error ? " " + x.error + "." : "") + " Podés programarla de nuevo: no se repite a nadie."));
       var g = h("div", "q-two q-cu"), l1 = h("label", null, "Día"), f = h("input"), l2 = h("label", null, "Hora (Argentina)"), t = h("input");
       f.type = "date"; f.min = diaCba(new Date().toISOString()); f.value = d.fecha || ""; t.type = "time"; t.value = d.hora || "10:00"; l1.append(f); l2.append(t); g.append(l1, l2);
@@ -1499,37 +1501,93 @@
     box.append(h("p", "q-note", sus + " reciben mails · " + bajas + (bajas === 1 ? " bloqueado" : " bloqueados") + " · " + sin + " sin mail cargado"));
     if (VISTA === "camp") pintarCamp(box); else if (VISTA === "dest") pintarDest(box); else pintarHist(box);
   }
+  /* ---------- carpetas por mes: se acomodan solas ---------- */
+  var CARP = {}; /* carpeta abierta en cada canal */
+  function esBase(r){ var d = r.datos; return !d.auto && (d.base === true || (d.base !== false && /^\s*base(?![a-záéíóúñ])/i.test(d.nombre || ""))); }
+  function enviosDe(r){ return histDe(r).filter(function(x){ return !x.prueba && +x.n > 0; }); }
+  function mesEnNombre(r){
+    var n = String(r.datos.nombre || "").toLowerCase(), m = n.match(new RegExp("(?:^|[^a-záéíóúñ])(" + MES.join("|") + ")(?![a-záéíóúñ])")); if (!m) return "";
+    var c = new Date(r.creado || parseInt(String(r.id).replace(/^mc_/, ""), 36) || Date.now()); if (isNaN(c) || c.getFullYear() < 2020 || c.getFullYear() > 2100) c = new Date();
+    var i = MES.indexOf(m[1]), y = n.match(/\b(20\d\d)\b/); return (y ? +y[1] : c.getFullYear() + (i < c.getMonth() ? 1 : 0)) + "-" + ("0" + (i + 1)).slice(-2);
+  }
+  function carpetaDe(r){
+    var d = r.datos, E, p; if (d.auto) return "auto"; if (esBase(r)) return "base"; if (d.carpetaFija && d.carpeta) return d.carpeta;
+    if ((E = enviosDe(r)).length) return String(E[E.length - 1].f).slice(0, 7);
+    if ((p = progVivo(r))) return diaCba(p.cuando).slice(0, 7);
+    return (d.fecha || "").slice(0, 7) || d.carpeta || d.mes || mesEnNombre(r) || "sin";
+  }
+  function mesTxt(k){ var p = String(k).split("-"), m = MES[p[1] - 1] || ""; return m.charAt(0).toUpperCase() + m.slice(1) + " " + p[0]; }
+  function carpTxt(k){ return k === "base" ? "Bases" : k === "auto" ? "Automáticos" : k === "sin" ? "Sin mes" : mesTxt(k); }
+  function mesMas(k, n){ var p = k.split("-"), x = new Date(+p[0], p[1] - 1 + n, 1); return x.getFullYear() + "-" + ("0" + (x.getMonth() + 1)).slice(-2); }
+  /* el cartel: verde enviado, amarillo programado, rosa para programar */
+  function estadoDe(r){
+    var d = r.datos, p = progVivo(r), x = progFallo(r), E = enviosDe(r);
+    if (d.auto) return prendido(r) ? ["ok", "Encendido"] : ["off", "Apagado"];
+    if (p) return ["prog", p.estado === "mandando" ? "Saliendo ahora" : "Programado · " + cuandoTxt(p.cuando, true)];
+    if (x) return ["mal", x.estado === "vencido" || pasada(x) ? "No salió" : "Envío incompleto"];
+    if (E.length && !(d.fecha && d.fecha > E[0].f)) return ["ok", "Enviado · " + fc(E[0].f).slice(0, 5)];
+    if (esBase(r)) return ["base", "Base"];
+    return ["falta", d.fecha ? "Para mandar · " + fc(d.fecha).slice(0, 5) : "Para programar"];
+  }
+  function elegirMes(titulo, k, lineas, si){
+    var s = h("select"), l = h("label", null, "Mes"), k0 = claveMes(), L = []; for (var i = 0; i < 13; i++) L.push(mesMas(k0, i)); if (L.indexOf(k) < 0) L.unshift(k);
+    L.forEach(function(x){ var o = h("option", null, mesTxt(x)); o.value = x; s.append(o); }); s.value = k; l.append(s);
+    return preguntar(titulo, lineas.concat(l), [[si, 1, "q-pri"], ["Cancelar", null]]).then(function(v){ return v ? s.value : null; });
+  }
+  function moverA(r){
+    var s = h("select", "q-mov"), k = carpetaDe(r), k0 = claveMes(), L = ["base"], i; s.setAttribute("aria-label", "Carpeta");
+    for (i = -1; i < 12; i++) L.push(mesMas(k0, i)); if (L.indexOf(k) < 0) L.splice(1, 0, k);
+    L.forEach(function(x){ var o = h("option", null, x === "sin" ? "Elegí la carpeta" : "Carpeta: " + carpTxt(x)); o.value = x; s.append(o); }); s.value = k;
+    s.onchange = function(){ var d = r.datos, v = s.value; if (v === "sin") return; if (v === "base" && progVivo(r)){ s.value = k; return toast("Está programada: primero cancelá el envío"); } d.base = v === "base"; if (v === "base"){ delete d.carpeta; delete d.carpetaFija; d.fecha = ""; d.hora = ""; } else { d.carpeta = v; d.carpetaFija = true; } guardar(r).then(function(){ avisarMin(r); toast("Pasó a " + carpTxt(v)); CARP[CANAL] = v; pintar(); }, function(){}); };
+    return s;
+  }
+  /* arranca en el mes de hoy; si no hay nada, en el próximo que tenga mails */
+  function carpetaAbierta(K){
+    var c = CARP[CANAL]; if (K.indexOf(c) >= 0) return c;
+    var k0 = claveMes(), M = K.filter(function(x){ return /^\d/.test(x); }).sort(), F = M.filter(function(x){ return x >= k0; });
+    return F[0] || M[M.length - 1] || K[0];
+  }
+  function pintarCarpetas(box, L){
+    var G = {}; L.forEach(function(r){ var k = carpetaDe(r); (G[k] = G[k] || []).push(r); });
+    if (CANAL === "min") G.auto = G.auto || [];
+    var M = Object.keys(G).filter(function(x){ return /^\d/.test(x); }).sort().reverse(), K = ["base"].concat(M, G.sin ? ["sin"] : [], G.auto ? ["auto"] : []); G.base = G.base || [];
+    var ab = carpetaAbierta(G.base.length ? K : K.slice(1).length ? K.slice(1) : K), fila = h("div", "q-cps");
+    K.forEach(function(k){
+      var b = btn("q-cp" + (k === ab ? " q-on" : ""), null, function(){ CARP[CANAL] = k; pintar(); }), n = G[k].length, C = {}, e = h("span", "q-cpe"); b.setAttribute("aria-pressed", k === ab ? "true" : "false");
+      G[k].forEach(function(r){ var x = estadoDe(r)[0]; C[x] = (C[x] || 0) + 1; });
+      b.append(h("b", null, carpTxt(k)), h("small", null, n + (n === 1 ? " mail" : " mails")));
+      if (k !== "base") [["ok", k === "auto" ? "encendido" : "enviado"], ["prog", "programado"], ["falta", "para programar"], ["mal", "con problema"], ["off", "apagado"]].forEach(function(x){ if (!C[x[0]]) return; var s = h("i", "q-e-" + x[0], String(C[x[0]])), q = x[1] + (C[x[0]] > 1 && !/^(para|con)/.test(x[1]) ? "s" : ""); s.title = C[x[0]] + " " + q; s.setAttribute("aria-label", C[x[0]] + " " + q); e.append(s); });
+      b.append(e); fila.append(b);
+    });
+    box.append(fila);
+    if (ab !== "auto" && ab !== "base"){ var ley = h("p", "q-ley"); [["ok", "Enviado"], ["prog", "Programado"], ["falta", "Para programar"]].forEach(function(x){ var s = h("span"); s.append(h("i", "q-e-" + x[0]), x[1]); ley.append(s); }); box.append(ley); }
+    var tx = ab === "base" ? "Son tus moldes: no se mandan. Tocá Duplicar y elegí el mes." : ab === "auto" ? "Salen solos cuando pasa algo en la tienda. " + (ROWS.some(prendido) ? "Los encendidos lo dicen en su tarjeta." : "Hoy están todos apagados: no se manda ninguno.") : ab === "sin" ? "Elegí en cada uno a qué mes va." : "";
+    if (tx) box.append(h("p", "q-note", tx));
+    return { k: ab, L: G[ab] };
+  }
   function pintarCamp(box){
-    var g = h("div", "q-grid"), gA = h("div", "q-grid"), ES_M = CANAL === "min";
-    var L = ROWS.filter(function(r){ return canalDe(r.datos) === CANAL && (VER_ARCH ? r.datos.archivado : !r.datos.archivado); });
-    L.forEach(function(r){
+    var g = h("div", "q-grid"), ES_M = CANAL === "min";
+    var L = ROWS.filter(function(r){ return canalDe(r.datos) === CANAL && (VER_ARCH ? r.datos.archivado : !r.datos.archivado); }), AB = VER_ARCH ? { k: "", L: L } : pintarCarpetas(box, L);
+    AB.L.forEach(function(r){
       var d = r.datos, cc = h("div", "q-cc"), th = h("div", "q-th"), fr = h("iframe");
       fr.setAttribute("loading", "lazy"); fr.setAttribute("tabindex", "-1"); fr.srcdoc = conFecha(r, function(){ return mailHTML(d, ejemplo(d)); }); th.append(fr); th.onclick = function(){ editar(r); };
       var cb = h("div", "q-cb"), chips = h("div", "q-chips");
       chips.append(h("span", "q-chip", TIPO[tipoDe(r)] || "Otro"));
+      var es = estadoDe(r); th.append(h("span", "q-cartel q-e-" + es[0], es[1]));
       if (d.archivado) chips.append(h("span", "q-chip", "Archivada"));
-      else if (d.auto) chips.append(prendido(r) ? h("span", "q-chip q-ok", "Automático · encendido") : h("span", "q-chip", "Automático · apagado"));
-      else if (progVivo(r)) chips.append(h("span", "q-chip q-ok", progVivo(r).estado === "mandando" ? "Saliendo ahora" : "Programada · " + cuandoTxt(progVivo(r).cuando, true)));
-      else if (progFallo(r)) chips.append(h("span", "q-chip q-no", progFallo(r).estado === "vencido" || pasada(progFallo(r)) ? "No salió a la hora elegida" : "El envío no se completó"));
-      else if (CANAL === "min" && enviadosMin(r)) chips.append(h("span", "q-chip q-ok", "Enviada a " + enviadosMin(r)));
-      else if (d.fecha && (ES_M || (PROGM && !histDe(r).some(function(x){ return !x.prueba && x.f >= d.fecha; })))) chips.append(h("span", "q-chip q-am", (d.fecha <= hoy() ? "Lista para mandar · " : "Recordatorio · ") + fc(d.fecha)));
-      else if (!ES_M && PROGM && histDe(r).some(function(x){ return !x.prueba; })) chips.append(h("span", "q-chip q-ok", "Enviada a " + histDe(r).filter(function(x){ return !x.prueba; })[0].n));
-      else if (!PROGM && d.activo && d.dia) chips.append(h("span", "q-chip q-ok", "Pensada para el día " + d.dia));
-      else chips.append(h("span", "q-chip q-am", "Borrador"));
       if (CANAL === "min"){ if (!d.auto) chips.append(h("span", "q-chip", (GRMIN[d.para] || "Todos") + " · " + destinatarios(d).length)); }
       else chips.append(h("span", "q-chip", (GR[d.para] || "Todos") + " · " + destinatarios(d).length));
       var ult = histDe(r).filter(function(x){ return !x.prueba; })[0];
       cb.append(h("h4", null, d.nombre || "Sin nombre"), h("div", "q-as", conFecha(r, function(){ return reemplazar(d.asunto, ejemplo(d)); }) || "Sin asunto"), chips,
         h("div", "q-as", d.auto && prendido(r) && AUT[d.auto].error ? "Atención: " + AUT[d.auto].error : d.auto && AUTN[d.auto] ? "Se mandó " + AUTN[d.auto] + (AUTN[d.auto] === 1 ? " vez" : " veces") : ult ? "Último envío: " + fc(ult.f) + " a " + ult.n : "Todavía no se mandó"));
+      if (!d.auto && !d.archivado) cb.append(moverA(r));
       var a = h("div", "q-acts");
       a.append(btn("", "Editar", function(){ editar(r); }), btn("", "Duplicar", function(){ duplicar(r); }),
         btn("", d.archivado ? "Recuperar" : "Archivar", function(){ if (d.auto && prendido(r)) return toast("Está encendido: primero apagalo"); if (progVivo(r)) return toast("Está programada: primero cancelá el envío"); d.archivado = !d.archivado; if (d.archivado) d.activo = false; guardar(r).then(function(){ return avisarMin(r); }).then(pintar); }));
-      cb.append(a); cc.append(th, cb); (ES_M && d.auto ? gA : g).append(cc);
+      cb.append(a); cc.append(th, cb); g.append(cc);
     });
-    if (!VER_ARCH){ var nw = btn("q-new", null, function(){ elegirPlantilla(false); }); nw.append(h("b", null, "+"), h("span", null, "Nueva campaña")); g.append(nw); }
+    if (!VER_ARCH){ var AU = AB.k === "auto", nw = btn("q-new", null, function(){ elegirPlantilla(AU); }); nw.append(h("b", null, "+"), h("span", null, AU ? "Sumar automático" : AB.k === "base" ? "Nueva base" : "Nueva campaña")); g.append(nw); }
     box.append(g);
-    if (ES_M && !VER_ARCH){ var na = btn("q-new", null, function(){ elegirPlantilla(true); }); na.append(h("b", null, "+"), h("span", null, "Sumar automático")); gA.append(na); }
-    if (ES_M && gA.children.length){ var ta = h("h3", null, "Automáticos"); ta.style.cssText = "margin:34px 0 2px;font-size:19px;font-weight:500"; box.append(ta, h("p", "q-note", "Salen solos cuando pasa algo en la tienda. " + (ROWS.some(prendido) ? "Los encendidos lo dicen en su tarjeta." : "Hoy están todos apagados: no se manda ninguno.")), gA); }
     var arch = ROWS.filter(function(r){ return canalDe(r.datos) === CANAL && r.datos.archivado; }).length;
     if (arch || VER_ARCH){ var p = h("p", "q-note"); p.append(btn("q-sec", VER_ARCH ? "← Volver a las campañas" : "Ver archivadas (" + arch + ")", function(){ VER_ARCH = !VER_ARCH; pintar(); })); box.append(p); }
     box.append(h("p", "q-note", ES_M || PROGM ? "Una campaña sale solo si apretás Enviar o si la programás con día y hora." : "Ningún mail sale solo: se manda cuando entrás a la campaña, apretás Enviar y confirmás."));
@@ -1610,13 +1668,24 @@
   }
   function crear(k){
     var t = (CANAL === "min" ? PLANTMIN : PLANT)[k], d = JSON.parse(JSON.stringify(t.d)); d.nombre = t.nombre; d.canal = CANAL; d.activo = false; d.productos = []; d.banner = ""; d.historial = [];
+    if (!d.auto){ var kc = CARP[CANAL]; if (kc === "base") d.base = true; else d.carpeta = /^\d/.test(kc || "") && kc >= claveMes() ? kc : claveMes(); }
     var row = { id: "mc_" + Date.now().toString(36), orden: (ROWS.length + 1) * 10, datos: d };
     ROWS.push(row); guardar(row).then(function(){ pintar(); editar(row); });
   }
   function duplicar(r){
-    var d = JSON.parse(JSON.stringify(r.datos)); d.nombre = (d.nombre || "Campaña") + " (copia)"; d.activo = false; d.archivado = false; d.fecha = ""; d.hora = ""; d.avisada = ""; d.historial = [];
+    if (r.datos.auto) return copiar(r, "");
+    var k0 = claveMes(), k = carpetaDe(r); k = /^\d/.test(k) ? (mesMas(k, 1) > k0 ? mesMas(k, 1) : k0) : new Date().getDate() > 20 ? mesMas(k0, 1) : k0;
+    elegirMes("¿Para qué mes es la copia?", k, ["Se arma una copia de \"" + (r.datos.nombre || "Campaña") + "\" en la carpeta de ese mes. La original no cambia."], "Duplicar").then(function(v){ if (v) copiar(r, v); });
+  }
+  function copiar(r, k){
+    var d = JSON.parse(JSON.stringify(r.datos)), n = d.nombre || "Campaña"; d.activo = false; d.archivado = false; d.fecha = ""; d.hora = ""; d.avisada = ""; d.historial = [];
+    if (k){
+      ["mes", "tema", "carpetaFija", "base"].forEach(function(x){ delete d[x]; }); d.carpeta = k;
+      n = n.replace(/^\s*base\s*[-·:–—]*\s*/i, "").replace(/\s*\(copia\)/gi, "").replace(new RegExp("\\s*[-·–—]?\\s*(de\\s+)?(" + MES.join("|") + ")(\\s+20\\d\\d)?(\\s+\\d{1,2}\\/\\d{1,2})?\\s*$", "i"), "").trim() || "Campaña";
+      d.nombre = n + " · " + mesTxt(k);
+    } else d.nombre = n + " (copia)";
     var row = { id: "mc_" + Date.now().toString(36), orden: (ROWS.length + 1) * 10, datos: d };
-    ROWS.push(row); guardar(row).then(pintar);
+    guardar(row).then(function(){ ROWS.push(row); if (k) CARP[CANAL] = k; pintar(); toast(k ? "Lista en " + mesTxt(k) : "Copia lista"); }, function(){});
   }
 
   /* ---------- logo sobre la foto principal ---------- */
@@ -1805,6 +1874,14 @@
     var estAuto = h("p", "q-hint");
     function verAuto(){ var on = prendido(row); env.textContent = on ? "Apagar" : "Encender…"; env.className = on ? "q-sec" : "q-pri"; env.title = on ? "Deja de mandarse" : "Antes de encenderlo te pide confirmar"; estAuto.textContent = on ? "Automático · encendido. Los cambios que hagas empiezan a salir cuando cerrás este mail." : "Automático · apagado: no se manda a nadie."; }
     if (ES_MIN){ env.textContent = "Enviar…"; env.title = "Antes de mandar te muestra a cuántas personas y te pide confirmar"; if (d.auto) verAuto(); }
+    var CUA = null, ERAB = null;
+    function dupBase(){ cerrar.click(); duplicar(row); }
+    function verBase(){
+      var b = esBase(row); if (b === ERAB) return; ERAB = b; env.style.setProperty("display", b ? "none" : "", b ? "important" : "");
+      if (b && d.fecha && !progVivo(row)){ d.fecha = ""; d.hora = ""; guardar(row).then(function(){ return avisarMin(row); }, function(){}); } /* le había quedado una fecha */
+      if (CUA) CUA.pinta();
+    }
+    verBase();
     eh.append(nm, est, pru, env, cerrar);
     var mt = h("div", "q-mtabs"), ms = h("div", "q-seg");
     var bE = btn("q-on", "Editar", function(){ E.className = "nvme m-ed"; bE.className = "q-on"; bV.className = ""; }), bV = btn("", "Ver cómo queda", function(){ E.className = "nvme m-pv"; bV.className = "q-on"; bE.className = ""; refrescar(true); });
@@ -1822,7 +1899,7 @@
     function refrescar(ya){ clearTimeout(tR); tR = setTimeout(function(){ var y = pv.contentWindow ? pv.contentWindow.scrollY : 0; var c = ejemplo(d); ENPV = true; try { pv.srcdoc = _nvBlank(conFecha(row, function(){ return mailHTML(canalDe(d) === "min" ? Object.assign({}, d, { bajaLink: location.origin + location.pathname.replace(/[^\/]*$/, "") + "baja.html?t=ejemplo" }) : d, c); })); } finally { ENPV = false; } pv.onload = function(){ try { pv.contentWindow.scrollTo(0, y); } catch(e){} }; quien.textContent = "Ejemplo con: " + (c.nombre || ""); }, ya ? 0 : 250); }
     function cambio(){ est.textContent = "Guardando…"; refrescar(); clearTimeout(tG); tG = setTimeout(guardarYa, 900); }
     function guardarYa(){ clearTimeout(tG); return guardar(row).then(function(){ est.textContent = "Todo guardado ✓"; }, function(){ est.textContent = "No se pudo guardar"; }); }
-    nm.oninput = function(){ d.nombre = nm.value; cambio(); };
+    nm.oninput = function(){ d.nombre = nm.value; cambio(); }; nm.onchange = verBase; /* si le cambian el nombre a "BASE …" o se lo sacan */
 
     function sec(t, extra){ var s = h("div", "q-sc"), hh = h("h5", null, t); if (extra) hh.append(extra); s.append(hh); ef.append(s); return s; }
     function campo(s, t, k, tipo, ph, hint){
@@ -1837,7 +1914,7 @@
       if (d.auto){ s1.append(estAuto); (REGLAS[d.auto] || []).concat("A los bloqueados no les llega nunca.").forEach(function(x){ s1.append(h("p", "q-hint", "· " + x)); }); s1.append(cuentaAuto(d.auto)); }
       else {
         var pcm = h("div", "q-pc"), cum = h("p", "q-hint"), lm = h("div", "q-lst");
-        var contar = function(){ var n = destMin(d).length; cum.textContent = CONT ? "Le llega a " + n + " persona" + (n === 1 ? "" : "s") + " (las que aceptaron y no se dieron de baja)." : "Cargando contactos…"; };
+        var contar = function(){ var n = destMin(d).length; cum.textContent = CONT ? (esBase(row) ? "La copia le llegaría a " : "Le llega a ") + n + " persona" + (n === 1 ? "" : "s") + " (las que aceptaron y no se dieron de baja)." : "Cargando contactos…"; };
         var pintarParaMin = function(){
           pcm.innerHTML = ""; lm.innerHTML = "";
           Object.keys(GRMIN).forEach(function(k){ var b = btn((d.para || "todos") === k ? "q-on" : "", GRMIN[k], function(){ d.para = k; pintarParaMin(); cambio(); }); if (k !== "mano") b.append(h("small", null, destMin({ para: k }).length)); pcm.append(b); });
@@ -1845,14 +1922,14 @@
           if (d.para === "mano"){ d.elegidos = d.elegidos || []; contactosMin().filter(recibeMin).sort(function(a, b){ return String(a.nombre || a.email).localeCompare(String(b.nombre || b.email)); }).forEach(function(c){ var l = h("label"), ch = h("input"); ch.type = "checkbox"; ch.checked = d.elegidos.indexOf(c.id) >= 0; ch.onchange = function(){ var i = d.elegidos.indexOf(c.id); if (ch.checked && i < 0) d.elegidos.push(c.id); if (!ch.checked && i >= 0) d.elegidos.splice(i, 1); contar(); cambio(); }; l.append(ch, h("span", null, (c.nombre ? c.nombre + " · " : "") + c.email)); lm.append(l); }); }
         };
         pintarParaMin(); s1.append(pcm, cum, lm); if (!CONT) cargarMin().then(pintarParaMin);
-        var tc = h("label", null, "¿Cuándo sale? (opcional)"), cc = cuadroCuando(row, function(){ cambio(); }, function(){ refrescar(); }); tc.style.marginTop = "14px"; s1.append(tc, cc.box); if (!PROG) cargarProg().then(cc.pinta);
+        var tc = h("label", null, esBase(row) ? "Para mandarla" : "¿Cuándo sale? (opcional)"), cc = CUA = cuadroCuando(row, function(){ cambio(); }, function(){ refrescar(); }, dupBase); tc.style.marginTop = "14px"; s1.append(tc, cc.box); if (!PROG) cargarProg().then(cc.pinta);
       }
     } else {
     var pc = h("div", "q-pc"), cuenta = h("p", "q-hint");
     function pintarPara(){
       pc.innerHTML = "";
       ["todos", "act", "con", "dor", "mano"].forEach(function(k){ var b = btn(d.para === k || (!d.para && k === "todos") ? "q-on" : "", GR[k], function(){ d.para = k; pintarPara(); cambio(); }); if (k !== "mano") b.append(h("small", null, destinatarios({ para: k }).length)); pc.append(b); });
-      var n = destinatarios(d).length; cuenta.textContent = "Le llega a " + n + " cliente" + (n === 1 ? "" : "s") + " (los que tienen mail y no se dieron de baja).";
+      var n = destinatarios(d).length; cuenta.textContent = (esBase(row) ? "La copia le llegaría a " : "Le llega a ") + n + " cliente" + (n === 1 ? "" : "s") + " (los que tienen mail y no se dieron de baja).";
       lst.style.display = d.para === "mano" ? "" : "none"; if (d.para === "mano") pintarLista();
     }
     var lst = h("div", "q-lst");
@@ -1860,12 +1937,12 @@
       lst.innerHTML = ""; d.elegidos = d.elegidos || [];
       suscriptos().sort(function(a, b){ return String(a.nombre).localeCompare(String(b.nombre)); }).forEach(function(c){
         var l = h("label"), ch = h("input"); ch.type = "checkbox"; ch.checked = d.elegidos.indexOf(c.id) >= 0;
-        ch.onchange = function(){ var i = d.elegidos.indexOf(c.id); if (ch.checked && i < 0) d.elegidos.push(c.id); if (!ch.checked && i >= 0) d.elegidos.splice(i, 1); var n = destinatarios(d).length; cuenta.textContent = "Le llega a " + n + " cliente" + (n === 1 ? "" : "s") + "."; cambio(); };
+        ch.onchange = function(){ var i = d.elegidos.indexOf(c.id); if (ch.checked && i < 0) d.elegidos.push(c.id); if (!ch.checked && i >= 0) d.elegidos.splice(i, 1); var n = destinatarios(d).length; cuenta.textContent = (esBase(row) ? "La copia le llegaría a " : "Le llega a ") + n + " cliente" + (n === 1 ? "" : "s") + "."; cambio(); };
         l.append(ch, h("span", null, c.nombre + " · " + c.email)); lst.append(l);
       });
     }
     s1.append(pc, cuenta, lst); pintarPara();
-    if (PROGM){ var tm = h("label", null, "¿Cuándo sale? (opcional)"), cm = cuadroCuando(row, function(){ cambio(); }, function(){ refrescar(); }); tm.style.marginTop = "14px"; s1.append(tm, cm.box); }
+    if (PROGM){ var tm = h("label", null, esBase(row) ? "Para mandarla" : "¿Cuándo sale? (opcional)"), cm = CUA = cuadroCuando(row, function(){ cambio(); }, function(){ refrescar(); }, dupBase); tm.style.marginTop = "14px"; s1.append(tm, cm.box); }
     var dos = h("div", "q-two"); if (!PROGM) s1.append(dos);
     var ld = h("label", null, "Pensada para el día (la mandás vos)"), sd = h("select");
     var o0 = h("option", null, "Sin día fijo"); o0.value = ""; sd.append(o0);
@@ -2007,6 +2084,7 @@
     // enviar a todos los destinatarios de la campaña (de a 20, desde nervodesignmayorista@gmail.com)
     env.onclick = function(){
       if (ES_MIN && d.auto){ if (env.disabled) return; env.disabled = true; interruptor(row).catch(function(){ toast("No se pudo cambiar. Fijate la conexión y probá de nuevo."); }).then(function(){ env.disabled = false; verAuto(); }); return; }
+      if (esBase(row)) return toast(NOBASE);
       if (progVivo(row)) return toast("Está programada: primero cancelá el envío");
       if (ES_MIN){ if ((d.estilo || {}).logo) return enviarMin(row, env, cerrar); env.disabled = true; return conLogo(function(){ env.disabled = false; enviarMin(row, env, cerrar); }); }
       var L = destinatarios(d).filter(conMail);
@@ -2079,11 +2157,11 @@
     abrir(c, "camp");
     cargar().then(function(){
       if (!ROWS.length && RES && RES.length) return; /* no se pudo leer: ya avisó */
-      var r = ROWS.filter(function(x){ var d = x.datos; return canalDe(d) === c && !d.archivado && d.mes === k && (c === "may" || d.tema === tema[0]) && !histDe(x).some(function(y){ return !y.prueba; }) && !progVivo(x); })[0];
+      var r = ROWS.filter(function(x){ var d = x.datos; return canalDe(d) === c && !d.archivado && d.mes === k && !esBase(x) && (c === "may" || d.tema === tema[0]) && !histDe(x).some(function(y){ return !y.prueba; }) && !progVivo(x); })[0];
       if (r){ pintar(); return editar(r); }
-      var d, base = c === "may" && ROWS.filter(function(x){ return canalDe(x.datos) === "may" && !x.datos.archivado && tipoDe(x) === "catalogo"; }).sort(function(a, b){ return String(b.cambiado || "") < String(a.cambiado || "") ? -1 : 1; })[0];
+      var d, base = c === "may" && ROWS.filter(function(x){ return canalDe(x.datos) === "may" && !x.datos.archivado && tipoDe(x) === "catalogo"; }).sort(function(a, b){ return esBase(b) - esBase(a) || (String(b.cambiado || "") < String(a.cambiado || "") ? -1 : 1); })[0];
       if (base) d = clon(base.datos); else d = clon((c === "may" ? PLANT.catalogo : PLANTMIN.novedades).d);
-      ["fecha", "hora", "avisada", "auto", "autoDias", "elegidos"].forEach(function(x){ delete d[x]; });
+      ["fecha", "hora", "avisada", "auto", "autoDias", "elegidos", "carpeta", "carpetaFija", "base"].forEach(function(x){ delete d[x]; });
       d.canal = c; d.tipo = c === "may" ? "catalogo" : "novedades"; d.para = "todos"; d.mes = k; d.activo = false; d.archivado = false; d.historial = []; d.productos = d.productos || []; d.banner = d.banner || "";
       d.nombre = c === "may" ? "Catálogo de " + m : "Bienvenido " + m;
       if (c === "min"){
@@ -2092,7 +2170,7 @@
         d.bloques.forEach(function(b){ if (b.t === "titulo"){ b.et = "Bienvenido " + m; b.a = tema[0]; b.b = ""; b.tam = 34; } if (b.t === "texto") b.txt = "Hola {nombre}! " + tema[1]; if (b.t === "productos") b.tit = "Elegidas para " + m; });
       }
       var row = { id: "mc_" + Date.now().toString(36), orden: (ROWS.length + 1) * 10, datos: d };
-      guardar(row).then(function(){ ROWS.push(row); pintar(); editar(row); }, function(){});
+      guardar(row).then(function(){ ROWS.push(row); CARP[c] = k; pintar(); editar(row); }, function(){});
     });
   }
   function tarjetaMes(box){
@@ -2132,6 +2210,30 @@
     if (nueva){ pintar(); if (!ROWS) cargar().then(pintar); if (CANAL === "min" && !CONT) cargarMin().then(pintar); }
   }
   document.addEventListener("click", function(e){ if (e.target.closest && e.target.closest("#tab-may") && MODO){ MODO = false; setTimeout(montar, 0); } }, true);
+  (function(){
+    var s = document.createElement("style"), P = "html:not(#m1):not(#m2):not(#m3) body #nvml "; s.id = "nvtema-keep";
+    s.textContent = [
+      ".q-cps{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(168px,1fr))!important;gap:10px!important;margin:4px 0 12px!important}",
+      ".q-cp{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:2px 8px!important;text-align:left!important;align-items:center!important;background:#fff!important;border:1.5px solid transparent!important;border-radius:var(--qcb,12px)!important;padding:12px 14px!important;min-height:64px!important;color:#2A211C!important;cursor:pointer!important;box-shadow:0 1px 2px rgba(58,36,28,.06)!important}",
+      ".q-cp b{grid-column:1/-1!important;font-size:15px!important;font-weight:500!important;color:#2A211C!important}",
+      ".q-cp small{font-size:12.5px!important;color:#6E625B!important}",
+      ".q-cp.q-on{border-color:#A83258!important;background:#FFF7F9!important}.q-cp.q-on b".replace("}.q-cp", "}" + P + ".q-cp") + "{color:#8E2447!important}",
+      ".q-cpe{display:flex!important;gap:4px!important}",
+      ".q-cpe i{font-style:normal!important;font-size:11.5px!important;font-weight:500!important;min-width:20px!important;height:20px!important;padding:0 5px!important;box-sizing:border-box!important;border-radius:var(--qcp,999px)!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}",
+      ".q-ley{display:flex!important;flex-wrap:wrap!important;gap:6px 16px!important;margin:0 0 14px!important;font-size:12.5px!important;color:#6E625B!important}",
+      ".q-ley span{display:inline-flex!important;align-items:center!important;gap:6px!important}",
+      ".q-ley i{width:11px!important;height:11px!important;border-radius:50%!important}",
+      ".q-cartel{position:absolute!important;left:12px!important;top:12px!important;z-index:2!important;font-size:12.5px!important;font-weight:500!important;line-height:1!important;padding:8px 12px!important;border-radius:var(--qcp,999px)!important;box-shadow:0 2px 8px rgba(40,28,20,.18)!important;white-space:nowrap!important}",
+      ".q-e-ok{background:#2E7D4F!important;color:#fff!important}",
+      ".q-e-prog{background:#F6C945!important;color:#3B2A00!important}",
+      ".q-e-falta{background:#F4C6D5!important;color:#7A1C3C!important}",
+      ".q-e-mal{background:#B3261E!important;color:#fff!important}",
+      ".q-e-off{background:#E3DEDA!important;color:#4F4641!important}",
+      ".q-e-base{background:#35261E!important;color:#fff!important}",
+      ".q-mov{font:inherit!important;font-size:13px!important;width:100%!important;min-height:36px!important;padding:6px 10px!important;border:1px solid #E6DEDA!important;border-radius:var(--qcb,10px)!important;background:#fff!important;color:#4F4641!important;box-sizing:border-box!important}"
+    ].map(function(x){ return P + x; }).join("\n") + "@media(max-width:760px){" + P + ".q-cps{grid-template-columns:repeat(2,minmax(0,1fr))!important}" + P + ".q-mov{font-size:16px!important}}";
+    document.head.append(s);
+  })();
   function quienSoy(){ try { SB().auth.getUser().then(function(r){ SOY = (r && r.data && r.data.user && r.data.user.email) || ""; }); } catch(e){} }
   quienSoy();
   setInterval(function(){ try { if (!SOY && SB()) quienSoy(); montar(); } catch(e){} }, 600);
