@@ -1506,7 +1506,7 @@
   function esBase(r){ var d = r.datos; return !d.auto && (d.base === true || (d.base !== false && /^\s*base(?![a-záéíóúñ])/i.test(d.nombre || ""))); }
   function enviosDe(r){ return histDe(r).filter(function(x){ return !x.prueba && +x.n > 0; }); }
   function mesEnNombre(r){
-    var n = String(r.datos.nombre || "").toLowerCase(), m = n.match(new RegExp("(?:^|[^a-záéíóúñ])(" + MES.join("|") + ")(?![a-záéíóúñ])")); if (!m) return "";
+    var n = String(r.datos.nombre || "").toLowerCase(), m = n.match(new RegExp("(?:^|[^a-záéíóúñ])(" + MES.join("|") + ")(?![a-záéíóúñ])")), f = !m && n.match(/(?:^|[^\d\/])(?:0?[1-9]|[12]\d|3[01])\/(0?[1-9]|1[0-2])(?![\d\/])/); if (f) m = [0, MES[f[1] - 1]]; if (!m) return "";
     var c = new Date(r.creado || parseInt(String(r.id).replace(/^mc_/, ""), 36) || Date.now()); if (isNaN(c) || c.getFullYear() < 2020 || c.getFullYear() > 2100) c = new Date();
     var i = MES.indexOf(m[1]), y = n.match(/\b(20\d\d)\b/); return (y ? +y[1] : c.getFullYear() + (i < c.getMonth() ? 1 : 0)) + "-" + ("0" + (i + 1)).slice(-2);
   }
@@ -1681,7 +1681,7 @@
     var d = JSON.parse(JSON.stringify(r.datos)), n = d.nombre || "Campaña"; d.activo = false; d.archivado = false; d.fecha = ""; d.hora = ""; d.avisada = ""; d.historial = [];
     if (k){
       ["mes", "tema", "carpetaFija", "base"].forEach(function(x){ delete d[x]; }); d.carpeta = k;
-      n = n.replace(/^\s*base\s*[-·:–—]*\s*/i, "").replace(/\s*\(copia\)/gi, "").replace(new RegExp("\\s*[-·–—]?\\s*(de\\s+)?(" + MES.join("|") + ")(\\s+20\\d\\d)?(\\s+\\d{1,2}\\/\\d{1,2})?\\s*$", "i"), "").trim() || "Campaña";
+      n = n.replace(/^\s*(base|\d{1,2}\/\d{1,2})\s*[-·:|–—]*\s*/i, "").replace(/\s*\(copia\)/gi, "").replace(new RegExp("\\s*[-·–—]?\\s*(de\\s+)?(" + MES.join("|") + ")(\\s+20\\d\\d)?(\\s+\\d{1,2}\\/\\d{1,2})?\\s*$", "i"), "").trim() || "Campaña";
       d.nombre = n + " · " + mesTxt(k);
     } else d.nombre = n + " (copia)";
     var row = { id: "mc_" + Date.now().toString(36), orden: (ROWS.length + 1) * 10, datos: d };
