@@ -330,6 +330,21 @@
       P.hd.querySelector(".q-x").onclick = function(){ fin(null); }; P.p.onclick = function(e){ if (e.target === P.p) fin(null); };
     });
   }
+  /* la prueba le llega a quienes estén tildados: los mails salen de la lista del equipo, no del código */
+  function elegirPrueba(){
+    return SB().from("miembros").select("email,nombre").then(function(r){ return r.error ? [] : r.data || []; }, function(){ return []; }).then(function(E){
+      E = E.filter(function(x){ return /@/.test(x.email || ""); }); if (!E.length) E = [{ email: SOY, nombre: "Yo" }];
+      var no = []; try { no = JSON.parse(localStorage.getItem("nvml-prueba-no") || "[]"); } catch(e){}
+      var T = E.map(function(x){ var l = h("label", "q-tilde"), c = h("input"); c.type = "checkbox"; c.checked = no.indexOf(x.email) < 0; l.append(c, h("span", null, (x.nombre ? x.nombre + " · " : "") + x.email)); return { x: x, c: c, l: l }; });
+      return preguntar("¿A quién le mandamos la prueba?", T.map(function(y){ return y.l; }).concat("Es solo para que la vean ustedes: no le llega a ningún cliente."), [["Mandar prueba", 1, "q-pri"], ["Cancelar", null]]).then(function(si){
+        if (!si) return null;
+        var L = T.filter(function(y){ return y.c.checked; }).map(function(y){ return y.x; });
+        if (!L.length){ toast("Elegí al menos un mail"); return null; }
+        try { localStorage.setItem("nvml-prueba-no", JSON.stringify(T.filter(function(y){ return !y.c.checked; }).map(function(y){ return y.x.email; }))); } catch(e){}
+        return L;
+      });
+    });
+  }
   function aceptoMin(c, fuente, vuelve){
     var ya = new Date().toISOString(), v = { acepta_en: ya, acepta_fuente: fuente, cambiado: ya, por: SOY }, q;
     if (vuelve){ v.baja_en = null; v.baja_motivo = ""; }
@@ -1785,7 +1800,7 @@
     var E = h("div", "nvme m-ed"), eh = h("div", "q-eh");
     var nm = h("input", "q-nm"); nm.value = d.nombre || ""; nm.placeholder = "Nombre de la campaña";
     var est = h("span", "q-st", "Todo guardado");
-    var pru = btn("q-sec", "✉ Mandarme una prueba"), env = btn("q-pri", "Enviar ahora"); env.title = "Sale desde nervodesignmayorista@gmail.com";
+    var pru = btn("q-sec", "✉ Mandar una prueba"), env = btn("q-pri", "Enviar ahora"); env.title = "Sale desde nervodesignmayorista@gmail.com";
     var cerrar = btn("q-x", "×", function(){ if (MANDANDO) return; guardarYa().then(function(){ if (d.fecha) return avisarMin(row); }); if (d.auto && prendido(row)){ var fa = faltaAuto(d); if (fa){ toast("Sigue encendido con el diseño anterior. " + fa); } else subirAuto(row).then(function(){ toast("Los próximos mails ya salen con los cambios"); }, function(){ toast("Sigue encendido con el diseño anterior: no se pudieron pasar los cambios"); }); } E.remove(); document.body.style.overflow = ""; pintar(); });
     var estAuto = h("p", "q-hint");
     function verAuto(){ var on = prendido(row); env.textContent = on ? "Apagar" : "Encender…"; env.className = on ? "q-sec" : "q-pri"; env.title = on ? "Deja de mandarse" : "Antes de encenderlo te pide confirmar"; estAuto.textContent = on ? "Automático · encendido. Los cambios que hagas empiezan a salir cuando cerrás este mail." : "Automático · apagado: no se manda a nadie."; }
@@ -1971,18 +1986,23 @@
     s8.append(h("p", "q-hint", "Va solo: links al catálogo, WhatsApp y tienda, y el link para darse de baja (así no es spam). Si alguien se da de baja, apagalo en Destinatarios."));
 
     }
-    function conLogo(f){ if ((d.estilo || {}).logo) return f(); toast("Preparando el logo…"); logoPNG().then(function(u){ d.estilo.logo = u; guardarYa(); f(); }, function(){ f(); }); }
+    var sinLogo = false;
+    function conLogo(f){ if ((d.estilo || {}).logo) return f(); toast("Preparando el logo…"); logoPNG().then(function(u){ d.estilo.logo = u; guardarYa(); f(); }, function(){ sinLogo = true; f(); }); }
     // prueba
     pru.onclick = function(){
       if (!/@/.test(SOY)){ toast("No encontré tu mail"); return; }
-      if (!(d.estilo || {}).logo) return conLogo(function(){ pru.click(); });
-      guardarYa(); pru.disabled = true; pru.textContent = "Mandando…";
-      var ej = ejemplo(d);
-      function fin(ok){ pru.disabled = false; pru.textContent = "✉ Mandarme una prueba"; toast(ok ? "Prueba enviada a " + SOY : "No se pudo mandar la prueba"); if (ok){ d.historial.unshift({ f: hoy(), n: 1, prueba: true, por: SOY, para: SOY }); guardar(row); } }
+      if (!(d.estilo || {}).logo && !sinLogo) return conLogo(function(){ pru.click(); });
+      if (pru.disabled) return; pru.disabled = true;
+      elegirPrueba().then(function(EQ){
+      if (!EQ){ pru.disabled = false; return; }
+      guardarYa(); pru.textContent = "Mandando…";
+      var ej = ejemplo(d), quienes = function(ids){ return EQ.filter(function(x, i){ return ids.indexOf("prueba-" + row.id + "-" + i) >= 0; }).map(function(x){ return x.nombre || x.email; }).join(", "); };
+      function fin(ok){ pru.disabled = false; pru.textContent = "✉ Mandar una prueba"; var n = ok && ok.length || 0; toast(n ? "Prueba enviada a " + quienes(ok) + (n < EQ.length ? ". A los demás no salió: probá de nuevo" : "") : "No se pudo mandar la prueba"); if (n){ d.historial.unshift({ f: hoy(), n: n, prueba: true, por: SOY, para: quienes(ok) }); guardar(row); } }
       try {
-        google.script.run.withSuccessHandler(function(r){ fin(r && (r.ok || []).length); }).withFailureHandler(function(){ fin(false); })
-          .mandarMails(JSON.stringify({ asunto: "[Prueba] " + reemplazar(d.asunto, ej), fotos: [], para: [{ id: "prueba-" + row.id, email: SOY, html: mailHTML(d, ej), texto: mailTexto(d, ej) }] }));
+        google.script.run.withSuccessHandler(function(r){ fin(r && r.ok); }).withFailureHandler(function(){ fin(false); })
+          .mandarMails(JSON.stringify({ asunto: "[Prueba] " + reemplazar(d.asunto, ej), fotos: [], para: EQ.map(function(x, i){ return { id: "prueba-" + row.id + "-" + i, email: x.email, html: mailHTML(d, ej), texto: mailTexto(d, ej) }; }) }));
       } catch(e){ fin(false); }
+      });
     };
     // enviar a todos los destinatarios de la campaña (de a 20, desde nervodesignmayorista@gmail.com)
     env.onclick = function(){
@@ -1992,7 +2012,7 @@
       var L = destinatarios(d).filter(conMail);
       if (!L.length){ toast("Esta campaña no tiene a quién mandarle"); return; }
       if (!d.asunto){ toast("Falta el asunto"); return; }
-      if (!(d.estilo || {}).logo) return conLogo(function(){ env.click(); });
+      if (!(d.estilo || {}).logo && !sinLogo) return conLogo(function(){ env.click(); });
       if (!window.confirm("¿Mandar \"" + reemplazar(d.asunto, L[0]) + "\" a " + L.length + " cliente" + (L.length > 1 ? "s" : "") + " ahora?\n\nSale desde nervodesignmayorista@gmail.com.")) return;
       guardarYa(); env.disabled = true; pru.disabled = true;
       var ok = 0, err = 0, i = 0, cuota = false, N = /\{nombre\}/.test(d.asunto) ? 1 : 20; /* si el asunto lleva el nombre, va de a uno */
