@@ -1389,9 +1389,10 @@
     if (!sb() || Date.now() - LUUSD < 90e3) return; LUUSD = Date.now();
     var desde = new Date(Math.max(Date.now() - 3 * 864e5, Date.parse("2026-11-27T20:30:00Z"))).toISOString();
     if (window.__nvHay && !window.__nvHay("movimientos", "usd", 5 * 60e3, "movimientos")) return;
-    sb().from("movimientos").select("id,msg_id,texto,autor,monto,creado,adj,cat,por,cuenta,contraparte,estado,signo").gte("creado", desde).order("id", { ascending: false }).limit(60).then(function(r){
+    sb().from("movimientos").select("id,msg_id,texto,autor,monto,creado,adj,cat,por,cuenta,contraparte,estado,signo,cliente").gte("creado", desde).order("id", { ascending: false }).limit(60).then(function(r){
       (r.data || []).forEach(function(mv){
         var t = String(mv.texto || ""), low = t.toLowerCase();
+        if (window.__nvEsInfo && (window.__nvEsInfo(t, mv.msg_id) || (mv.cliente && mv.cliente.info))) return; /* es información, no plata */
         if (!/(u\$s|us\$|usd|d[oó]lar)/i.test(t)) return;
         var usd = usdDe(t);
         if (!usd){ if (/facebook|meta|publicidad|\bads?\b/i.test(t)) usdFotoMov(mv, t); return; }
@@ -3057,7 +3058,7 @@
     if (!S || !P.contains(S)){
       S = document.createElement("section"); S.id = "nvUsdBlq"; S.className = "nvmov-blq cerr";
       S.innerHTML = '<button class="nvmov-blqh" type="button"><i class="nvmov-chev">›</i><b>🇺🇸 Movimientos USD</b><em class="ok">al día</em><small>Pagos de publicidad con dólares de Euge (+) y compras para recuperar (−) · al aprobar pasan a Dólares publicidad · Euge</small></button><div class="nvusd-b"></div>';
-      P.appendChild(S);
+      P.insertBefore(S, P.querySelector("#nvInfoBlq")); /* ventas, pesos, dólares, información */
       S.querySelector(".nvmov-blqh").onclick = function(){ UP.abierto = !UP.abierto; usdPintar(); };
       S.addEventListener("click", function(e){
         if (e.target.closest(".nvusd-cb")){ usdCompraAbrir(); return; }

@@ -122,6 +122,7 @@
     var o = [], V = window.__nvBuscar, n = cuenta($("#tab-mov")), act = abiertos(S), H = null; try { H = N().hoyData(); } catch(e){}
     function abre(x){ return function(){ V.venta("min", String(x.r.num || x.r.venta || cli(x.r))); }; }
     if (n) o.push({ t: n === 1 ? "Aprobar 1 movimiento" : "Aprobar " + n + " movimientos", s: "Esperan tu OK", v: "Revisar", f: function(){ $("#tab-mov").click(); } });
+    var inf = window.__nvMovInfo ? window.__nvMovInfo.cuantas() : 0; if (inf) o.push({ t: inf === 1 ? "Leer 1 información" : "Leer " + inf + " informaciones", s: "Avisos en Movimientos", v: "Ver", f: function(){ window.__nvMovInfo.abrir(); } });
     var li = act.filter(function(x){ return /LISTO/i.test(une(x.r.env)); }), ta = act.filter(function(x){ return !/LISTO/i.test(une(x.r.env)) && x.d > 12; });
     if (li.length) o.push({ t: "Despachar a " + cli(li[0].r), s: "Listo, compró hace " + dias(li[0].d) + mas(li.length), v: "Abrir", f: abre(li[0]) });
     if (ta.length) o.push({ t: "Avanzar lo de " + cli(ta[0].r), s: "Compró hace " + dias(ta[0].d) + mas(ta.length), v: "Abrir", f: abre(ta[0]) });
