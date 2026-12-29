@@ -79,7 +79,7 @@
   }
   function info(c){
     var C = compras(c), tot = C.reduce(function(s, x){ return s + x.t; }, 0), ult = C[0] ? C[0].f : "", d = dias(ult);
-    var log = J(c.log), ultLog = log.reduce(function(m, x){ return x[0] > m ? x[0] : m; }, "");
+    var log = J(c.log), ultLog = log.reduce(function(m, x){ return !/(baja de los|a recibir|recibir más) mails/.test(x[1]) && x[0] > m ? x[0] : m; }, "");
     var grupo = d <= 90 ? "act" : (((c.paso && !(c.fp && ult && c.fp < ult)) || c.etapa === "nuevo" || (ultLog && dias(ultLog) <= 45)) ? "con" : "dor");
     // si el paso anotado es de antes de la última compra, ya quedó viejo: no se muestra como atrasado
     var pasoViejo = !!(c.paso && c.fp && ult && c.fp < ult);
