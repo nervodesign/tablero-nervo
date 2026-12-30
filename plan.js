@@ -4575,7 +4575,7 @@
     }
     if (!SEG || !SEG.isConnected){
       SEG = document.createElement("div"); SEG.id = "nmwSeg";
-      SEG.innerHTML = '<button type="button" data-v="">Clientes</button><button type="button" data-v="web">Pedidos de la web</button><button type="button" data-v="cat">Catálogo web</button>';
+      SEG.innerHTML = '<button type="button" data-v="">Clientes</button><button type="button" data-v="web">Pedidos de la web</button><button type="button" data-v="cat">Tienda mayorista</button>';
       SEG.addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; V.vista = b.dataset.v; try { localStorage.setItem(LSV, V.vista); } catch(x){} montar(); window.scrollTo(0,0); });
       list0.parentNode.insertBefore(SEG, list0);
     }
@@ -5085,14 +5085,40 @@
     if (/^s-/.test(c) && window.__nvSecc) window.__nvSecc.click(el, pintar);
     if (/^k-/.test(c) && window.__nvCombos) window.__nvCombos.click(el, pintar);
   }
+  /* la pantalla nueva vive en tienda/ (aislada, no comparte estilos); la de siempre queda a mano como "editor anterior" */
+  var TIE = null;
+  function viejo(){ try { return localStorage.getItem("nvCatViejo") === "1"; } catch(e){ return false; } }
+  function altoTienda(){
+    var hay = !!(TIE && TIE.isConnected), celu = hay && window.innerWidth <= 900;
+    document.body.classList.toggle("nvtienda", celu); if (!hay) return;
+    if (celu){ if (TIE.dataset.m !== "c"){ TIE.dataset.m = "c"; TIE.style.cssText = "position:fixed;left:0;top:env(safe-area-inset-top,0px);z-index:2147483000;width:100%;height:calc(100% - env(safe-area-inset-top,0px));border:0;background:#FBF4F5;box-shadow:0 -80px 0 80px #9C3A56"; } return; }
+    var h = Math.max(520, window.innerHeight - Math.round(TIE.getBoundingClientRect().top + window.scrollY) - 14), k = "e" + h;
+    if (TIE.dataset.m !== k){ TIE.dataset.m = k; TIE.style.cssText = "display:block;width:100%;height:" + h + "px;border:0;border-radius:16px;background:#FBF4F5"; }
+  }
+  window.addEventListener("resize", altoTienda);
+  /* en el celu la tienda ocupa toda la pantalla: lo demás se esconde mientras está abierta */
+  (function(){ var s = document.createElement("style"); s.textContent = "body.nvtienda,body.nvtienda *{visibility:hidden!important}body.nvtienda #nvTienda{visibility:visible!important}body.nvtienda{overflow:hidden!important}"; document.head.appendChild(s); })();
+  window.__nvCatVer = function(){ if (TIE){ TIE.remove(); TIE = null; } altoTienda(); if (ROOT && ROOT.parentNode) ROOT.remove(); };
   window.__nvCat = function(on, list0){
+    if (on && !viejo()){
+      ON = false;
+      if (!TIE || !TIE.isConnected){
+        var sv = document.querySelector('script[src*="plan.js"]'), v = ((sv && sv.src.split("v=")[1]) || "").replace(/\D/g, "");
+        TIE = document.createElement("iframe"); TIE.id = "nvTienda"; TIE.title = "Tienda mayorista"; TIE.src = "tienda/index.html" + (v ? "?v=" + v : "");
+        list0.parentNode.insertBefore(TIE, list0.nextSibling);
+      }
+      altoTienda(); return;
+    }
+    if (TIE){ TIE.remove(); TIE = null; altoTienda(); }
     ON = !!on;
-    if (!ON){ if (ROOT && ROOT.parentNode) ROOT.remove(); return; }
+    if (!ON){ if (ROOT && ROOT.parentNode) ROOT.remove(); var bv = document.getElementById("nvCatNuevo"); if (bv) bv.remove(); return; }
     if (!ROOT || !ROOT.isConnected){
       ROOT = document.createElement("div"); ROOT.id = "nmcRoot"; list0.parentNode.insertBefore(ROOT, list0.nextSibling);
       ROOT.addEventListener("click", onClick);
       ROOT.addEventListener("input", function(e){ if (e.target.id === "nmcQ"){ Q = e.target.value; var pos = e.target.selectionStart; pintar(); var q = document.getElementById("nmcQ"); if (q){ q.focus(); try { q.setSelectionRange(pos, pos); } catch(x){} } } });
       pintar(); leer();
+      var bn = document.createElement("button"); bn.type = "button"; bn.className = "nmc-b"; bn.id = "nvCatNuevo"; bn.textContent = "Ir a la tienda nueva"; bn.style.cssText = "position:fixed;right:18px;bottom:88px;z-index:40";
+      bn.onclick = function(){ try { localStorage.removeItem("nvCatViejo"); } catch(e){} bn.remove(); window.__nvCatVer(); }; document.querySelectorAll("#nvCatNuevo").forEach(function(x){ x.remove(); }); document.body.appendChild(bn);
     }
   };
   window.__nvCatDatos = function(){ return { P: P, K: K }; };
